@@ -17,7 +17,7 @@ import re
 import time
 from typing import Any, Callable, Dict, List, Literal, Optional, Tuple, TypedDict
 
-from domain.communications.club_emails import DEFAULT_RESULTS_NOTIFICATION_EMAIL, DEFAULT_SENDER_EMAIL
+from domain.communications.club_emails import DEFAULT_RESULTS_NOTIFICATION_EMAIL
 from domain.competitions.results import ClubAthlete, apply_rankings, end_date, has_results
 from domain.communications.email_log import SYSTEM_AUTHOR
 from domain.errors import InvalidRequest, NotFound, StorageUnavailable, UpstreamUnavailable
@@ -296,7 +296,6 @@ class CompetitionResultsBatchService:
                 subject=subject,
                 body=results_email_text(found, needs_url),
                 html_body=results_email_html(found, needs_url),
-                from_email=DEFAULT_SENDER_EMAIL,
                 from_name="ALJ Escalade - Résultats Compétitions"
             )
         except MailError:  # the results are saved, only the e-mail is lost

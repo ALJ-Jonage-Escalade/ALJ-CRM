@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-# Sender addresses: club domain or the configured sending account (EmailDispatchService.is_allowed_sender)
+# The club's mail domain. The sender addresses are not listed here: they are the sending account and its verified
+# aliases (services.communications.senders)
 CLUB_SENDER_DOMAIN = "alj-escalade.fr"
-
-# Default sender address of the e-mails (can be chosen and saved per template in the UI)
-DEFAULT_SENDER_EMAIL = f"inscription@{CLUB_SENDER_DOMAIN}"
 
 # Sender display name (shown in the "From" column of mail clients)
 DEFAULT_SENDER_NAME = "Amicale Laïque Jonage - Inscriptions"
@@ -16,11 +14,3 @@ CLUB_CONTACT_EMAIL = f"contact@{CLUB_SENDER_DOMAIN}"
 
 # Default recipient of the daily competition results summary (replaced from the settings page)
 DEFAULT_RESULTS_NOTIFICATION_EMAIL = "david.lopez@alj-jonage.fr"
-
-# Addresses offered in the template editor's sender field
-SENDER_SUGGESTIONS = (
-    DEFAULT_SENDER_EMAIL,
-    CLUB_CONTACT_EMAIL,
-    f"competitions@{CLUB_SENDER_DOMAIN}",
-    f"admin@{CLUB_SENDER_DOMAIN}",
-)

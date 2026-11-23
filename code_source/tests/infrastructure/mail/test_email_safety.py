@@ -192,25 +192,6 @@ class TestGmailDelivery(unittest.TestCase):
         self.assertIn("429", str(raised.exception))
 
 
-class TestSendPermissions(unittest.TestCase):
-    """A coach may only write to known members/payers; nobody may send as a foreign address."""
-
-    KNOWN = {"harry.potter@hogwarts.example", "molly.weasley@hogwarts.example"}
-
-    def setUp(self):
-        patcher = patch.object(EmailDispatchService, "known_member_emails", return_value=self.KNOWN)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-
-    def reason(self, emails, sender=None, is_admin=False):
-        return EmailDispatchService.unauthorized_send_reason(
-            [{"email": e} for e in emails], sender, is_admin=is_admin)
-
-    def test_sender_allowlist(self):
-        self.assertIsNone(self.reason([], sender="inscription@alj-escalade.fr"))
-        self.assertIsNotNone(self.reason([], sender="president@evil.example", is_admin=True))
-
-
 class TestSendEmailRoute(unittest.TestCase):
 
     def setUp(self):
@@ -234,6 +215,13 @@ class TestSendEmailRoute(unittest.TestCase):
         resp, dispatch = self._send(coach, {"subject": "s", "body": "b",
                                             "recipients": [{"email": "spy@evil.example"}]})
         self.assertEqual(resp.status_code, 403)
+        dispatch.assert_not_called()
+
+    def test_template_and_sender_together_refused(self):
+        admin = {"sub": "a", "email": "albus@alj-escalade.fr", "email_verified": True}
+        resp, dispatch = self._send(admin, {"template_name": "Relance", "sender_email": "office@hogwarts.example",
+                                            "recipients": [{"email": "harry.potter@hogwarts.example"}]})
+        self.assertEqual(resp.status_code, 400)
         dispatch.assert_not_called()
 
     def test_coach_to_member_allowed(self):
