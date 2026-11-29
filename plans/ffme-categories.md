@@ -17,7 +17,7 @@ the FFME categories they compete in. Each member gets an FFME category, computed
 | D5 | Admin-only manual edit through the existing member edit (`POST /api/members/update`), select of the categories + « Aucune », validated against the enum. A save that changes `birth_date` without `ffme_category` recomputes it against the season of the member's latest membership |
 | D6 | Participants: the member's category is **copied as is** when added (field `categorie` on the participant row), never refreshed (rare corrections: remove and re-add) |
 | D7 | The MyCompet result category `categorie_ffme` goes: results matching no longer writes it; every display uses the participant's `categorie` + sex. The scraper keeps reading category titles (table grouping, `total_categorie`) |
-| D8 | Competition list: sections by **category × sex**, age order then F before H, then « Sans catégorie », then « Non identifiés ». One selector (category × sex, every option present in the list, with counts) on phones and computers; on a computer it combines with the registration chips and the search |
+| D8 | Competition list: sections by **category × sex**, age order then F before H, then « Sans catégorie », then « Non identifiés ». One selector (category × sex, every option present in the list, with counts) on phones and computers; on a computer it combines with the search. The registration chips (« Tous », « Participe », « Paiement en attente », « Non invités ») are removed |
 | D9 | Members list API: `ffme_category` added, the old `categorie` (slot `categorie_age` / type) removed; CSV « Catégorie » column = FFME category. No new column / filter in the Adhérents table |
 | D10 | Migration: one-shot `scripts/migrate_ffme_category.py` (as the former `migrate_gender_to_sex.py`): dry run by default, `--apply` (types the project id), `--emulator`; run in production after the deploy, after a Firestore export; deleted with its test in a later PR |
 
@@ -119,14 +119,14 @@ rows, cards, the balance, the contact dialog, the results e-mail and the Excel/P
 
 The competition detail lists competitors in category × sex sections (age order, F before H, « Sans catégorie »,
 « Non identifiés »). One selector, the same on phone and computer, lists every category × sex present with its count;
-on a computer it combines with the chips and the search. The participants CSV has « Catégorie » instead of « Créneau ».
+on a computer it combines with the search (the registration chips are gone). The participants CSV has « Catégorie » instead of « Créneau ».
 The slot group remains only in the contact dialog.
 
 ### Acceptance criteria
 
 - [x] Sections and their order as above, names sorted inside
-- [x] The selector shows on both layouts, combines with the chips and search on a computer, lists options without selected competitors
-- [x] The count line reflects the selector and the chip
+- [x] The selector shows on both layouts, combines with the search on a computer, lists options without selected competitors
+- [x] The count line reflects the selector
 - [x] The participants CSV « Catégorie » column
 
 ---

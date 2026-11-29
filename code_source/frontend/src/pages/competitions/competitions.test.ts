@@ -206,13 +206,12 @@ describe("participants", () => {
     expect(rows[1]!.queued).toEqual({ selectionne: false, present: false });
   });
 
-  it("counts, filters, searches and groups (« Non identifiés » last)", () => {
+  it("counts and searches", () => {
     const rows = participantRows(c, members, contacts);
     expect(counts(rows)).toEqual({ all: 3, selected: 2, unpaid: 1, paid: 1, present: 1 });
-    expect(filterRows(rows, "unpaid").map((r) => r.nom)).toEqual(["DURAND"]);
-    expect(filterRows(rows, "selected")).toHaveLength(2);
-    expect(filterRows(rows, "notInvited").map((r) => r.nom)).toEqual(["ABEL"]);
-    expect(filterRows(rows, "all", "zoe").map((r) => r.nom)).toEqual(["DURAND"]);
+    expect(filterRows(rows, "zoe").map((r) => r.nom)).toEqual(["DURAND"]);
+    expect(filterRows(rows, "")).toHaveLength(3);
+    expect(countLine(counts(rows), 3)).toBe("2 compétiteurs sélectionnés sur 3");
   });
 
   const climber = (adherent_id: number, categorie: Category | "", sex: "F" | "H" | null, selectionne = true) => ({
@@ -247,7 +246,7 @@ describe("participants", () => {
     ]);
   });
 
-  it("offers every category and sex of the list, selected or not, and combines it with the chips", () => {
+  it("offers every category and sex of the list, selected or not, and combines it with the search", () => {
     const rows = participantRows(ladder, [], []);
     expect(categoryFilters(rows).slice(0, 3)).toEqual([
       { section: "U11", n: 1 },
@@ -255,10 +254,9 @@ describe("participants", () => {
       { section: "U13 H", n: 1 },
     ]);
     expect(categoryFilters(rows)).toHaveLength(7);
-    expect(filterRows(rows, "all", "", "U13 F").map((r) => r.adherent_id)).toEqual([4]);
-    expect(filterRows(rows, "selected", "", "U13 F")).toEqual([]);
-    expect(countLine(counts(rows), "all", 1, "U13 F")).toBe("1 compétiteur en « U13 F »");
-    expect(countLine(counts(rows), "selected", 0, "U13 F")).toBe("0 compétiteur en « U13 F » (participe : oui)");
+    expect(filterRows(rows, "", "U13 F").map((r) => r.adherent_id)).toEqual([4]);
+    expect(filterRows(rows, "N2", "U13 F")).toEqual([]);
+    expect(countLine(counts(rows), 1, "U13 F")).toBe("1 compétiteur en « U13 F »");
   });
 
   it("tells who paid, who was never invited, and their ranking", () => {

@@ -209,28 +209,23 @@ describe("CompetitionsPage", () => {
     const { byId, all } = await render(signedIn("coach"), fakeApi().api, store, "/competitions?id=10");
     await settle();
     expect(byId("detail-name").text()).toBe("Coupe du Rhône");
-    expect([byId("filter-selected").text(), byId("filter-unpaid").text()]).toEqual([
-      "✅ Participe : Oui (2)",
-      "⏳ Paiement en attente (1)",
-    ]);
+    expect(byId("filter-selected").exists()).toBe(false); // no registration chips: the selector and the search only
     expect(byId("kpi-selected").exists()).toBe(false);
     expect(all("participant-group").map((g) => g.find("h3").text())).toEqual([
       "U15 F · 1 compétiteur",
       "U17 · 1 compétiteur",
       "Sans catégorie · 1 compétiteur",
     ]);
-    // The same selector as on a phone, combined with the chips
+    // The same selector as on a phone, combined with the search
     await byId("category-filter").setValue("U15 F");
-    await byId("filter-selected").trigger("click");
     expect(all("participant-name").map((n) => n.text())).toEqual(["DURAND Zoé"]);
-    expect(byId("participant-count").text()).toBe("1 compétiteur en « U15 F » (participe : oui)");
+    expect(byId("participant-count").text()).toBe("1 compétiteur en « U15 F »");
+    await byId("participant-search").setValue("abel");
+    expect(all("participant-name")).toHaveLength(0);
     await byId("category-filter").setValue("");
-    await byId("filter-all").trigger("click");
-    expect(byId("emergency-link").attributes("href")).toBe("tel:0601010101");
-    await byId("filter-unpaid").trigger("click");
-    expect(all("participant-name").map((n) => n.text())).toEqual(["DURAND Zoé"]);
-    await byId("filter-notInvited").trigger("click");
     expect(all("participant-name").map((n) => n.text())).toEqual(["ABEL Max"]);
+    await byId("participant-search").setValue("");
+    expect(byId("emergency-link").attributes("href")).toBe("tel:0601010101");
   });
 
   it("filters by category and sex on a phone, where a competition day goes one category after the other", async () => {

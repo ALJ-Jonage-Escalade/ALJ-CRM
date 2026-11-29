@@ -314,26 +314,12 @@ export function participantRows(
   });
 }
 
-export type ParticipantFilter = "all" | "selected" | "unpaid" | "notInvited";
-
-/** section: one category and sex only (Row.section), every section when empty. */
-export function filterRows(rows: readonly Row[], filter: ParticipantFilter, search = "", section = ""): Row[] {
+/** The rows matching the search (name, first name, licence) in one category and sex (Row.section), every section when empty. */
+export function filterRows(rows: readonly Row[], search: string, section = ""): Row[] {
   const q = normKey(search);
-  return rows.filter((r) => {
-    if (section && r.section !== section) {
-      return false;
-    }
-    if (filter === "selected" && !r.selectionne) {
-      return false;
-    }
-    if (filter === "unpaid" && r.statut_paiement !== "en_attente") {
-      return false;
-    }
-    if (filter === "notInvited" && !isNotInvited(r)) {
-      return false;
-    }
-    return !q || normKey(`${r.nom} ${r.prenom} ${r.num_licence ?? ""}`).includes(q);
-  });
+  return rows.filter(
+    (r) => (!section || r.section === section) && (!q || normKey(`${r.nom} ${r.prenom} ${r.num_licence ?? ""}`).includes(q)),
+  );
 }
 
 /** By last name then first name, French order. */
@@ -355,25 +341,9 @@ export function categoryFilters(rows: readonly Row[]): { section: string; n: num
   return categoryRows(rows).map(([section, list]) => ({ section, n: list.length }));
 }
 
-const FILTER_SUFFIXES: Record<ParticipantFilter, string> = {
-  all: "",
-  selected: " (participe : oui)",
-  unpaid: " (paiement en attente)",
-  notInvited: " (non invités)",
-};
-
-export function countLine(counts: Counts, filter: ParticipantFilter, shown: number, section = ""): string {
+export function countLine(counts: Counts, shown: number, section = ""): string {
   if (section) {
-    return `${shown} compétiteur${plural(shown)} en « ${section} »${FILTER_SUFFIXES[filter]}`;
-  }
-  if (filter === "selected") {
-    return `${counts.selected} compétiteur${plural(counts.selected)} sélectionné${plural(counts.selected)}`;
-  }
-  if (filter === "unpaid") {
-    return `${counts.unpaid} compétiteur${plural(counts.unpaid)} avec paiement en attente`;
-  }
-  if (filter === "notInvited") {
-    return `${shown} compétiteur${plural(shown)} non invité${plural(shown)}`;
+    return `${shown} compétiteur${plural(shown)} en « ${section} »`;
   }
   return `${counts.selected} compétiteur${plural(counts.selected)} sélectionné${plural(counts.selected)} sur ${counts.all}`;
 }

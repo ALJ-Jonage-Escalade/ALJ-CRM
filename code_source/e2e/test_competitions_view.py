@@ -66,7 +66,7 @@ def test_phone_list_then_competition(mobile_page, competition):
     expect(row.get_by_test_id("participe-switch")).to_be_checked()
     expect(row.get_by_test_id("payment-badge")).to_be_visible()
     expect(row.get_by_test_id("emergency-link")).to_have_count(1)
-    # Filtered by category and sex on a phone (the competition day), not by registration
+    # Filtered by category and sex on a phone (the competition day)
     expect(page.get_by_test_id("filter-selected")).to_have_count(0)
     expect(page.get_by_test_id("participant-search")).to_have_count(0)
     category_filter = page.get_by_test_id("category-filter")

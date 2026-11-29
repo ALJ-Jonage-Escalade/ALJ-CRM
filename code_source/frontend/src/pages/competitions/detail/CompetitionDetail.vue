@@ -31,7 +31,6 @@ import {
   type Competition,
   type MemberSlot,
   type Participant,
-  type ParticipantFilter,
   type Row,
 } from "../competitions";
 import CompetitionActions from "./CompetitionActions.vue";
@@ -66,13 +65,11 @@ const c = computed(() => props.competition);
 const kpis = computed(() => counts(props.rows));
 /* Wide screens: the competitors in a table, as on the former desktop page; cards elsewhere */
 const wide = useMediaQuery(XL_LAYOUT_QUERY);
-/* Both pick a category and sex (the competitors start one after the other); a computer also filters on the registration
-   (participation, payment) and searches (a phone: a category is a short list) */
+/* Both pick a category and sex (the competitors start one after the other); a computer also searches (a phone: a
+   category is a short list) */
 const computerFilters = useWideLayout();
-const filter = ref<ParticipantFilter>("all");
 const pickedSection = ref("");
 const sectionOptions = computed(() => categoryFilters(props.rows));
-const activeFilter = computed<ParticipantFilter>(() => (computerFilters.value ? filter.value : "all"));
 const activeSection = computed(() =>
   sectionOptions.value.some((option) => option.section === pickedSection.value) ? pickedSection.value : "",
 );
@@ -84,15 +81,9 @@ const shownSection = computed({
   },
 });
 const search = ref("");
-const shown = computed(() => filterRows(props.rows, activeFilter.value, computerFilters.value ? search.value : "", activeSection.value));
+const shown = computed(() => filterRows(props.rows, computerFilters.value ? search.value : "", activeSection.value));
 const sections = computed(() => categoryRows(shown.value));
 const notInvited = computed(() => props.rows.filter(isNotInvited));
-const FILTERS = computed(() => [
-  { id: "all" as const, label: "📋 Tous", n: kpis.value.all },
-  { id: "selected" as const, label: "✅ Participe : Oui", n: kpis.value.selected },
-  { id: "unpaid" as const, label: "⏳ Paiement en attente", n: kpis.value.unpaid },
-  ...(canWrite.value ? [{ id: "notInvited" as const, label: "🔘 Non invités", n: notInvited.value.length }] : []),
-]);
 const server = (r: Row): Participant | undefined => c.value.participants?.find((p) => p.adherent_id === r.adherent_id);
 const named = (r: Participant) => `${r.prenom ?? ""} ${r.nom ?? ""}`.trim();
 
@@ -297,10 +288,6 @@ const dialog = (r: { value: Participant | null }) =>
 const withdrawOpen = dialog(withdrawing);
 const payingOpen = dialog(paying);
 
-const chip = (active: boolean) => [
-  "cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold",
-  active ? "border-accent bg-accent text-white" : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50",
-];
 const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[13px]";
 </script>
 
@@ -406,19 +393,6 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
           placeholder="Rechercher un compétiteur…"
           :class="[field, 'w-60']"
         />
-        <template v-if="computerFilters">
-          <button
-            v-for="f in FILTERS"
-            :key="f.id"
-            type="button"
-            :data-testid="`filter-${f.id}`"
-            :aria-pressed="filter === f.id"
-            :class="chip(filter === f.id)"
-            @click="filter = f.id"
-          >
-            {{ f.label }} ({{ f.n }})
-          </button>
-        </template>
         <select
           v-model="shownSection"
           data-testid="category-filter"
@@ -440,7 +414,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
         />
       </div>
       <p class="mb-2 text-xs text-slate-500" data-testid="participant-count">
-        {{ countLine(kpis, activeFilter, shown.length, activeSection) }}
+        {{ countLine(kpis, shown.length, activeSection) }}
       </p>
 
       <!-- On a computer only: a long read, for whoever learns the tool -->
