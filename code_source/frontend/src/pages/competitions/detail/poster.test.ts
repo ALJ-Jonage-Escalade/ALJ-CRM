@@ -24,7 +24,7 @@ describe("posterBlocks", () => {
       { nom: "SANS", prenom: "Résultat" },
     ]);
 
-    expect(blocks).toEqual([{ title: "U13 F", lines: [{ name: "BASSO A", place: "8 / 25", color: "slate" }] }]);
+    expect(blocks).toEqual([{ title: "U13 Femme", lines: [{ name: "BASSO A", place: "8 / 25", color: "slate" }] }]);
   });
 
   it("orders the blocks as the competition page: youngest first, F then H, then without category and unidentified", () => {
@@ -38,7 +38,15 @@ describe("posterBlocks", () => {
       climber("SENIOR", "SENIOR", null, "1"),
     ];
 
-    expect(titles(participants)).toEqual(["U13 F", "U13 H", "U17 H", "Sénior", "Vétéran 1 H", "Sans catégorie", "Non identifiés"]);
+    expect(titles(participants)).toEqual([
+      "U13 Femme",
+      "U13 Homme",
+      "U17 Homme",
+      "Sénior",
+      "Vétéran 1 Homme",
+      "Sans catégorie",
+      "Non identifiés",
+    ]);
   });
 
   it("orders the climbers of a block by place, then by name", () => {

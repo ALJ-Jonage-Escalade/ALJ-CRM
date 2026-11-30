@@ -1,5 +1,7 @@
 /* The results poster of a competition (shared as a PNG on WhatsApp): its ranked climbers in category blocks. */
 import type { BadgeColor } from "../../../components/ui/palette";
+import { categoryLabel } from "../../../lib/category";
+import { SEX_LABELS } from "../../../lib/sex";
 import { rankingColor, rankingText, sectionOf, sectionRank, type Participant } from "../competitions";
 
 /** A climber's line: the place as on the competition page (« 🥇 1 / 25 », « 4 / 19 ») and its badge colour. */
@@ -16,9 +18,16 @@ export interface PosterBlock {
 
 const rankOf = (participant: Participant): number => Number.parseInt(String(participant.classement ?? "").trim(), 10);
 
+/** The block title: the section with the sex in full (« U13 Femme », « Sénior » without a known sex); the section
+    itself without a category (« Sans catégorie », « Non identifiés »). */
+function blockTitle(participant: Participant): string {
+  const category = participant.adherent_id != null ? categoryLabel(participant.categorie) : "";
+  return category ? [category, participant.sex ? SEX_LABELS[participant.sex] : ""].filter(Boolean).join(" ") : sectionOf(participant);
+}
+
 const byName = (a: string, b: string): number => a.localeCompare(b, "fr");
 
-/** The climbers with a place, in one block per section of the competition page (category and sex, « U13 F »,
+/** The climbers with a place, in one block per section of the competition page (category and sex: blockTitle,
     youngest first: sectionRank), best placed first. */
 export function posterBlocks(participants: readonly Participant[]): PosterBlock[] {
   const sections = new Map<string, Participant[]>();
@@ -28,8 +37,8 @@ export function posterBlocks(participants: readonly Participant[]): PosterBlock[
     sections.set(section, [...(sections.get(section) ?? []), participant]);
   }
   const nameOf = (participant: Participant): string => `${participant.nom ?? ""} ${participant.prenom ?? ""}`.trim();
-  return [...sections.entries()].map(([title, climbers]) => ({
-    title,
+  return [...sections.values()].map((climbers) => ({
+    title: climbers[0] ? blockTitle(climbers[0]) : "",
     lines: climbers
       .sort((a, b) => rankOf(a) - rankOf(b) || byName(nameOf(a), nameOf(b)))
       .map((participant) => ({ name: nameOf(participant), place: rankingText(participant), color: rankingColor(participant) })),
