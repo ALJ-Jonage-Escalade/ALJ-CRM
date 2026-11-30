@@ -52,7 +52,7 @@ const COMPETITIONS: Competition[] = [
     date_competition: "2025-01-10",
     statut: "close",
     participants: [
-      { adherent_id: 4, nom: "ROCHE", prenom: "Inès", classement: "2", total_categorie: 18, categorie_ffme: "U15 F", updated_at: "t4" },
+      { adherent_id: 4, nom: "ROCHE", prenom: "Inès", classement: "2", total_categorie: 18, categorie: "U15", sex: "F", updated_at: "t4" },
     ],
   },
 ];

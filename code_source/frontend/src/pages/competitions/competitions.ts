@@ -264,7 +264,7 @@ export const NO_CATEGORY_SECTION = "Sans catégorie";
 const SEX_ORDER: readonly (Sex | null)[] = ["F", "H", null];
 
 /** Order of a competitor's section: categories youngest first, F then H then unknown sex; then NO_CATEGORY_SECTION, UNIDENTIFIED. */
-function sectionRank(row: Pick<Row, "adherent_id" | "categorie" | "sex">): number {
+export function sectionRank(row: Pick<Participant, "adherent_id" | "categorie" | "sex">): number {
   if (row.adherent_id == null) {
     return Number.MAX_SAFE_INTEGER;
   }
@@ -272,7 +272,8 @@ function sectionRank(row: Pick<Row, "adherent_id" | "categorie" | "sex">): numbe
   return category < 0 ? Number.MAX_SAFE_INTEGER - 1 : category * SEX_ORDER.length + SEX_ORDER.indexOf(row.sex ?? null);
 }
 
-function sectionOf(participant: Participant): string {
+/** « U13 F », the category alone when the sex is not known, NO_CATEGORY_SECTION or UNIDENTIFIED. */
+export function sectionOf(participant: Pick<Participant, "adherent_id" | "categorie" | "sex">): string {
   if (participant.adherent_id == null) {
     return UNIDENTIFIED;
   }

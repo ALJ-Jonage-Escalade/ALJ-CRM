@@ -8,7 +8,9 @@ import { WIDE_LAYOUT_QUERY } from "../../../composables/media";
 vi.mock("modern-screenshot", () => ({ domToBlob: vi.fn(() => Promise.resolve(new Blob(["png"], { type: "image/png" }))) }));
 
 const competition: Competition = { id: 7, nom: "Coupe régionale de bloc", date_competition: "2026-12-14", lieu: "Villeurbanne" };
-const participants: Participant[] = [{ nom: "BASSO", prenom: "Chloé", categorie_ffme: "U13 Femme", classement: "1", total_categorie: 25 }];
+const participants: Participant[] = [
+  { nom: "BASSO", prenom: "Chloé", adherent_id: 1, categorie: "U13", sex: "F", classement: "1", total_categorie: 25 },
+];
 
 function useLayout(wide: boolean): void {
   vi.stubGlobal("matchMedia", (query: string) => ({
