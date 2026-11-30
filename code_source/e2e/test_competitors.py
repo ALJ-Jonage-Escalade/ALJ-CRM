@@ -45,28 +45,20 @@ def _assert_stored(test_data, competition, member, **expected):
     eventually(check)
 
 
-def test_counters_and_filters(page, competition, members):
-    """The registration filters, on a computer (a phone filters on the slot group: test_competitions_view.py)."""
+def test_counters_and_search(page, competition, members):
+    """Payment badges and the search, on a computer (the category selector: test_competitions_view.py)."""
     open_screen(page, "admin", "/bureau/competitions")
     open_competition(page, competition["nom"])
-    expect(page.get_by_test_id("filter-selected")).to_have_text("✅ Participe : Oui (3)")
-    expect(page.get_by_test_id("filter-unpaid")).to_have_text("⏳ Paiement en attente (2)")
+    expect(page.get_by_test_id("participant-count")).to_have_text("3 compétiteurs sélectionnés sur 4")
     cards = page.get_by_test_id("participant-card")
     expect(cards).to_have_count(4)
     expect(participant_card(page, members["paid"]).get_by_test_id("payment-badge")).to_have_text("Payé (12 €)")
     expect(participant_card(page, members["unpaid"]).get_by_test_id("payment-badge")).to_have_text("En attente")
     expect(participant_card(page, members["invited"]).get_by_test_id("payment-badge")).to_have_text("Non invité")
 
-    page.get_by_test_id("filter-selected").click()
-    expect(cards).to_have_count(3)
-    page.get_by_test_id("filter-unpaid").click()
-    expect(cards).to_have_count(2)
-    expect(participant_card(page, members["paid"])).to_have_count(0)
-    page.get_by_test_id("filter-notInvited").click()
-    expect(cards).to_have_count(1)
-    page.get_by_test_id("filter-all").click()
     page.get_by_test_id("participant-search").fill(members["invited"]["prenom"])
     expect(participant_card(page, members["invited"])).to_be_visible()
+    expect(participant_card(page, members["paid"])).to_have_count(0)
 
 
 def test_select_invited_member(page, test_data, competition, members):
@@ -74,8 +66,7 @@ def test_select_invited_member(page, test_data, competition, members):
     open_screen(page, "admin", "/bureau/competitions")
     open_competition(page, competition["nom"])
     participant_card(page, invited).get_by_test_id("participe-switch").click()
-    expect(page.get_by_test_id("filter-selected")).to_have_text("✅ Participe : Oui (4)")
-    expect(page.get_by_test_id("filter-unpaid")).to_have_text("⏳ Paiement en attente (3)")
+    expect(page.get_by_test_id("participant-count")).to_have_text("4 compétiteurs sélectionnés sur 4")
     expect(participant_card(page, invited).get_by_test_id("payment-badge")).to_have_text("En attente")
     _assert_stored(test_data, competition, invited, selectionne=True, statut_paiement="en_attente")
 
@@ -124,7 +115,7 @@ def test_add_member_outside_the_list(page, test_data, competition, members):
     result.get_by_test_id("member-add").click()
     expect(participant_card(page, outsider)).to_be_visible()
     expect(page.get_by_test_id("member-search")).to_have_value("")  # the dialog stays open for the next one
-    expect(page.get_by_test_id("filter-selected")).to_have_text("✅ Participe : Oui (4)")
+    expect(page.get_by_test_id("participant-count")).to_have_text("4 compétiteurs sélectionnés sur 5")
     _assert_stored(test_data, competition, outsider, selectionne=True)
 
 
@@ -138,7 +129,7 @@ def test_load_competition_group(page, test_data):
     page.get_by_test_id("detail-more").click()
     page.get_by_test_id("load-group").click()
     expect(page.get_by_test_id("participant-card")).to_have_count(len(group))
-    expect(page.get_by_test_id("filter-selected")).to_have_text("✅ Participe : Oui (0)")
+    expect(page.get_by_test_id("participant-count")).to_have_text(f"0 compétiteur sélectionné sur {len(group)}")
 
     def loaded():
         assert {p["statut_paiement"] for p in test_data.competition(cid)["participants"]} == {"non_invite"}
@@ -150,7 +141,6 @@ def test_load_competition_group(page, test_data):
 
     # Never invited: removed all at once
     accept_dialogs(page)
-    page.get_by_test_id("filter-notInvited").click()
     page.get_by_test_id("detail-more").click()
     page.get_by_test_id("remove-not-invited").click()
     expect(page.get_by_test_id("participant-card")).to_have_count(0)
