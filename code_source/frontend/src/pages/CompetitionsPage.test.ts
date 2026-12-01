@@ -209,7 +209,7 @@ describe("CompetitionsPage", () => {
     expect(byId("comp-count").text()).toBe("1 compétition · 1 archivée");
     expect(all("comp-card")[0]!.text()).toContain("2 participants · 1 en attente · 1 payé");
     await byId("toggle-archives").trigger("click");
-    expect(all("comp-name").map((n) => n.text())).toEqual(["Coupe du Rhône", "Open passé"]);
+    expect(all("comp-name").map((n) => n.text())).toEqual(["Coupe du Rhône", "🏆 Open passé"]);
     expect(all("comp-card")[1]!.text()).toContain("📦 Archivée");
     expect(byId("comp-count").text()).toBe("1 compétition · 1 archivée");
   });
@@ -462,7 +462,7 @@ describe("CompetitionsPage", () => {
     await byId("when-past").trigger("click");
     expect(all("comp-table-row")).toHaveLength(0);
     await byId("toggle-archives").trigger("click");
-    expect(all("comp-table-open").map((n) => n.text())).toEqual(["Open passé"]);
+    expect(all("comp-table-open").map((n) => n.text())).toEqual(["🏆 Open passé"]);
     expect(byId("comp-table-archived").exists()).toBe(true);
   });
 
