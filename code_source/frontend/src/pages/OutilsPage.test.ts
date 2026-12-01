@@ -1,6 +1,6 @@
-import { fakeAuth, json, provided } from "../test/harness";
+import { fakeAuth, json, provided, stubForMap, undoMapStubs } from "../test/harness";
 import { flushPromises, mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { type ApiFetch } from "../lib/api";
 import type { Role } from "../lib/roles";
@@ -313,8 +313,10 @@ function stubDownloads() {
   return created;
 }
 
+beforeEach(stubForMap);
 afterEach(() => {
   vi.restoreAllMocks();
+  undoMapStubs();
   document.body.innerHTML = "";
 });
 

@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { stubForMap, undoMapStubs } from "../../../test/harness";
 import type { MapPoint } from "./membersMap";
 import { createMembersMapView } from "./membersMapView";
 
@@ -6,7 +7,9 @@ import { createMembersMapView } from "./membersMapView";
 const HOSTILE = `<img src=x onerror="window.hacked=1">"'&</script><b>`;
 const POINT: MapPoint = { address: HOSTILE, lat: 45.795, lon: 5.045, members: [{ name: HOSTILE, group: HOSTILE }] };
 
+beforeEach(stubForMap);
 afterEach(() => {
+  undoMapStubs();
   document.body.innerHTML = "";
 });
 
