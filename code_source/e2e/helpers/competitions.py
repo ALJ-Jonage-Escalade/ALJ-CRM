@@ -21,10 +21,6 @@ def competition_card(page: Page, nom: str) -> Locator:
     return page.get_by_test_id("comp-card").filter(has=page.get_by_test_id("comp-name").get_by_text(nom, exact=True))
 
 
-def archived_card(page: Page, nom: str) -> Locator:
-    return page.get_by_test_id("archived-list").get_by_test_id("comp-card").filter(has_text=nom)
-
-
 def open_competition(page: Page, nom: str) -> Locator:
     """Opens the competition (the list stays beside it on desktop, it is hidden on a phone)."""
     competition_card(page, nom).click()

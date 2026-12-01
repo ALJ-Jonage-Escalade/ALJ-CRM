@@ -29,6 +29,17 @@ describe("useCompetitionFilters", () => {
     expect(filters.filtered.value).toBe(true);
   });
 
+  it("adds the archived ones to the list once shown, with the season, the search and the date chips applied", () => {
+    const filters = useCompetitionFilters(ref(LIST), TODAY);
+    filters.showArchived.value = true;
+    expect(ids(filters.current.value)).toEqual([1, 2, 3, 4, 5]);
+    filters.when.value = "past";
+    expect(ids(filters.current.value)).toEqual([2, 3, 5]);
+    filters.selectedSeason.value = "2025-2026";
+    expect(ids(filters.current.value)).toEqual([5]);
+    expect(ids(filters.archived.value)).toEqual([]);
+  });
+
   it("applies the search and the date chips to the current and archived lists, the search only to the calendar", () => {
     const filters = useCompetitionFilters(ref(LIST), TODAY);
     filters.when.value = "upcoming";

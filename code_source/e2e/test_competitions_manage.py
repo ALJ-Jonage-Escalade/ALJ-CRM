@@ -8,7 +8,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from helpers.competitions import SEEDED_COMPETITION, archived_card, competition_card, open_competition, open_screen, toast
+from helpers.competitions import SEEDED_COMPETITION, competition_card, open_competition, open_screen, toast
 from helpers.data import eventually, unique_name
 from helpers.dialogs import accept_dialogs
 
@@ -114,7 +114,7 @@ def test_archive_and_restore(mobile_page, test_data):
     expect(competition_card(page, nom)).to_have_count(0)  # archives hidden
 
     page.get_by_test_id("toggle-archives").click()
-    archived = archived_card(page, nom)
+    archived = competition_card(page, nom)
     expect(archived).to_contain_text("Archivée")
     archived.click()
     page.get_by_test_id("detail-more").click()

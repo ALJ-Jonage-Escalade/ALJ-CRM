@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /* Compétitions › Compétitions, the index route of the competitions page: the list (cards, table or calendar, archives
-   apart) and the open competition's participants (?id=…). Any role: read-only accounts too, without contacts nor changes. */
+   on demand) and the open competition's participants (?id=…). Any role: read-only accounts too, without contacts nor changes. */
 import { computed, inject, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import UiButton from "../../components/ui/UiButton.vue";
@@ -12,7 +12,7 @@ import { plural } from "../../lib/text";
 import { createCompetitionsApi } from "../../services/competitions";
 import CompetitionDetail from "./detail/CompetitionDetail.vue";
 import CompetitionForm from "./CompetitionForm.vue";
-import { participantRows, periodText, todayIso, type Competition } from "./competitions";
+import { isArchived, participantRows, periodText, todayIso, type Competition } from "./competitions";
 import { COMPETITIONS_KEY } from "./context";
 import CompetitionCalendar from "./list/CompetitionCalendar.vue";
 import CompetitionCards from "./list/CompetitionCards.vue";
@@ -33,6 +33,7 @@ const {
   search,
   when,
   selectedSeason,
+  showArchived,
   seasons,
   current,
   archived: archivedCompetitions,
@@ -173,7 +174,7 @@ const listLine = computed(() => {
   if (!competitions.data.value) {
     return competitions.state.value === "loading" ? "⏳ Chargement des compétitions…" : "Aucune donnée des compétitions sur cet appareil.";
   }
-  const currentCount = current.value.length;
+  const currentCount = current.value.filter((c) => !isArchived(c)).length;
   const archivedCount = archivedCompetitions.value.length;
   const archivedPart = archivedCount ? ` · ${archivedCount} archivée${plural(archivedCount)}` : "";
   return `${currentCount} compétition${plural(currentCount)}${archivedPart}`;
@@ -208,6 +209,7 @@ const listLine = computed(() => {
         v-model:season="selectedSeason"
         v-model:search="search"
         v-model:when="when"
+        v-model:show-archived="showArchived"
         :seasons="seasons"
         :calendar="viewMode === 'calendar'"
       >
@@ -232,7 +234,7 @@ const listLine = computed(() => {
       <CompetitionCards
         v-else
         :competitions="current"
-        :archived="archivedCompetitions"
+        :archived-count="archivedCompetitions.length"
         :loaded="competitions.data.value !== null"
         :filtered="filtered"
         :selected-id="selected?.id"

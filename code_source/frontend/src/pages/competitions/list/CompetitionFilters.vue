@@ -1,5 +1,6 @@
 <script setup lang="ts">
-/* Season, search and date chips above the competition list (the calendar keeps the search only). The default slot goes
+/* Season, search, date chips and archives above the competition list (the calendar keeps the search only, archives
+   included). The default slot goes
    at the end of the season's line (phones: the creation button). */
 import type { When } from "../competitions";
 
@@ -10,6 +11,7 @@ defineProps<{
 const selectedSeason = defineModel<string>("season", { required: true });
 const search = defineModel<string>("search", { required: true });
 const when = defineModel<When>("when", { required: true });
+const showArchived = defineModel<boolean>("showArchived", { required: true });
 
 const WHEN: { id: When; label: string }[] = [
   { id: "all", label: "Toutes" },
@@ -58,6 +60,15 @@ const chip = (active: boolean) => [
         @click="when = w.id"
       >
         {{ w.label }}
+      </button>
+      <button
+        type="button"
+        data-testid="toggle-archives"
+        :aria-pressed="showArchived"
+        :class="chip(showArchived)"
+        @click="showArchived = !showArchived"
+      >
+        📦 Archivées
       </button>
     </div>
   </div>

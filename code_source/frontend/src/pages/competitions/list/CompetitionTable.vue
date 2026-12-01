@@ -4,7 +4,7 @@ import UiBadge from "../../../components/ui/UiBadge.vue";
 import UiButton from "../../../components/ui/UiButton.vue";
 import { formatDayText } from "../../../lib/format";
 import { plural } from "../../../lib/text";
-import { counts, shownDiscipline, disciplineColor, hasResults, type Competition } from "../competitions";
+import { counts, shownDiscipline, disciplineColor, hasResults, isArchived, type Competition } from "../competitions";
 
 defineProps<{
   competitions: readonly Competition[];
@@ -53,6 +53,9 @@ const emit = defineEmits<{
               <span v-if="hasResults(competition)" title="Résultats officiels récupérés">🏆</span>
               {{ competition.nom }}
             </RouterLink>
+            <span v-if="isArchived(competition)" class="block text-[11px] text-slate-500" data-testid="comp-table-archived">
+              📦 Archivée
+            </span>
             <span v-if="competition.id_ffme" class="block text-[11px] text-slate-400">N° FFME : {{ competition.id_ffme }}</span>
           </td>
           <td class="px-3 py-2.5 whitespace-nowrap">

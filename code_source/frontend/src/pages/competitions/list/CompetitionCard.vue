@@ -4,7 +4,7 @@ import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import UiBadge from "../../../components/ui/UiBadge.vue";
 import { plural } from "../../../lib/text";
-import { counts, shownDiscipline, disciplineColor, periodText, hasResults, type Competition } from "../competitions";
+import { counts, shownDiscipline, disciplineColor, periodText, hasResults, isArchived, type Competition } from "../competitions";
 
 const props = defineProps<{
   competition: Competition;
@@ -20,7 +20,8 @@ const count = computed(() => counts(props.competition.participants ?? []));
     data-testid="comp-card"
     :aria-current="selected ? 'true' : undefined"
     :class="[
-      'block rounded-xl border bg-white px-3.5 py-3 text-slate-800 no-underline shadow-sm hover:border-accent',
+      'block rounded-xl border px-3.5 py-3 text-slate-800 no-underline shadow-sm hover:border-accent',
+      isArchived(competition) ? 'bg-slate-50' : 'bg-white',
       selected ? 'border-accent' : 'border-slate-200',
     ]"
   >
@@ -39,7 +40,10 @@ const count = computed(() => counts(props.competition.participants ?? []));
         {{ shownDiscipline(competition) }}
       </UiBadge>
     </div>
-    <span class="block text-xs font-semibold text-slate-600 pb-1.5" data-testid="comp-period">📅 {{ periodText(competition) }}</span>
+    <span class="block text-xs font-semibold text-slate-600 pb-1.5" data-testid="comp-period">
+      📅 {{ periodText(competition) }}
+      <template v-if="isArchived(competition)">· 📦 Archivée</template>
+    </span>
     <span class="block text-xs text-slate-500">
       🏃 {{ competition.coaches?.length ? `Coachs : ${competition.coaches.join(", ")}` : "Aucun coach" }}
     </span>
