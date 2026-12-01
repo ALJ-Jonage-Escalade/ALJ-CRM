@@ -2,9 +2,8 @@
    stay out of the main bundle. Member data comes from the public HelloAsso form: the popups are built with
    textContent, never as HTML. The tiles come from OpenStreetMap France and Esri, the only third-party requests. */
 import L from "leaflet";
-import "leaflet.markercluster"; // after leaflet: the plugin extends the global L that Leaflet sets
+import { MarkerClusterGroup } from "leaflet.markercluster";
 import "leaflet/dist/leaflet.css";
-import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import iconRetinaUrl from "leaflet/dist/images/marker-icon-2x.png";
 import iconUrl from "leaflet/dist/images/marker-icon.png";
@@ -66,8 +65,9 @@ export function createMembersMapView(container: HTMLElement): MembersMapView {
   osmFrance.addTo(map);
   L.control.layers({ "OpenStreetMap France": osmFrance, "Plan Esri": esriStreets }, undefined, { position: "topright" }).addTo(map);
 
-  const markers = L.markerClusterGroup({ showCoverageOnHover: false, spiderfyOnMaxZoom: true });
-  map.addLayer(markers);
+  const markers = new MarkerClusterGroup({ showCoverageOnHover: false, spiderfyOnMaxZoom: true });
+  // markercluster 2's types extend Leaflet 2's FeatureGroup, which @types/leaflet 1.9 lacks: the group is a Layer at runtime
+  map.addLayer(markers as unknown as L.Layer);
 
   // The tab can be hidden (v-show) or resized: Leaflet must measure its container again
   const resizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => map.invalidateSize());
