@@ -10,14 +10,14 @@ certifi==2026.11.20
     #   httpx
 colorama==0.4.6 ; sys_platform == 'win32'
     # via pytest
-coverage==7.17.5
+coverage==7.18.0
     # via pytest-cov
 faker==40.39.0
 h11==0.16.0
     # via httpcore
 httpcore==1.0.9
     # via httpx
-httpx==0.28.1
+httpx==0.29.0
 idna==3.20
     # via
     #   anyio
