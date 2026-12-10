@@ -304,7 +304,7 @@ export function autonomies(member: Pick<Member, "badge_rouge" | "autonomie_bloc"
   return items;
 }
 
-/** The autonomy badges and the orange passport (directory, member record). */
+/** The autonomy badges and the orange passport (directory). */
 export function diplomes(member: Pick<Member, "badge_rouge" | "autonomie_bloc" | "raw_passports" | "passeport_orange">): Diplome[] {
   const items = autonomies(member);
   const passports = `${member.raw_passports} ${member.passeport_orange}`.toLowerCase();
