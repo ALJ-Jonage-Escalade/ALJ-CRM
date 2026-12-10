@@ -202,14 +202,16 @@ afterEach(() => {
 });
 
 describe("CompetitionsPage", () => {
-  it("lists the competitions, archives apart", async () => {
+  it("lists the competitions, archives on demand", async () => {
     const { byId, all } = await render(signedIn("coach"), fakeApi().api, store);
     await settle();
     expect(all("comp-name").map((n) => n.text())).toEqual(["Coupe du Rhône"]);
     expect(byId("comp-count").text()).toBe("1 compétition · 1 archivée");
     expect(all("comp-card")[0]!.text()).toContain("2 participants · 1 en attente · 1 payé");
     await byId("toggle-archives").trigger("click");
-    expect(byId("archived-list").text()).toContain("Open passé");
+    expect(all("comp-name").map((n) => n.text())).toEqual(["Coupe du Rhône", "🏆 Open passé"]);
+    expect(all("comp-card")[1]!.text()).toContain("📦 Archivée");
+    expect(byId("comp-count").text()).toBe("1 compétition · 1 archivée");
   });
 
   it("shows a competition's participants by category with payment status, contacts for coaches", async () => {
@@ -451,6 +453,17 @@ describe("CompetitionsPage", () => {
     expect(router.currentRoute.value.query.id).toBe("10");
     expect(byId("view-cards").attributes("aria-pressed")).toBe("true");
     expect(byId("comp-detail").exists()).toBe(true);
+  });
+
+  it("shows the archived competitions in the table once the « Archivées » chip is on", async () => {
+    const { byId, all } = await render(signedIn("coach"), fakeApi().api, store, "/competitions");
+    await settle();
+    await byId("view-table").trigger("click");
+    await byId("when-past").trigger("click");
+    expect(all("comp-table-row")).toHaveLength(0);
+    await byId("toggle-archives").trigger("click");
+    expect(all("comp-table-open").map((n) => n.text())).toEqual(["🏆 Open passé"]);
+    expect(byId("comp-table-archived").exists()).toBe(true);
   });
 
   it("creates a competition from the list and edits one from the table", async () => {
