@@ -323,7 +323,13 @@ describe("AppShell sub-menu", () => {
     expect(entries("strip")).toEqual(["semaine", "tableau"]);
   });
 
-  it("shows no sub-menu to a role seeing a single sub-page", async () => {
+  it("lists the only sub-page of a page that has a single one", async () => {
+    const { wrapper, entries } = await renderSub(signedIn("coach"), "liste", false, "/bureau/adherents", "adherents");
+    expect(entries("side")).toEqual(["liste"]);
+    expect(wrapper.find('[data-testid="sub-side-liste"]').attributes("aria-current")).toBe("page");
+  });
+
+  it("shows no sub-menu to a role seeing a single one of several sub-pages", async () => {
     const { wrapper } = await renderSub(signedIn("readonly"), "competitions", false, "/bureau/competitions");
     expect(wrapper.find('[data-testid^="subnav-"]').exists()).toBe(false);
     expect(wrapper.find('nav a[data-page="competitions"]').attributes("aria-current")).toBe("page");

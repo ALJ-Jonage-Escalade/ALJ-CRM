@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { type ApiFetch } from "../lib/api";
 import type { Role } from "../lib/roles";
 import AdherentsPage from "./AdherentsPage.vue";
+import AdherentsListPage from "./adherents/AdherentsListPage.vue";
 import { ADHERENTS_FILTERS_STORAGE, ADHERENTS_PANEL_STORAGE, type MemberList } from "./adherents/members";
 import { member } from "./adherents/members.fixture";
 import { dialogs } from "../composables/dialogs";
@@ -86,7 +87,11 @@ async function render(role: Role = "admin", answers: Record<string, Answer> = AN
   const router: Router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: "/bureau/adherents", component: AdherentsPage },
+      {
+        path: "/bureau/adherents",
+        component: AdherentsPage,
+        children: [{ path: "", component: AdherentsListPage, meta: { access: "staff", sub: "liste" } }],
+      },
       { path: "/:any(.*)*", component: defineComponent({ render: () => null }) },
     ],
   });

@@ -322,7 +322,7 @@ La CI (Ubuntu) lance `ruff check src tests`, `mypy` (tout `src/`) et `pytest tes
 
 ## 9. Pour commencer concrètement
 
-1. Lire dans l'ordre : ce fichier → `base_firestore.md` → `plan_frontend_vue.md` → `src/server.py` puis `src/api/` (§4) → `frontend/src/router.ts` → `frontend/src/pages/AdherentsPage.vue` (page de référence).
+1. Lire dans l'ordre : ce fichier → `base_firestore.md` → `plan_frontend_vue.md` → `src/server.py` puis `src/api/` (§4) → `frontend/src/router.ts` → `frontend/src/pages/adherents/AdherentsListPage.vue` (page de référence).
 2. Lancer le serveur en local et ouvrir `/bureau/` (§7) ; lancer les tests web/API.
 3. Choisir une fonction manquante dans `desktop_features_missing_in_web.md` (§6).
 4. Décider des questions ouvertes avec le club : envoi groupé (quotas Gmail, anti-doublon), droit d'écriture sur le web, hébergement des secrets (Secret Manager).

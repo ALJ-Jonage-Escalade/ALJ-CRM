@@ -21,7 +21,8 @@ Their tabs become sub-pages listed in the menu, through one reusable mechanism t
   child; the shell draws the visible siblings as a horizontally scrollable strip under the title.
   **Desktop: accordion in the sidebar.** Clicking a parent navigates to its index child; only the active parent is
   expanded (children indented, current one `aria-current="page"`, parent in a lighter "section active" style). No
-  toggle without navigating. A role that sees a single child gets the entry as today: no strip, nothing expanded.
+  toggle without navigating. A role that sees a single child of several gets the entry as today: no strip, nothing expanded
+  (a page declaring only one child, e.g. Adhérents › Liste, lists it).
 - **D4 — First child = index route** (empty path). `/bureau/competitions?id=12`, `/competitions` (PWA start, Google
   sign-in callback) keep working as is. Label of the Compétitions index child: "Compétitions" (to be renamed later).
 - **D5 — Shared state in the parent layout.** The layout owns what the children share (Compétitions: competitions,
