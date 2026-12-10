@@ -324,9 +324,9 @@ describe("AppShell sub-menu", () => {
   });
 
   it("lists the only sub-page of a page that has a single one", async () => {
-    const { wrapper, entries } = await renderSub(signedIn("coach"), "liste", false, "/bureau/adherents", "adherents");
-    expect(entries("side")).toEqual(["liste"]);
-    expect(wrapper.find('[data-testid="sub-side-liste"]').attributes("aria-current")).toBe("page");
+    const { wrapper, entries } = await renderSub(signedIn("admin"), "acces", false, "/bureau/administration", "administration");
+    expect(entries("side")).toEqual(["acces"]);
+    expect(wrapper.find('[data-testid="sub-side-acces"]').attributes("aria-current")).toBe("page");
   });
 
   it("shows no sub-menu to a role seeing a single one of several sub-pages", async () => {

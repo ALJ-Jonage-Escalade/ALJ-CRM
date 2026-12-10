@@ -3941,6 +3941,129 @@
         }
       }
     },
+    "/api/judges": {
+      "get": {
+        "summary": "List Judges",
+        "operationId": "list_judges_api_judges_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add Judge",
+        "operationId": "add_judge_api_judges_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberJudgeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeDone"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/judges/{judge_id}": {
+      "delete": {
+        "summary": "Remove Judge",
+        "operationId": "remove_judge_api_judges__judge_id__delete",
+        "parameters": [
+          {
+            "name": "judge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Judge Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeDone"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/keys": {
       "get": {
         "summary": "List Keys",
@@ -9269,6 +9392,160 @@
         ],
         "title": "ItemLinked"
       },
+      "Judge": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name"
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "licence": {
+            "type": "string",
+            "title": "Licence"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "season": {
+            "type": "string",
+            "title": "Season"
+          },
+          "qualifications": {
+            "items": {
+              "$ref": "#/components/schemas/JudgeQualification"
+            },
+            "type": "array",
+            "title": "Qualifications"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "last_name",
+          "first_name",
+          "email",
+          "phone",
+          "licence",
+          "address",
+          "season",
+          "qualifications"
+        ],
+        "title": "Judge",
+        "description": "A member judge: name, contact details, licence and diplomas are the member's current ones.\nseason: the one of the member's record, for the link to it."
+      },
+      "JudgeDone": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "success",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "JudgeDone",
+        "description": "A judge write with nothing else to return."
+      },
+      "JudgeList": {
+        "properties": {
+          "judges": {
+            "items": {
+              "$ref": "#/components/schemas/Judge"
+            },
+            "type": "array",
+            "title": "Judges"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/JudgeSuggestion"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "judges",
+          "suggestions"
+        ],
+        "title": "JudgeList"
+      },
+      "JudgeQualification": {
+        "properties": {
+          "discipline": {
+            "type": "string",
+            "enum": [
+              "bloc",
+              "difficulte"
+            ],
+            "title": "Discipline"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "local",
+              "N1",
+              "N2",
+              "N3"
+            ],
+            "title": "Level"
+          }
+        },
+        "type": "object",
+        "required": [
+          "discipline",
+          "level"
+        ],
+        "title": "JudgeQualification",
+        "description": "The highest level held in a discipline."
+      },
+      "JudgeSuggestion": {
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name"
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "last_name",
+          "first_name"
+        ],
+        "title": "JudgeSuggestion",
+        "description": "A member of the active season with a judge diploma, not in the list of judges."
+      },
       "Key": {
         "properties": {
           "id": {
@@ -10565,6 +10842,27 @@
           "season"
         ],
         "title": "MemberCreated"
+      },
+      "MemberJudgeIn": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "MEMBER",
+            "title": "Type"
+          },
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "user_id"
+        ],
+        "title": "MemberJudgeIn",
+        "description": "A member who becomes a judge."
       },
       "MemberKey": {
         "properties": {

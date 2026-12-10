@@ -9,6 +9,7 @@ from typing import List, Literal, Optional, TypedDict, Union
 
 from domain.errors import Conflict, InvalidRequest, NotFound
 from infrastructure.sqlite.keys import ArchiveRow, AssignmentRow, EventRow, HolderRow, KeyRepository, KeyRow
+from infrastructure.sqlite.members import MemberRepository
 from services.members.seasons import SeasonService
 
 
@@ -46,7 +47,7 @@ def _active_season() -> str:
 
 
 def _active_members() -> set[int]:
-    return KeyRepository.members_of_season(_active_season())
+    return MemberRepository.members_of_season(_active_season())
 
 
 def _holder(row: HolderRow, active_season: str, members: set[int]) -> Holder:
@@ -80,7 +81,7 @@ class KeyService:
     @staticmethod
     def list_keys() -> List[Key]:
         season = _active_season()
-        members = KeyRepository.members_of_season(season)
+        members = MemberRepository.members_of_season(season)
         return [Key(id=k["id"], code=k["code"], status=k["status"], holder=_holder(k["holder"], season, members) if k["holder"] else None,
                     archive=k["archive"])
                 for k in KeyRepository.list_keys()]

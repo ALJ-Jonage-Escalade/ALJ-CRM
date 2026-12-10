@@ -1096,6 +1096,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/judges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Judges */
+        get: operations["list_judges_api_judges_get"];
+        put?: never;
+        /** Add Judge */
+        post: operations["add_judge_api_judges_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/judges/{judge_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Judge */
+        delete: operations["remove_judge_api_judges__judge_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/keys": {
         parameters: {
             query?: never;
@@ -3615,6 +3650,79 @@ export interface components {
             linked: boolean;
         };
         /**
+         * Judge
+         * @description A member judge: name, contact details, licence and diplomas are the member's current ones.
+         *     season: the one of the member's record, for the link to it.
+         */
+        Judge: {
+            /** Id */
+            id: number;
+            /** User Id */
+            user_id: number;
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+            /** Email */
+            email: string;
+            /** Phone */
+            phone: string;
+            /** Licence */
+            licence: string;
+            /** Address */
+            address: string;
+            /** Season */
+            season: string;
+            /** Qualifications */
+            qualifications: components["schemas"]["JudgeQualification"][];
+        };
+        /**
+         * JudgeDone
+         * @description A judge write with nothing else to return.
+         */
+        JudgeDone: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "success";
+        };
+        /** JudgeList */
+        JudgeList: {
+            /** Judges */
+            judges: components["schemas"]["Judge"][];
+            /** Suggestions */
+            suggestions: components["schemas"]["JudgeSuggestion"][];
+        };
+        /**
+         * JudgeQualification
+         * @description The highest level held in a discipline.
+         */
+        JudgeQualification: {
+            /**
+             * Discipline
+             * @enum {string}
+             */
+            discipline: "bloc" | "difficulte";
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "local" | "N1" | "N2" | "N3";
+        };
+        /**
+         * JudgeSuggestion
+         * @description A member of the active season with a judge diploma, not in the list of judges.
+         */
+        JudgeSuggestion: {
+            /** User Id */
+            user_id: number;
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+        };
+        /**
          * Key
          * @description A club key, its status, its current holder and, archived, when and why.
          */
@@ -4103,6 +4211,19 @@ export interface components {
             order_ref: string;
             /** Season */
             season: string;
+        };
+        /**
+         * MemberJudgeIn
+         * @description A member who becomes a judge.
+         */
+        MemberJudgeIn: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "MEMBER";
+            /** User Id */
+            user_id: number;
         };
         /**
          * MemberKey
@@ -8220,6 +8341,117 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_judges_api_judges_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeList"];
+                };
+            };
+        };
+    };
+    add_judge_api_judges_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberJudgeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeDone"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_judge_api_judges__judge_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                judge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeDone"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

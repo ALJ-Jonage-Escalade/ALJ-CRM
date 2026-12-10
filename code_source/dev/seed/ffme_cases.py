@@ -138,7 +138,7 @@ def write_ffme_file(season: str, folder: str) -> List[str]:
     passports = take(lambda m: True)
     rows.append(_row(passports, Passeports="Passeport Blanc, Passeport Jaune"))
     diploma = take(lambda m: (m["birth_date"] or datetime.date.max).year < 2005)
-    rows.append(_row(diploma, Diplômes="Initiateur SAE, Juge de bloc"))
+    rows.append(_row(diploma, Diplômes="Initiateur SAE, Juge de bloc local"))
     health = take(lambda m: True)
     new_document = "QS" if health["health_document"] == "COMPETITION" else "COMPETITION"
     rows.append(_row(health, Passeports="Passeport Orange", **{HEALTH: new_document}))

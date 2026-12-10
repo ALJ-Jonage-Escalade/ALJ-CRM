@@ -107,6 +107,7 @@ ADMIN_AREAS: tuple[tuple[str, bool, str], ...] = (
     ("/api/helloasso/memberships", False, "HelloAsso membership import: preview, import, history"),
     ("/api/keys", True, "club keys (Outils › Clés): handed over by the admins, coaches read"),
     ("/api/key-assignments", True, "club key assignments"),
+    ("/api/judges", True, "competition judges (Adhérents › Juges): coaches read"),
     ("/api/ffme", True, "FFME imports and edits"),
     ("/api/auth/google/update-token", True, "replacing the club's Google credentials by hand"),
     ("/api/auth/google/login", True, "replacing the club's Google credentials through OAuth"),

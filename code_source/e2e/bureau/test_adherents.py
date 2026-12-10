@@ -10,7 +10,7 @@ from playwright.sync_api import expect
 
 from helpers.data import unique_name
 from helpers.members import ROWS, displayed_count, find, open_members, open_record, record_dialog
-from helpers.dialogs import accept_dialogs
+from helpers.dialogs import accept_dialogs, confirm_dialog
 from helpers.offline import resource_names
 
 
@@ -327,3 +327,22 @@ def test_payment_certificate(page, mailpit, people, tmp_path):
     assert attachments[0]["FileName"].endswith(".pdf")
     # The sent date is recorded and shown once the list is reloaded
     expect(panel.get_by_test_id("record-fields")).to_contain_text("Attestation envoyée", timeout=20_000)
+
+
+def test_add_then_remove_a_judge(page, people):
+    """Adhérents › Juges: a member added to the judges shows their record's details, and leaves the list once removed."""
+    member = people[5]
+    name = f"{member['nom']} {member['prenom']}"
+    open_members(page)
+    page.get_by_test_id("sub-side-juges").click()
+    page.get_by_test_id("judge-add").click()
+    page.get_by_test_id("judge-member-search").fill(name)
+    page.get_by_test_id("judge-member").first.click()
+
+    row = page.get_by_test_id("data-row").filter(has_text=name)
+    expect(row).to_contain_text(member["email"])
+    row.locator("td").last.click()  # the phone: neither the record link nor the mailto one
+    expect(page.get_by_test_id("judge-panel")).to_be_visible()
+    page.get_by_test_id("judge-remove").click()
+    confirm_dialog(page)
+    expect(row).to_have_count(0)

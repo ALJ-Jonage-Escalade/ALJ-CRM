@@ -104,6 +104,25 @@ KEYS_DDL = (
     )""",
 )
 
+# Competition judges (Adhérents › Juges), plans/judges.md: replicated to Firestore (cloud_sync TRACKED_TABLES).
+# MEMBER: user_id is the judge, whose details are read from users, never copied here. PARENT: user_id is their child;
+# the other columns are the parent's own, qualifications a JSON array of {discipline, level, date}.
+JUDGES_DDL = (
+    """CREATE TABLE IF NOT EXISTS judges (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        type TEXT NOT NULL,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        last_name TEXT NOT NULL DEFAULT '',
+        first_name TEXT NOT NULL DEFAULT '',
+        email TEXT NOT NULL DEFAULT '',
+        phone TEXT NOT NULL DEFAULT '',
+        licence_ffme TEXT NOT NULL DEFAULT '',
+        qualifications TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT, updated_at TEXT
+    )""",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_judges_member ON judges(user_id) WHERE type = 'MEMBER'",
+)
+
 
 def _add_missing_column(conn: sqlite3.Connection, cursor: sqlite3.Cursor, table: str, column: str, ddl: str) -> None:
     """Migration auto des BDD existantes : ajoute la colonne si elle manque."""
@@ -301,7 +320,7 @@ class SqliteDatabase:
                        " WHERE helloasso_item_id IS NOT NULL")
 
         _ensure_email_templates(conn, cursor)
-        for statement in KEYS_DDL:
+        for statement in (*KEYS_DDL, *JUDGES_DDL):
             cursor.execute(statement)
 
         # Former key/value settings table: settings live only in the Firestore `app_settings` collection (issue #118)

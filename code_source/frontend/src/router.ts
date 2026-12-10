@@ -30,6 +30,7 @@ import NotFoundPage from "./pages/NotFoundPage.vue";
 // Loaded when opened: Accueil (the most opened page) does not wait for them
 const AdherentsPage = () => import("./pages/AdherentsPage.vue");
 const AdherentsListPage = () => import("./pages/adherents/AdherentsListPage.vue");
+const AdherentsJudgesPage = () => import("./pages/adherents/AdherentsJudgesPage.vue");
 const AdministrationPage = () => import("./pages/AdministrationPage.vue");
 const AdministrationAccessPage = () => import("./pages/administration/AdministrationAccessPage.vue");
 const CommunicationsPage = () => import("./pages/CommunicationsPage.vue");
@@ -53,7 +54,7 @@ const OutilsKeysPage = () => import("./pages/outils/OutilsKeysPage.vue");
 
 /** Component of each sub-page, by page then sub-page id (lib/access.ts subPages). */
 const SUB_COMPONENTS: Partial<Record<PageId, Record<string, RouteComponent>>> = {
-  adherents: { liste: AdherentsListPage },
+  adherents: { liste: AdherentsListPage, juges: AdherentsJudgesPage },
   administration: { acces: AdministrationAccessPage },
   communications: { modeles: CommunicationsTemplatesPage, historique: CommunicationsHistoryPage },
   parametres: { general: ParametresGeneralPage, campagnes: ParametresCampaignsPage },
