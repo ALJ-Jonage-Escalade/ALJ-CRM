@@ -23,7 +23,6 @@ import { membersRead } from "../../services/members";
 import { csvBlob } from "../../lib/csv";
 import { saveFile } from "../../lib/download";
 import { formatDayText } from "../../lib/format";
-import { PASSPORT_COLOURS } from "../../lib/passports";
 import { isAdmin } from "../../lib/roles";
 import { ADHERENTS_KEY } from "./context";
 import MemberActionsDialog from "./MemberActionsDialog.vue";
@@ -31,6 +30,8 @@ import MemberAddDialog from "./MemberAddDialog.vue";
 import MemberRecord from "./MemberRecord.vue";
 import {
   allowedTarifs,
+  autonomies,
+  autonomyWeight,
   checkAll,
   collator,
   countSummary,
@@ -38,8 +39,6 @@ import {
   csvName,
   csvRows,
   dateValue,
-  diplomes,
-  diplomeWeight,
   filterMembers,
   groupChecked,
   isCompetitor,
@@ -167,11 +166,11 @@ const COLUMNS: DataColumn<Member>[] = [
     class: "whitespace-nowrap text-slate-500",
   },
   {
-    id: "diplome",
-    label: "Diplôme",
-    title: `Diplômes & autonomie (🔴 Badge rouge, 🧗 Autonomie bloc, ${PASSPORT_COLOURS.orange} Passeport orange)`,
-    value: (m) => diplomeWeight(m),
-    compare: (a, b) => diplomeWeight(a) - diplomeWeight(b) || collator.compare(a.last_name, b.last_name),
+    id: "autonomie",
+    label: "Autonomie",
+    title: "🔴 Badge rouge diff, 🧗 Autonomie bloc",
+    value: (m) => autonomyWeight(m),
+    compare: (a, b) => autonomyWeight(a) - autonomyWeight(b) || collator.compare(a.last_name, b.last_name),
     descFirst: true,
     class: "text-center",
   },
@@ -458,9 +457,9 @@ const linkButton =
         </RouterLink>
       </template>
       <template #cell-order_date="{ value }">{{ value || "—" }}</template>
-      <template #cell-diplome="{ row }">
-        <span v-for="d in diplomes(row)" :key="d.type" :title="d.label" class="cursor-help px-0.5">{{ d.icon }}</span>
-        <span v-if="!diplomes(row).length" class="text-slate-400">—</span>
+      <template #cell-autonomie="{ row }">
+        <span v-for="badge in autonomies(row)" :key="badge.type" :title="badge.label" class="cursor-help px-0.5">{{ badge.icon }}</span>
+        <span v-if="!autonomies(row).length" class="text-slate-400">—</span>
       </template>
       <template #cell-status_norm="{ row }">
         <UiBadge :color="statusColor(row.status_norm)">{{ row.status_norm || "—" }}</UiBadge>

@@ -181,7 +181,7 @@ describe("AdherentsPage", () => {
     await flushPromises();
     await byId("sort-last_name").trigger("click");
     expect(names()).toEqual(["MARTIN", "DUPONT"]);
-    await byId("sort-diplome").trigger("click"); // the red badge first
+    await byId("sort-autonomie").trigger("click"); // the red badge first
     expect(names()).toEqual(["MARTIN", "DUPONT"]);
   });
 
