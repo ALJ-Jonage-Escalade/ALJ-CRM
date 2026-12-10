@@ -21,6 +21,7 @@ _SPA_PAGES = frozenset({"adherents", "administration", "communications", "compet
 # Sub-pages of the office pages (frontend/src/lib/access.ts subPages, plans/sub-menus.md): /bureau/<page>/<sub-page>,
 # and /competitions/<sub-page> for the competitions (each one public in api_auth.PUBLIC_PATHS)
 SPA_SUB_PAGES = {
+    "communications": frozenset({"historique"}),
     "competitions": frozenset({"helloasso", "bilan", "coachs"}),
     "outils": frozenset({"map", "presence", "ffme", "ffme-import", "helloasso-import", "cles"}),
     "parametres": frozenset({"campagnes"}),
