@@ -1,4 +1,5 @@
-"""Competition judges: the list, adding and removing one (plans/judges.md).
+"""Competition judges: the list, adding and removing one (plans/judges.md). Members with a first judge diploma are added by
+the FFME import (services/members/ffme.py).
 
 Knows nothing about HTTP: refusals are raised as domain.errors.
 """
@@ -12,7 +13,6 @@ from domain.judges.qualifications import Qualification, judge_qualifications
 from domain.members.view import fmt_phone
 from infrastructure.sqlite.judges import JudgeRepository, JudgeRow
 from infrastructure.sqlite.members import MemberRepository
-from services.members.seasons import SeasonService
 
 
 class Judge(TypedDict):
@@ -28,17 +28,6 @@ class Judge(TypedDict):
     qualifications: List[Qualification]
 
 
-class JudgeSuggestion(TypedDict):
-    user_id: int
-    last_name: str
-    first_name: str
-
-
-class JudgeList(TypedDict):
-    judges: List[Judge]
-    suggestions: List[JudgeSuggestion]
-
-
 def _judge(row: JudgeRow) -> Judge:
     town = f"{row['zip_code']} {row['city']}".strip()
     return Judge(id=row["id"], user_id=row["user_id"], last_name=row["last_name"], first_name=row["first_name"],
@@ -50,13 +39,8 @@ def _judge(row: JudgeRow) -> Judge:
 class JudgeService:
 
     @staticmethod
-    def list_judges() -> JudgeList:
-        """The judges, and the members of the active season with a judge diploma who are not in the list."""
-        members = MemberRepository.members_of_season(SeasonService.list_seasons()["active"])
-        suggestions = [JudgeSuggestion(user_id=m["user_id"], last_name=m["last_name"], first_name=m["first_name"])
-                       for m in JudgeRepository.members_with_diplomas()
-                       if m["user_id"] in members and judge_qualifications(m["raw_diplomas"])]
-        return JudgeList(judges=[_judge(row) for row in JudgeRepository.list_judges()], suggestions=suggestions)
+    def list_judges() -> List[Judge]:
+        return [_judge(row) for row in JudgeRepository.list_judges()]
 
     @staticmethod
     def add_member(user_id: int) -> None:

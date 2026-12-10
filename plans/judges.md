@@ -1,6 +1,6 @@
 # Plan: Judges (« Juges »)
 
-> Source: design interview (grilling) of 2026-12-10. **Status: phase 1 built (2.67.0), phases 2 to 4 to do.**
+> Source: design interview (grilling) of 2026-12-10. **Status: phase 1 built (2.67.0, automatic adding 2.68.0), phases 2 to 4 to do.**
 
 A sub-page of Adhérents listing the club's competition judges. A judge is either a member, or the parent of a member
 who has no record of their own in the CRM.
@@ -10,7 +10,7 @@ who has no record of their own in the CRM.
 | # | Decision |
 |---|---|
 | D1 | **The type depends on the person's record**: `MEMBER` when they have their own `users` row (even if they are also a parent), `PARENT` otherwise |
-| D2 | **Every judge has a row**, added by an admin. A `MEMBER` row only holds the link: name, contact details, licence and diplomas are read live from the member, never copied |
+| D2 | **Every judge has a row**, added by the FFME import (D11) or by an admin. A `MEMBER` row only holds the link: name, contact details, licence and diplomas are read live from the member, never copied |
 | D3 | **Member diplomas come from the FFME import** (`users.raw_diplomas`). The FFME export drops a diploma whose holder missed the 4-year continuing training (confirmed by the owner), so no date is stored for members |
 | D4 | **An empty « Diplômes » cell erases the stored diplomas** at the FFME import (today it keeps them). Diplomas only: licence, passports and health document keep the current rule. The preview shows the removal. A file without the « Diplômes » column changes nothing |
 | D5 | **Parent qualifications** are a JSON array on the row, one entry per discipline, highest level only. Can be empty |
@@ -19,6 +19,7 @@ who has no record of their own in the CRM.
 | D8 | **Parent details are copied once** from the child's emergency contacts or HelloAsso payer (or typed), then independent. No link to an emergency contact: those rows are reused by position |
 | D9 | **E-mail is required for a parent** (messages about competitions); phone and licence are optional |
 | D10 | **Removing a judge deletes the row**: no archive, no history. The Firestore tombstone keeps only the key |
+| D11 | **The FFME import adds a member to the judges with their first judge diploma** (none stored before, one in the file). So a judge removed by an admin is not added back by the next import, unless the diploma disappears then returns. The import never removes a judge |
 
 Left out on purpose: « Président de jury », a comment field, a flag for member judges who did not renew, siblings,
 converting a parent into a member (delete, then add again as a member), detecting a parent who registers.
@@ -77,13 +78,13 @@ being our `N1`. The same wording is shown for parents.
 | F4 | **List**: name, type (« Adhérent » / « Parent de … »), qualifications, e-mail, phone. Name search; filters by discipline, level and validity. Names link to the member's record (the child's for « Parent de … ») |
 | F5 | **Validity**: a parent's qualification shows its expiry date or « ⚠️ expiré »; a member's shows no date; a member without a judge diploma shows « Aucun diplôme dans le fichier FFME » |
 | F6 | **Detail panel** on a row: all the details, licence and address included. Admins: « Supprimer », and « Modifier » for a parent only (a member is edited on their record) |
-| F7 | **Adding**: « Adhérent » (choose the member) or « Parent d'un adhérent » (choose the child, then a suggested person, emergency contact or payer, or « autre personne »; the prefilled form is checked before saving) |
-| F8 | **Suggestions** (admins, only when there are some): members with a judge diploma and no judge row, added in one click |
+| F7 | **Adding**: « Adhérent » (choose the member; « Seulement avec un diplôme de juge » narrows the list, off by default) or « Parent d'un adhérent » (choose the child, then a suggested person, emergency contact or payer, or « autre personne »; the prefilled form is checked before saving) |
+| F8 | **No suggestions**: replaced by the automatic adding (D11). Diplomas imported before it: one-shot `scripts/migrate_judges.py`, run once after the deploy, then deleted with its test |
 | F9 | **E-mail**: tick judges (expired ones included), one personalised copy each through `/api/send-email`. New template kind `juge`, variables `{Prénom}` and `{Nom}` only. **No link to a competition**: `competition_id` is never sent, as those sends mark competitors as contacted by e-mail address, and a parent often shares their child's |
 
 ## Routes
 
-- `GET /api/judges`: every judge, both types in one shape, with the suggestions
+- `GET /api/judges`: every judge, both types in one shape
 - `POST /api/judges`: add a member or a parent (admin)
 - `PATCH /api/judges/{judge_id}`: edit a parent (admin)
 - `DELETE /api/judges/{judge_id}` (admin)
@@ -94,13 +95,15 @@ being our `N1`. The same wording is shown for parents.
 
 ### Phase 1: list and member judges
 
-The table and its replication; `GET`, `POST` (member) and `DELETE`; the sub-page with the list, filters, panel and
-suggestions. The type column and the validity filter come with the parents (phase 2).
+The table and its replication; `GET`, `POST` (member) and `DELETE`; the sub-page with the list, filters and
+panel; automatic adding by the FFME import, and the one-shot script. The type column and the validity filter come with the parents (phase 2).
 
 - [x] A member judge shows the member's current name, contact details, licence and judge diplomas
 - [x] Adding the same member twice → 409
 - [x] A coach can read but gets 403 on writes; readonly gets 403 on everything
 - [x] Deleting the judge leaves the member untouched
+- [x] A first judge diploma in the FFME file adds the member; a removed judge is not added back
+- [ ] `scripts/migrate_judges.py` run in production, then deleted
 
 ### Phase 2: parent judges
 

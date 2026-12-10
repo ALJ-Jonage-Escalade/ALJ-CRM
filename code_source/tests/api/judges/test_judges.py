@@ -78,11 +78,3 @@ class TestMemberJudges(JudgesTestCase):
         self.assertEqual(self.listed()["judges"], [])
         self.assertIn(harry, MemberRepository.get_users_by_ids([harry]))
         self.assertEqual(self.client.delete(f"/api/judges/{judge_id}").status_code, 404)
-
-    def test_suggests_the_season_s_members_with_a_judge_diploma_not_listed_yet(self) -> None:
-        harry = self.member("1", "Harry", "POTTER", "Juge de bloc local")
-        ron = self.member("2", "Ron", "WEASLEY", "Juge de difficulté 1")
-        self.member("3", "Hermione", "GRANGER", "Initiateur SAE")
-        self.member("4", "Cedric", "DIGGORY", "Juge de bloc 1", season="2025-2026")
-        self.add(harry)
-        self.assertEqual(self.listed()["suggestions"], [{"user_id": ron, "last_name": "WEASLEY", "first_name": "Ron"}])

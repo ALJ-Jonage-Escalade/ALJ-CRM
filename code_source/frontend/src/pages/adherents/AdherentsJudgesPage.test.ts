@@ -29,7 +29,6 @@ const JUDGES = [
   ]),
   person(3, "WEASLEY", "Ron"),
 ];
-const SUGGESTIONS = [{ user_id: 104, last_name: "LOVEGOOD", first_name: "Luna" }];
 
 async function render(role: Role) {
   const calls: { method: string; path: string; body?: unknown }[] = [];
@@ -41,10 +40,14 @@ async function render(role: Role) {
       return json({ status: "success" });
     }
     if (path === "/api/judges") {
-      return json({ judges: JUDGES, suggestions: SUGGESTIONS });
+      return json({ judges: JUDGES });
     }
     if (path === "/api/members") {
-      const members = [...JUDGES, { user_id: 105, last_name: "DIGGORY", first_name: "Cedric" }];
+      const members = [
+        ...JUDGES,
+        { user_id: 105, last_name: "DIGGORY", first_name: "Cedric", raw_diplomas: "Initiateur SAE" },
+        { user_id: 106, last_name: "LOVEGOOD", first_name: "Luna", raw_diplomas: "Initiateur SAE, Juge de difficulté 1" },
+      ];
       return json({ season: "2026-2027", creneaux: [], members });
     }
     return json({}, 404);
@@ -93,7 +96,7 @@ describe("AdherentsJudgesPage", () => {
     expect(byId("judge-name")!.getAttribute("href")).toBe("/bureau/adherents?id=102&saison=2026-2027");
     await click(all("data-row")[0]);
     expect(byId("judge-panel")!.textContent).toContain("4 Privet Drive, 69330 JONAGE");
-    expect([byId("judge-add"), byId("judge-suggestions"), byId("judge-remove")]).toEqual([null, null, null]);
+    expect([byId("judge-add"), byId("judge-remove")]).toEqual([null, null]);
   });
 
   it("filters on a discipline and a level held together", async () => {
@@ -104,16 +107,13 @@ describe("AdherentsJudgesPage", () => {
     expect(names()).toEqual(["POTTER Harry"]); // Hermione's level 1 is in difficulté
   });
 
-  it("adds a suggested member in one click", async () => {
-    const { byId, click, writes } = await render("admin");
-    await click(byId("judge-suggestion"));
-    expect(writes()).toEqual([{ method: "POST", path: "/api/judges", body: { type: "MEMBER", user_id: 104 } }]);
-  });
-
   it("offers the members who are not judges yet", async () => {
     const { byId, all, click, writes } = await render("admin");
     await click(byId("judge-add"));
-    expect(all("judge-member").map((m) => m.textContent.trim())).toEqual(["DIGGORY Cedric"]);
+    expect(all("judge-member").map((m) => m.textContent.trim())).toEqual(["DIGGORY Cedric", "LOVEGOOD Luna"]);
+    await click(byId("judge-diploma-only"));
+    expect(all("judge-member").map((m) => m.textContent.trim())).toEqual(["LOVEGOOD Luna"]);
+    await click(byId("judge-diploma-only"));
     await click(all("judge-member")[0]);
     expect(writes()[0]!.body).toEqual({ type: "MEMBER", user_id: 105 });
     expect(byId("judge-add-dialog")).toBeNull();

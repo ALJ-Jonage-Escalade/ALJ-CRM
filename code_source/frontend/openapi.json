@@ -9477,19 +9477,11 @@
             },
             "type": "array",
             "title": "Judges"
-          },
-          "suggestions": {
-            "items": {
-              "$ref": "#/components/schemas/JudgeSuggestion"
-            },
-            "type": "array",
-            "title": "Suggestions"
           }
         },
         "type": "object",
         "required": [
-          "judges",
-          "suggestions"
+          "judges"
         ],
         "title": "JudgeList"
       },
@@ -9521,30 +9513,6 @@
         ],
         "title": "JudgeQualification",
         "description": "The highest level held in a discipline."
-      },
-      "JudgeSuggestion": {
-        "properties": {
-          "user_id": {
-            "type": "integer",
-            "title": "User Id"
-          },
-          "last_name": {
-            "type": "string",
-            "title": "Last Name"
-          },
-          "first_name": {
-            "type": "string",
-            "title": "First Name"
-          }
-        },
-        "type": "object",
-        "required": [
-          "user_id",
-          "last_name",
-          "first_name"
-        ],
-        "title": "JudgeSuggestion",
-        "description": "A member of the active season with a judge diploma, not in the list of judges."
       },
       "Key": {
         "properties": {

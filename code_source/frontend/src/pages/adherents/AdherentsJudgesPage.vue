@@ -1,5 +1,6 @@
 <script setup lang="ts">
-/* Adhérents › Juges: the club's competition judges (plans/judges.md). Coaches read; admins add and remove them. Their
+/* Adhérents › Juges: the club's competition judges (plans/judges.md). Coaches read; admins add and remove them, and
+   the FFME import adds the members with a first judge diploma. Their
    details and diplomas are those of the member record (FFME import), which their name opens. */
 import { computed, inject, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
@@ -34,7 +35,6 @@ const toast = useToast();
 const isAdmin = computed(() => auth.state.value.status === "signedIn" && auth.state.value.role === "admin");
 const list = ref<Schemas["JudgeList"] | null>(null);
 const judges = computed(() => list.value?.judges ?? []);
-const suggestions = computed(() => (isAdmin.value ? (list.value?.suggestions ?? []) : []));
 const filters = ref<JudgeFilters>({ search: "", discipline: "", level: "" });
 const shown = computed(() => shownJudges(judges.value, filters.value));
 const adding = ref(false);
@@ -124,19 +124,6 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs
           <UiButton v-if="isAdmin" small data-testid="judge-add" @click="adding = true">+ Ajouter un juge</UiButton>
         </div>
       </div>
-    </UiCard>
-
-    <UiCard v-if="suggestions.length" class="mb-3" data-testid="judge-suggestions">
-      <p class="text-xs text-slate-600">
-        ℹ️ Diplôme de juge dans le fichier FFME, mais absent{{ plural(suggestions.length) }} de la liste :
-      </p>
-      <ul class="mt-2 flex flex-wrap gap-2">
-        <li v-for="s in suggestions" :key="s.user_id">
-          <UiButton small variant="muted" data-testid="judge-suggestion" @click="add({ user_id: s.user_id, name: personName(s) })">
-            + {{ personName(s) }}
-          </UiButton>
-        </li>
-      </ul>
     </UiCard>
 
     <div class="flex flex-col gap-3 lg:flex-row lg:items-start">

@@ -16,9 +16,12 @@ const open = defineModel<boolean>("open", { required: true });
 const membersApi = createMembersApi(inject(CLIENT_KEY)!);
 const members = ref<Candidate[] | null>(null);
 const search = ref("");
+const withDiplomaOnly = ref(false);
 const shown = computed(() => {
   const needle = normKey(search.value);
-  return (members.value ?? []).filter((m) => !needle || normKey(m.name).includes(needle));
+  return (members.value ?? []).filter(
+    (m) => (!withDiplomaOnly.value || m.hasJudgeDiploma) && (!needle || normKey(m.name).includes(needle)),
+  );
 });
 
 watch(open, async (isOpen) => {
@@ -26,6 +29,7 @@ watch(open, async (isOpen) => {
     return;
   }
   search.value = "";
+  withDiplomaOnly.value = false;
   members.value = null;
   try {
     members.value = candidates((await membersApi.list()).members, props.judges);
@@ -46,6 +50,10 @@ watch(open, async (isOpen) => {
       placeholder="Rechercher un nom…"
       class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-[13px]"
     />
+    <label class="mt-2 flex cursor-pointer items-center gap-1.5 text-xs text-slate-600">
+      <input v-model="withDiplomaOnly" type="checkbox" data-testid="judge-diploma-only" class="accent-accent" />
+      Seulement avec un diplôme de juge
+    </label>
     <ul class="mt-2 max-h-72 overflow-y-auto rounded-lg border border-slate-200">
       <li v-if="!members" class="px-2.5 py-2 text-xs text-slate-500">Chargement des adhérents…</li>
       <li v-else-if="!shown.length" class="px-2.5 py-2 text-xs text-slate-500">Aucun adhérent trouvé.</li>

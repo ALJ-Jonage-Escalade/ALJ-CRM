@@ -31,16 +31,8 @@ class Judge(BaseModel):
     qualifications: List[JudgeQualification]
 
 
-class JudgeSuggestion(BaseModel):
-    """A member of the active season with a judge diploma, not in the list of judges."""
-    user_id: int
-    last_name: str
-    first_name: str
-
-
 class JudgeList(BaseModel):
     judges: List[Judge]
-    suggestions: List[JudgeSuggestion]
 
 
 class MemberJudgeIn(RequestBody):

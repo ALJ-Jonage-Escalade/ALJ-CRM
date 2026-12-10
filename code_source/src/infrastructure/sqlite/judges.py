@@ -26,11 +26,12 @@ class JudgeRow(TypedDict):
     last_season: str  # latest season they had a membership in (their record), "" without any
 
 
-class MemberDiplomasRow(TypedDict):
-    user_id: int
-    last_name: str
-    first_name: str
-    raw_diplomas: str
+def insert_member_judges(conn: sqlite3.Connection, user_ids: List[int]) -> int:
+    """Adds these members to the judges, in the caller's transaction; those already listed are left alone. Returns the
+    number added."""
+    now = datetime.datetime.now().isoformat(timespec="seconds")
+    return sum(conn.execute("INSERT OR IGNORE INTO judges (type, user_id, created_at, updated_at) VALUES ('MEMBER', ?, ?, ?)",
+                            (user_id, now, now)).rowcount for user_id in user_ids)
 
 
 class JudgeRepository:
@@ -52,28 +53,11 @@ class JudgeRepository:
             return [JudgeRow(**dict(row)) for row in rows]  # type: ignore[typeddict-item]  # the SELECT names the fields
 
     @classmethod
-    def members_with_diplomas(cls) -> List[MemberDiplomasRow]:
-        """The people with FFME diplomas who are not judges as members."""
-        with SqliteDatabase.connect() as conn:
-            rows = conn.execute("""
-                SELECT u.id, u.last_name, u.first_name, u.raw_diplomas FROM users u
-                WHERE TRIM(COALESCE(u.raw_diplomas, '')) != ''
-                  AND NOT EXISTS (SELECT 1 FROM judges j WHERE j.type = 'MEMBER' AND j.user_id = u.id)
-                ORDER BY u.last_name_key, u.first_name_key
-            """).fetchall()
-            return [MemberDiplomasRow(user_id=r["id"], last_name=r["last_name"], first_name=r["first_name"],
-                                      raw_diplomas=r["raw_diplomas"]) for r in rows]
-
-    @classmethod
     def add_member(cls, user_id: int) -> None:
         """Conflict when this member is already a judge."""
-        now = datetime.datetime.now().isoformat(timespec="seconds")
-        try:
-            with SqliteDatabase.transaction() as conn:
-                conn.execute("INSERT INTO judges (type, user_id, created_at, updated_at) VALUES ('MEMBER', ?, ?, ?)",
-                             (user_id, now, now))
-        except sqlite3.IntegrityError as e:
-            raise Conflict("Cet adhérent est déjà dans la liste des juges.", "already_judge") from e
+        with SqliteDatabase.transaction() as conn:
+            if not insert_member_judges(conn, [user_id]):
+                raise Conflict("Cet adhérent est déjà dans la liste des juges.", "already_judge")
 
     @classmethod
     def delete(cls, judge_id: int) -> bool:

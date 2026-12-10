@@ -38,14 +38,17 @@ export function shownJudges(judges: readonly Judge[], filters: JudgeFilters): Ju
 export interface Candidate {
   user_id: number;
   name: string;
+  hasJudgeDiploma: boolean;
 }
 
 /** The members who can be added, each person once (a member may have several memberships), by name. */
 export function candidates(
-  members: readonly { user_id: number; last_name: string; first_name: string }[],
+  members: readonly { user_id: number; last_name: string; first_name: string; raw_diplomas: string }[],
   judges: readonly Judge[],
 ): Candidate[] {
   const listed = new Set(judges.map((j) => j.user_id));
-  const unique = new Map(members.filter((m) => !listed.has(m.user_id)).map((m) => [m.user_id, personName(m)]));
-  return [...unique].map(([user_id, name]) => ({ user_id, name })).sort((a, b) => collator.compare(a.name, b.name));
+  const unique = new Map(members.filter((m) => !listed.has(m.user_id)).map((m) => [m.user_id, m]));
+  return [...unique.values()]
+    .map((m) => ({ user_id: m.user_id, name: personName(m), hasJudgeDiploma: normKey(m.raw_diplomas).includes("juge de ") }))
+    .sort((a, b) => collator.compare(a.name, b.name));
 }

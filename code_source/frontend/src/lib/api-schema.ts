@@ -3691,8 +3691,6 @@ export interface components {
         JudgeList: {
             /** Judges */
             judges: components["schemas"]["Judge"][];
-            /** Suggestions */
-            suggestions: components["schemas"]["JudgeSuggestion"][];
         };
         /**
          * JudgeQualification
@@ -3709,18 +3707,6 @@ export interface components {
              * @enum {string}
              */
             level: "local" | "N1" | "N2" | "N3";
-        };
-        /**
-         * JudgeSuggestion
-         * @description A member of the active season with a judge diploma, not in the list of judges.
-         */
-        JudgeSuggestion: {
-            /** User Id */
-            user_id: number;
-            /** Last Name */
-            last_name: string;
-            /** First Name */
-            first_name: string;
         };
         /**
          * Key

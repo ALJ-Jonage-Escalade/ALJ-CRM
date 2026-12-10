@@ -157,3 +157,30 @@ class TestApplyImport(MemberDbTestCase):
         self.assertEqual(self._import("112233"), 1)
 
         self.assertEqual(self._import("112233"), 0)
+
+    def test_apply_import_adds_a_member_to_the_judges_with_their_first_judge_diploma(self):
+        self.seed("1", "Léo", "MARTIN", "Cours ados")
+        self._import("112233", diplomas="Initiateur SAE")
+        self.assertEqual(self._query("SELECT id FROM judges"), [])
+
+        self._import("112233", diplomas="Initiateur SAE, Juge de bloc local")
+
+        user_id = self._query("SELECT id FROM users")[0]["id"]
+        self.assertEqual([tuple(row) for row in self._query("SELECT type, user_id FROM judges")], [("MEMBER", user_id)])
+
+    def test_apply_import_does_not_add_back_a_removed_judge(self):
+        self.seed("1", "Léo", "MARTIN", "Cours ados")
+        self._import("112233", diplomas="Juge de bloc local")
+        self._execute("DELETE FROM judges")
+
+        self._import("112233", diplomas="Juge de bloc 1")
+
+        self.assertEqual(self._query("SELECT id FROM judges"), [])
+
+    def test_apply_import_keeps_a_judge_added_by_hand(self):
+        self.seed("1", "Léo", "MARTIN", "Cours ados")
+        self._execute("INSERT INTO judges (type, user_id) SELECT 'MEMBER', id FROM users")
+
+        self._import("112233", diplomas="Juge de bloc local")
+
+        self.assertEqual(len(self._query("SELECT id FROM judges")), 1)

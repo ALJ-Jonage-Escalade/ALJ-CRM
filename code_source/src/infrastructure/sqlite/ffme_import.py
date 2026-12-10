@@ -9,6 +9,7 @@ from typing import Dict, List, TypedDict
 from domain.members.ffme_changes import MemberWrite, SeasonPurchase
 from domain.members.view import normalize_status
 from infrastructure.sqlite.connection import SqliteDatabase
+from infrastructure.sqlite.judges import insert_member_judges
 
 logger = logging.getLogger("alj")
 
@@ -60,7 +61,7 @@ class FfmeImportRepository:
     @classmethod
     def apply_ffme_matches(cls, writes: List[MemberWrite]) -> None:
         """Second step of the FFME import: writes the final values planned by domain.members.ffme_changes (user fields,
-        status and health document of the listed purchases). A database failure is rolled back and raised."""
+        status and health document of the listed purchases) and adds the new judges. A database failure is rolled back and raised."""
         if not writes:
             return
         with SqliteDatabase.transaction() as conn:
@@ -70,3 +71,4 @@ class FfmeImportRepository:
             conn.executemany("UPDATE purchases SET status = ?, status_normalized = ?, document_sante = ?, updated_at = ? WHERE id = ?",
                              [(purchase["status"], normalize_status(purchase["status"]), purchase["document_sante"], now, purchase["id"])
                               for write in writes for purchase in write["purchases"]])
+            insert_member_judges(conn, [write["user_id"] for write in writes if write["new_judge"]])
