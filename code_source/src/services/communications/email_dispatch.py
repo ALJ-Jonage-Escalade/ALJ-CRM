@@ -13,7 +13,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Dict, List, Literal, Mapping, NotRequired, Optional, TypedDict
 
-from domain.communications.club_emails import CLUB_SENDER_DOMAIN
+from domain.communications.club_emails import DEFAULT_SENDER_NAME
 from domain.competitions.models import Competition, default_deadline
 from domain.communications.email_log import LoggedRecipient
 from domain.errors import InvalidRequest, UpstreamUnavailable
@@ -22,11 +22,11 @@ from domain.utils import format_amount, format_period, normalize_name
 from infrastructure.firestore.competitions import competitions, member_directory
 from infrastructure.mail.html_body import build_email_html, build_signature_plain, get_inline_images
 from infrastructure.mail.sender import EmailSender, MailError
-from infrastructure.security.secret_store import SecretStore
 from infrastructure.sqlite.connection import SqliteDatabase
 from infrastructure.sqlite.email_templates import EmailTemplateRepository
 from infrastructure.sqlite.members import MemberRepository
 from services.communications.email_log import SEND_FAILED, logged_recipient, record_send
+from services.communications.senders import resolve_sender
 
 logger = logging.getLogger("alj")
 
@@ -136,15 +136,17 @@ def _direct_recipients(recipients_data: List[Dict[str, Any]]) -> List[ResolvedRe
 
 
 def _fill_from_template(template: Optional[Dict[str, Any]], message: OutgoingEmail,  # Any: a template row
-                        ) -> tuple[str, str, Optional[str], Optional[str]]:
-    """Subject, body, sender e-mail and name: the message's values, the template's for those left empty."""
+                        ) -> tuple[str, str, str, str]:
+    """Subject, body, sender e-mail and name: the message's values, the template's for those left empty. The sender is
+    resolved (the account when empty; Forbidden when not allowed), the name falls back to the club's."""
     saved = template or {}
     return (message.subject or saved.get("subject") or "", message.body or saved.get("body") or "",
-            message.sender_email or saved.get("sender_email") or None, message.sender_name or saved.get("sender_name") or None)
+            resolve_sender(message.sender_email or saved.get("sender_email")),
+            message.sender_name or saved.get("sender_name") or DEFAULT_SENDER_NAME)
 
 
 def _send_to_recipient(recipient: ResolvedRecipient, subject: str, body: str, competition: Dict[str, str],
-                       add_signature: bool, from_email: Optional[str], from_name: Optional[str],
+                       add_signature: bool, from_email: str, from_name: str,
                        ) -> tuple[SendDetail, LoggedRecipient, Optional[str]]:
     """Sends the e-mail to one recipient: its detail row, its log entry and the subject it got (None: not rendered)."""
     to_email = recipient["email"]
@@ -177,16 +179,6 @@ class EmailDispatchService:
     """Service d'orchestration pour l'envoi d'e-mails personnalisés."""
 
     @classmethod
-    def is_allowed_sender(cls, sender_email: Optional[str]) -> bool:
-        """An empty sender (default account) or a club / configured address."""
-        email = (sender_email or "").strip().lower()
-        if not email:
-            return True
-        configured = {(SecretStore.get_secret(k) or "").strip().lower()
-                      for k in ("SMTP_FROM_EMAIL", "GMAIL_USER_EMAIL", "SMTP_USER")}
-        return email.endswith("@" + CLUB_SENDER_DOMAIN) or email in configured - {""}
-
-    @classmethod
     def known_member_emails(cls) -> set:
         """Every member and payer address known to the club database (lower-cased)."""
         emails = MemberRepository.list_contact_emails()
@@ -199,13 +191,9 @@ class EmailDispatchService:
 
     @classmethod
     def unauthorized_send_reason(cls, recipients: Optional[List[Dict[str, Any]]],
-                                 sender_email: Optional[str], is_admin: bool) -> Optional[str]:
-        """Reason to refuse a send request (None = allowed).
-
-        Coaches may only write to known members / payers; nobody may send as a foreign
-        address. Stops a compromised account from mailing anyone from the club's account."""
-        if not cls.is_allowed_sender(sender_email):
-            return f"Adresse d'expédition non autorisée : {sender_email}"
+                                 is_admin: bool) -> Optional[str]:
+        """Reason to refuse a send request (None = allowed): coaches may only write to known members / payers. Stops a
+        compromised account from mailing anyone from the club's account. (The sender is checked by dispatch_emails.)"""
         if is_admin or not recipients:
             return None
         known = cls.known_member_emails()
@@ -275,10 +263,11 @@ class EmailDispatchService:
     ) -> DispatchResult:
         """Sends the e-mail to each recipient, with its variables replaced, and records the send in the e-mail log
         (`log_notice` when it could not be). A failed recipient does not stop the others (status "partial").
-        InvalidRequest: nothing to send; UpstreamUnavailable: every e-mail failed (recorded too)."""
+        InvalidRequest: nothing to send; Forbidden: a sender that is not the account nor one of its aliases;
+        UpstreamUnavailable: every e-mail failed (recorded too)."""
         template_name = message.template_name
         template = cls.get_template_by_name(template_name) if template_name else None
-        subj_tmpl, body_tmpl, default_from_email, default_from_name = _fill_from_template(template, message)
+        subj_tmpl, body_tmpl, from_email, from_name = _fill_from_template(template, message)
         if not subj_tmpl or not body_tmpl:
             raise InvalidRequest("Le sujet et le corps de l'e-mail ne peuvent pas être vides.")
 
@@ -293,7 +282,7 @@ class EmailDispatchService:
         subjects: List[str] = []
         for dest in destinataires:
             detail, logged_entry, sent_subject = _send_to_recipient(dest, subj_tmpl, body_tmpl, comp_ctx, message.add_signature,
-                                                                    default_from_email, default_from_name)
+                                                                    from_email, from_name)
             details.append(detail)
             logged.append(logged_entry)
             if sent_subject is not None:
