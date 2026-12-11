@@ -15,6 +15,7 @@ import { AUTH_KEY } from "../../composables/auth";
 import { dialogs } from "../../composables/dialogs";
 import { useToast } from "../../composables/toast";
 import { CLIENT_KEY, errorText, type Schemas } from "../../lib/client";
+import { isAdmin } from "../../lib/roles";
 import { plural } from "../../lib/text";
 import { createJudgesApi } from "../../services/judges";
 import JudgeAddDialog from "./JudgeAddDialog.vue";
@@ -40,7 +41,7 @@ const judgesApi = createJudgesApi(inject(CLIENT_KEY)!);
 const auth = inject(AUTH_KEY)!;
 const toast = useToast();
 
-const isAdmin = computed(() => auth.state.value.status === "signedIn" && auth.state.value.role === "admin");
+const admin = computed(() => auth.state.value.status === "signedIn" && isAdmin(auth.state.value.role));
 const list = ref<Schemas["JudgeList"] | null>(null);
 const judges = computed(() => list.value?.judges ?? []);
 const filters = ref<JudgeFilters>({ search: "", discipline: "", level: "", validity: "" });
@@ -160,7 +161,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs
             <option value="valid">Valides</option>
             <option value="expired">Expirés</option>
           </select>
-          <UiButton v-if="isAdmin" small data-testid="judge-add" @click="adding = true">+ Ajouter un juge</UiButton>
+          <UiButton v-if="admin" small data-testid="judge-add" @click="adding = true">+ Ajouter un juge</UiButton>
         </div>
       </div>
     </UiCard>
@@ -223,7 +224,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs
         :key="selected.id"
         class="order-first lg:order-none"
         :judge="selected"
-        :admin="isAdmin"
+        :admin="admin"
         :record-link="recordLink(selected)"
         @close="selectedId = null"
         @edit="edit(selected)"

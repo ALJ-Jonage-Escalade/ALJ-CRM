@@ -1,6 +1,6 @@
 <script setup lang="ts">
-/* Adhérents (coaches and admins): the layout of its sub-pages, starting with Liste (the members of a season and their
-   record). Online only: nothing of it is kept on the device. */
+/* Adhérents (coaches and admins): the layout of its sub-pages, Liste (the members of a season and their record) and
+   Juges (the competition judges). Online only: nothing of it is kept on the device. */
 import { computed, provide, ref } from "vue";
 import { RouterView, useRoute } from "vue-router";
 import AppShell from "../components/AppShell.vue";

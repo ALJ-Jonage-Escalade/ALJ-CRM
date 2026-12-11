@@ -109,7 +109,7 @@ watch(
 );
 const current = computed(() => subs.value.find(({ sub }) => sub.id === props.sub));
 // A role seeing a single one of several sub-pages gets the page as without sub-menu; a page that only has one so far
-// (Adhérents › Liste) lists it
+// (Administration › Accès) lists it
 const subMenu = computed<SubNavItem[]>(() => {
   const listed = subs.value.filter(({ verdict }) => verdict === "allow" || verdict === "disabled");
   return listed.length > 1 || subs.value.length === 1
