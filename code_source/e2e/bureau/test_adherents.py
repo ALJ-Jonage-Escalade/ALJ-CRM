@@ -346,3 +346,33 @@ def test_add_then_remove_a_judge(page, people):
     page.get_by_test_id("judge-remove").click()
     confirm_dialog(page)
     expect(row).to_have_count(0)
+
+
+def test_add_edit_then_remove_a_parent_judge(page, people):
+    """Adhérents › Juges: the parent of a member, with their own details and the expiry of their qualification."""
+    child = people[5]
+    open_members(page)
+    page.get_by_test_id("sub-side-juges").click()
+    page.get_by_test_id("judge-add").click()
+    page.get_by_test_id("judge-kind-parent").check()
+    page.get_by_test_id("judge-member-search").fill(f"{child['nom']} {child['prenom']}")
+    page.get_by_test_id("judge-member").first.click()
+    page.get_by_test_id("judge-person").filter(has_text="Autre personne").click()
+    page.get_by_test_id("parent-last_name").fill("Trelawney")
+    page.get_by_test_id("parent-first_name").fill("Sybill")
+    page.get_by_test_id("parent-email").fill("sybill.trelawney@hogwarts.example")
+    page.get_by_test_id("parent-bloc-level").select_option("N1")
+    page.get_by_test_id("parent-bloc-date").fill("2020-03-14")
+    page.get_by_test_id("parent-save").click()
+
+    row = page.get_by_test_id("data-row").filter(has_text="TRELAWNEY Sybill")
+    expect(row).to_contain_text(f"Parent de {child['nom']} {child['prenom']}")
+    expect(row).to_contain_text("expiré")
+    row.locator("td").last.click()
+    page.get_by_test_id("judge-edit").click()
+    page.get_by_test_id("parent-bloc-date").fill("2090-03-14")  # renewed by continuing training
+    page.get_by_test_id("parent-save").click()
+    expect(row).to_contain_text("jusqu'au 14/03/2094")
+    page.get_by_test_id("judge-remove").click()
+    confirm_dialog(page)
+    expect(row).to_have_count(0)

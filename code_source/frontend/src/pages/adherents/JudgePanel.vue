@@ -1,13 +1,14 @@
 <script setup lang="ts">
-/* Adhérents › Juges: the details of one judge. They are the member's: edited on their record, not here. */
+/* Adhérents › Juges: the details of one judge. A member's are edited on their record, not here; a parent's are their
+   own, with their child's address and record. */
 import { ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import UiButton from "../../components/ui/UiButton.vue";
 import UiSidePanel from "../../components/ui/UiSidePanel.vue";
-import { NO_DIPLOMA, personName, qualificationLabel, type Judge } from "./judges";
+import { expiryLabel, noQualification, personName, qualificationLabel, typeLabel, type Judge } from "./judges";
 
 defineProps<{ judge: Judge; admin: boolean; recordLink: string }>();
-const emit = defineEmits<{ remove: []; close: [] }>();
+const emit = defineEmits<{ edit: []; remove: []; close: [] }>();
 
 const open = ref(true);
 watch(open, (value) => !value && emit("close"));
@@ -19,9 +20,16 @@ const term = "text-[11.5px] font-semibold text-slate-500 uppercase";
   <UiSidePanel id="judge-panel" v-model:open="open" :title="`⚖️ ${personName(judge)}`" data-testid="judge-panel">
     <dl class="flex flex-col gap-2.5 text-[13px]">
       <div>
+        <dt :class="term">Type</dt>
+        <dd>{{ typeLabel(judge) }}</dd>
+      </div>
+      <div>
         <dt :class="term">Qualifications</dt>
-        <dd v-for="q in judge.qualifications" :key="q.discipline">{{ qualificationLabel(q) }}</dd>
-        <dd v-if="!judge.qualifications.length" class="text-slate-500">{{ NO_DIPLOMA }}</dd>
+        <dd v-for="q in judge.qualifications" :key="q.discipline">
+          {{ qualificationLabel(q) }}
+          <span class="text-slate-500">{{ expiryLabel(q) }}</span>
+        </dd>
+        <dd v-if="!judge.qualifications.length" class="text-slate-500">{{ noQualification(judge) }}</dd>
       </div>
       <div>
         <dt :class="term">E-mail</dt>
@@ -44,10 +52,13 @@ const term = "text-[11.5px] font-semibold text-slate-500 uppercase";
       </div>
     </dl>
     <p class="mt-3 text-xs">
-      <RouterLink :to="recordLink" class="text-accent" data-testid="judge-record">Ouvrir la fiche adhérent</RouterLink>
+      <RouterLink :to="recordLink" class="text-accent" data-testid="judge-record">
+        {{ judge.type === "PARENT" ? "Ouvrir la fiche de l'enfant" : "Ouvrir la fiche adhérent" }}
+      </RouterLink>
     </p>
-    <UiButton v-if="admin" class="mt-3" small variant="danger" data-testid="judge-remove" @click="emit('remove')">
-      Retirer de la liste
-    </UiButton>
+    <div v-if="admin" class="mt-3 flex gap-2">
+      <UiButton v-if="judge.type === 'PARENT'" small variant="muted" data-testid="judge-edit" @click="emit('edit')">✏️ Modifier</UiButton>
+      <UiButton small variant="danger" data-testid="judge-remove" @click="emit('remove')">Retirer de la liste</UiButton>
+    </div>
   </UiSidePanel>
 </template>

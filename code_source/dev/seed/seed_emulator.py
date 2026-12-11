@@ -290,6 +290,15 @@ JUDGES = {
     ("Nymphadora", "Tonks"): "Juge de bloc local, Juge de difficulté local",
 }
 
+# Parents of a member who judge without a record of their own: child, details (one expired qualification)
+PARENT_JUDGES = {
+    ("Luna", "Lovegood"): {
+        "last_name": "LOVEGOOD", "first_name": "Xenophilius", "email": f"xenophilius.lovegood@{EMAIL_DOMAIN}", "phone": "0612345678",
+        "licence_ffme": "654321",
+        "qualifications": [{"discipline": "bloc", "level": "N1", "date": "2026-03-14"},
+                           {"discipline": "difficulte", "level": "N2", "date": "2021-05-22"}]},
+}
+
 
 # --------------------------------------------------------------------------
 # Writing
@@ -306,6 +315,8 @@ def seed_judges() -> None:
         with SqliteDatabase.transaction() as conn:
             conn.execute("UPDATE users SET raw_diplomas = ? WHERE id = ?", (diplomas, user_id))
         JudgeRepository.add_member(user_id)
+    for (first, last), details in PARENT_JUDGES.items():
+        JudgeRepository.add_parent(user_ids[first.lower(), last.lower()], details)
 
 
 def build_sqlite(path, fake, rng, coach_names):
@@ -530,7 +541,7 @@ def main() -> int:
     db_path = os.path.join(workdir, "seed.db")
     n_cur, n_prev = build_sqlite(db_path, fake, rng, COACHES)
     print(f"🧙 {n_cur} memberships {SEASON}, {n_prev} memberships {PREVIOUS_SEASON} (re-registrations)")
-    print(f"⚖️  {len(JUDGES)} judges (Adhérents › Juges)")
+    print(f"⚖️  {len(JUDGES) + len(PARENT_JUDGES)} judges (Adhérents › Juges)")
     ffme_file, *ffme_file_cases = ffme_cases.write_ffme_file(SEASON, HERE)
     print(f"📄 FFME import test file (Outils › Import FFME): {ffme_file}")
     print("\n".join(f"   - {case}" for case in ffme_file_cases))

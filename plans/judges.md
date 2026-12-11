@@ -1,6 +1,6 @@
 # Plan: Judges (« Juges »)
 
-> Source: design interview (grilling) of 2026-12-10. **Status: phase 1 built (2.67.0, automatic adding 2.68.0), phases 2 to 4 to do.**
+> Source: design interview (grilling) of 2026-12-10. **Status: phases 1 (2.67.0, automatic adding 2.68.0) and 2 (2.69.0) built, phases 3 and 4 to do.**
 
 A sub-page of Adhérents listing the club's competition judges. A judge is either a member, or the parent of a member
 who has no record of their own in the CRM.
@@ -66,7 +66,8 @@ being our `N1`. The same wording is shown for parents.
 
 ## To check during implementation
 
-- The end date of the sporting season for a `local` certificate (31 August assumed)
+- The end date of the sporting season for a `local` certificate: 31 August assumed (`expiry_date`), still to confirm, the
+  FFME document above gives no validity period
 
 ## Feature decisions
 
@@ -109,10 +110,10 @@ panel; automatic adding by the FFME import, and the one-shot script. The type co
 
 `POST` and `PATCH` for a parent; the prefilled form; qualifications with computed expiry.
 
-- [ ] A parent without an e-mail, last name or first name → 422
-- [ ] Two entries for the same discipline → 422
-- [ ] Expiry: `date` + 4 years for N1 to N3, end of the season for `local`
-- [ ] The address shown is the child's current one
+- [x] A parent without an e-mail, last name or first name → 422
+- [x] Two entries for the same discipline → 422
+- [x] Expiry: `date` + 4 years for N1 to N3, end of the season for `local`
+- [x] The address shown is the child's current one
 
 ### Phase 3: FFME import
 

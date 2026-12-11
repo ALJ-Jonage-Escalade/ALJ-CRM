@@ -1,12 +1,18 @@
 /* API of the judges theme (server: api/judges/): the club's competition judges, Adhérents › Juges.
    Conventions of every service: frontend/AGENTS.md § API services. */
-import { unwrap, type ApiClient } from "../lib/client";
+import { unwrap, type ApiClient, type Schemas } from "../lib/client";
 
 /** Return type inferred on purpose: each method answers the body type of its route in the contract. */
 export function createJudgesApi(client: ApiClient) {
   return {
     list: () => unwrap(client.GET("/api/judges")),
     addMember: (userId: number) => unwrap(client.POST("/api/judges", { body: { type: "MEMBER", user_id: userId } })),
+    /** The parent of a member (childId), who has no record of their own. */
+    addParent: (childId: number, fields: Schemas["ParentFields"]) =>
+      unwrap(client.POST("/api/judges", { body: { type: "PARENT", user_id: childId, ...fields } })),
+    /** Replaces every detail of a parent judge (a member is edited on their record). */
+    editParent: (judgeId: number, fields: Schemas["ParentFields"]) =>
+      unwrap(client.PATCH("/api/judges/{judge_id}", { params: { path: { judge_id: judgeId } }, body: fields })),
     remove: (judgeId: number) => unwrap(client.DELETE("/api/judges/{judge_id}", { params: { path: { judge_id: judgeId } } })),
   };
 }

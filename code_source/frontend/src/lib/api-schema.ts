@@ -1128,7 +1128,11 @@ export interface paths {
         delete: operations["remove_judge_api_judges__judge_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Edit Parent Judge
+         * @description Replaces every detail of a parent judge. 404 for a member judge: edited on their member record.
+         */
+        patch: operations["edit_parent_judge_api_judges__judge_id__patch"];
         trace?: never;
     };
     "/api/keys": {
@@ -3651,14 +3655,27 @@ export interface components {
         };
         /**
          * Judge
-         * @description A member judge: name, contact details, licence and diplomas are the member's current ones.
-         *     season: the one of the member's record, for the link to it.
+         * @description A member judge: name, contact details, licence and diplomas are the member's current ones. A parent judge has their
+         *     own, with the child's address. season: the one of the member's (or the child's) record, for the link to it.
          */
         Judge: {
             /** Id */
             id: number;
-            /** User Id */
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "MEMBER" | "PARENT";
+            /**
+             * User Id
+             * @description The judge, or the parent's child
+             */
             user_id: number;
+            /**
+             * Child Name
+             * @description The parent's child, "" for a member
+             */
+            child_name: string;
             /** Last Name */
             last_name: string;
             /** First Name */
@@ -3707,6 +3724,18 @@ export interface components {
              * @enum {string}
              */
             level: "local" | "N1" | "N2" | "N3";
+            /**
+             * Date
+             * @description Obtained or last renewed; null for a member: the FFME file drops the expired diplomas
+             */
+            date: string | null;
+            /**
+             * Expires On
+             * @description Last day of validity; null for a member
+             */
+            expires_on: string | null;
+            /** Expired */
+            expired: boolean;
         };
         /**
          * Key
@@ -4204,8 +4233,8 @@ export interface components {
          */
         MemberJudgeIn: {
             /**
-             * Type
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             type: "MEMBER";
             /** User Id */
@@ -4703,6 +4732,86 @@ export interface components {
              * @default
              */
             commentaires_correctif?: string;
+        };
+        /**
+         * ParentFields
+         * @description What is typed for a parent judge.
+         */
+        ParentFields: {
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+            /** Email */
+            email: string;
+            /**
+             * Phone
+             * @description "" when not given
+             */
+            phone: string;
+            /**
+             * Licence
+             * @description "" when not given
+             */
+            licence: string;
+            /**
+             * Qualifications
+             * @description The highest level of each discipline
+             */
+            qualifications: components["schemas"]["ParentQualificationIn"][];
+        };
+        /**
+         * ParentJudgeIn
+         * @description The parent of a member (user_id: the child), who has no record of their own.
+         */
+        ParentJudgeIn: {
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+            /** Email */
+            email: string;
+            /**
+             * Phone
+             * @description "" when not given
+             */
+            phone: string;
+            /**
+             * Licence
+             * @description "" when not given
+             */
+            licence: string;
+            /**
+             * Qualifications
+             * @description The highest level of each discipline
+             */
+            qualifications: components["schemas"]["ParentQualificationIn"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "PARENT";
+            /** User Id */
+            user_id: number;
+        };
+        /** ParentQualificationIn */
+        ParentQualificationIn: {
+            /**
+             * Discipline
+             * @enum {string}
+             */
+            discipline: "bloc" | "difficulte";
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "local" | "N1" | "N2" | "N3";
+            /**
+             * Date
+             * Format: date
+             * @description Diploma obtained, or last renewed by continuing training
+             */
+            date: string;
         };
         /** ParticipantAdd */
         ParticipantAdd: {
@@ -8374,7 +8483,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MemberJudgeIn"];
+                "application/json": components["schemas"]["MemberJudgeIn"] | components["schemas"]["ParentJudgeIn"];
             };
         };
         responses: {
@@ -8426,6 +8535,50 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeDone"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_parent_judge_api_judges__judge_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                judge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParentFields"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

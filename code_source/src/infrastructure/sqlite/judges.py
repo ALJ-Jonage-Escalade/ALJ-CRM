@@ -3,17 +3,25 @@
 from __future__ import annotations
 
 import datetime
+import json
 import sqlite3
-from typing import List, TypedDict
+from typing import List, Literal, TypedDict
 
 from domain.errors import Conflict
+from domain.judges.qualifications import ParentQualification
 from infrastructure.sqlite.connection import SqliteDatabase
 
 
+JudgeType = Literal["MEMBER", "PARENT"]
+
+
 class JudgeRow(TypedDict):
-    """A member judge: everything but the id comes from the member."""
+    """MEMBER: everything but the id comes from the member. PARENT: their own details, the child's address and season."""
     id: int
-    user_id: int
+    type: JudgeType
+    user_id: int  # the judge, or the parent's child
+    child_last_name: str  # "" for a member
+    child_first_name: str
     last_name: str
     first_name: str
     email: str
@@ -22,8 +30,19 @@ class JudgeRow(TypedDict):
     address: str
     zip_code: str
     city: str
-    raw_diplomas: str
-    last_season: str  # latest season they had a membership in (their record), "" without any
+    raw_diplomas: str  # "" for a parent
+    qualifications: str  # JSON list of ParentQualification, "[]" for a member
+    last_season: str  # latest season the member (or the child) had a membership in (their record), "" without any
+
+
+class ParentDetails(TypedDict):
+    """What is typed for a parent judge."""
+    last_name: str
+    first_name: str
+    email: str
+    phone: str
+    licence_ffme: str
+    qualifications: List[ParentQualification]
 
 
 def insert_member_judges(conn: sqlite3.Connection, user_ids: List[int]) -> int:
@@ -34,21 +53,30 @@ def insert_member_judges(conn: sqlite3.Connection, user_ids: List[int]) -> int:
                             (user_id, now, now)).rowcount for user_id in user_ids)
 
 
+def _parent_columns(details: ParentDetails) -> tuple[str, ...]:
+    return (details["last_name"], details["first_name"], details["email"], details["phone"], details["licence_ffme"],
+            json.dumps(details["qualifications"]))
+
+
 class JudgeRepository:
     @classmethod
     def list_judges(cls) -> List[JudgeRow]:
         with SqliteDatabase.connect() as conn:
             rows = conn.execute("""
-                SELECT j.id, j.user_id, u.last_name, u.first_name,
-                       COALESCE(NULLIF(TRIM(u.email_primary), ''), TRIM(u.email_secondary), '') AS email,
-                       COALESCE(u.phone, '') AS phone, COALESCE(u.licence_ffme, '') AS licence_ffme,
+                SELECT j.id, j.type, j.user_id, j.qualifications,
+                       IIF(j.type = 'PARENT', u.last_name, '') AS child_last_name,
+                       IIF(j.type = 'PARENT', u.first_name, '') AS child_first_name,
+                       IIF(j.type = 'PARENT', j.last_name, u.last_name) AS last_name,
+                       IIF(j.type = 'PARENT', j.first_name, u.first_name) AS first_name,
+                       IIF(j.type = 'PARENT', j.email,
+                           COALESCE(NULLIF(TRIM(u.email_primary), ''), TRIM(u.email_secondary), '')) AS email,
+                       IIF(j.type = 'PARENT', j.phone, COALESCE(u.phone, '')) AS phone,
+                       IIF(j.type = 'PARENT', j.licence_ffme, COALESCE(u.licence_ffme, '')) AS licence_ffme,
+                       IIF(j.type = 'PARENT', '', COALESCE(u.raw_diplomas, '')) AS raw_diplomas,
                        COALESCE(u.address, '') AS address, COALESCE(u.zip_code, '') AS zip_code, COALESCE(u.city, '') AS city,
-                       COALESCE(u.raw_diplomas, '') AS raw_diplomas,
                        COALESCE((SELECT MAX(s.name) FROM purchases p JOIN orders o ON o.id = p.order_id
                                  JOIN seasons s ON s.id = o.season_id WHERE p.user_id = u.id), '') AS last_season
                 FROM judges j JOIN users u ON u.id = j.user_id
-                WHERE j.type = 'MEMBER'
-                ORDER BY u.last_name_key, u.first_name_key
             """).fetchall()
             return [JudgeRow(**dict(row)) for row in rows]  # type: ignore[typeddict-item]  # the SELECT names the fields
 
@@ -58,6 +86,23 @@ class JudgeRepository:
         with SqliteDatabase.transaction() as conn:
             if not insert_member_judges(conn, [user_id]):
                 raise Conflict("Cet adhérent est déjà dans la liste des juges.", "already_judge")
+
+    @classmethod
+    def add_parent(cls, child_id: int, details: ParentDetails) -> None:
+        now = datetime.datetime.now().isoformat(timespec="seconds")
+        with SqliteDatabase.transaction() as conn:
+            conn.execute("""INSERT INTO judges (type, user_id, last_name, first_name, email, phone, licence_ffme, qualifications,
+                                                created_at, updated_at) VALUES ('PARENT', ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                         (child_id, *_parent_columns(details), now, now))
+
+    @classmethod
+    def update_parent(cls, judge_id: int, details: ParentDetails) -> bool:
+        """False when there is no such parent judge."""
+        now = datetime.datetime.now().isoformat(timespec="seconds")
+        with SqliteDatabase.transaction() as conn:
+            return conn.execute("""UPDATE judges SET last_name = ?, first_name = ?, email = ?, phone = ?, licence_ffme = ?,
+                                                     qualifications = ?, updated_at = ? WHERE id = ? AND type = 'PARENT'""",
+                                (*_parent_columns(details), now, judge_id)).rowcount > 0
 
     @classmethod
     def delete(cls, judge_id: int) -> bool:

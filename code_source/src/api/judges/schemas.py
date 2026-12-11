@@ -2,25 +2,32 @@
 
 from __future__ import annotations
 
-from typing import List, Literal
+import datetime
+from typing import Annotated, List, Literal, Optional, Union
 
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel, Field, field_validator
 
 from api.request_body import RequestBody
 from domain.judges.qualifications import Discipline, Level
+from domain.validators import validate_email
 
 
 class JudgeQualification(BaseModel):
     """The highest level held in a discipline."""
     discipline: Discipline
     level: Level
+    date: Optional[str] = Field(description="Obtained or last renewed; null for a member: the FFME file drops the expired diplomas")
+    expires_on: Optional[str] = Field(description="Last day of validity; null for a member")
+    expired: bool
 
 
 class Judge(BaseModel):
-    """A member judge: name, contact details, licence and diplomas are the member's current ones.
-    season: the one of the member's record, for the link to it."""
+    """A member judge: name, contact details, licence and diplomas are the member's current ones. A parent judge has their
+    own, with the child's address. season: the one of the member's (or the child's) record, for the link to it."""
     id: int
-    user_id: int
+    type: Literal["MEMBER", "PARENT"]
+    user_id: int = Field(description="The judge, or the parent's child")
+    child_name: str = Field(description="The parent's child, \"\" for a member")
     last_name: str
     first_name: str
     email: str
@@ -39,6 +46,38 @@ class MemberJudgeIn(RequestBody):
     """A member who becomes a judge."""
     type: Literal["MEMBER"]
     user_id: int
+
+
+class ParentQualificationIn(RequestBody):
+    discipline: Discipline
+    level: Level
+    date: datetime.date = Field(description="Diploma obtained, or last renewed by continuing training")
+
+
+class ParentFields(RequestBody):
+    """What is typed for a parent judge."""
+    last_name: str = Field(min_length=1)
+    first_name: str = Field(min_length=1)
+    email: Annotated[str, Field(min_length=1), AfterValidator(validate_email)]
+    phone: str = Field(description="\"\" when not given")
+    licence: str = Field(description="\"\" when not given")
+    qualifications: List[ParentQualificationIn] = Field(description="The highest level of each discipline")
+
+    @field_validator("qualifications")
+    @classmethod
+    def one_per_discipline(cls, held: List[ParentQualificationIn]) -> List[ParentQualificationIn]:
+        if len({qualification.discipline for qualification in held}) < len(held):
+            raise ValueError("une seule qualification par discipline")
+        return held
+
+
+class ParentJudgeIn(ParentFields):
+    """The parent of a member (user_id: the child), who has no record of their own."""
+    type: Literal["PARENT"]
+    user_id: int
+
+
+JudgeIn = Annotated[Union[MemberJudgeIn, ParentJudgeIn], Field(discriminator="type")]
 
 
 class JudgeDone(BaseModel):

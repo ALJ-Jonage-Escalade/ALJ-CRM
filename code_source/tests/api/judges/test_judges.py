@@ -57,9 +57,9 @@ class TestMemberJudges(JudgesTestCase):
         [judge] = self.listed()["judges"]
         judge.pop("id")
         self.assertEqual(judge, {
-            "user_id": harry, "last_name": "POTTER", "first_name": "Harry", "email": "harry@test.com", "phone": "06 12 34 56 78",
-            "licence": "123456", "address": "4 Privet Drive, 69330 JONAGE", "season": "2026-2027",
-            "qualifications": [{"discipline": "bloc", "level": "N1"}]})
+            "type": "MEMBER", "user_id": harry, "child_name": "", "last_name": "POTTER", "first_name": "Harry", "email": "harry@test.com",
+            "phone": "06 12 34 56 78", "licence": "123456", "address": "4 Privet Drive, 69330 JONAGE", "season": "2026-2027",
+            "qualifications": [{"discipline": "bloc", "level": "N1", "date": None, "expires_on": None, "expired": False}]})
 
     def test_a_member_is_a_judge_only_once(self) -> None:
         harry = self.member("1", "Harry", "POTTER")
@@ -78,3 +78,58 @@ class TestMemberJudges(JudgesTestCase):
         self.assertEqual(self.listed()["judges"], [])
         self.assertIn(harry, MemberRepository.get_users_by_ids([harry]))
         self.assertEqual(self.client.delete(f"/api/judges/{judge_id}").status_code, 404)
+
+
+class TestParentJudges(JudgesTestCase):
+
+    def parent(self, child: int, **changes: Any) -> dict[str, Any]:  # Any: JSON values
+        return {"type": "PARENT", "user_id": child, "last_name": "POTTER", "first_name": "Lily", "email": "lily@test.com",
+                "phone": "0612345678", "licence": "654321", "qualifications": [], **changes}
+
+    def test_a_parent_judge_has_their_own_details_and_the_child_s_current_address(self) -> None:
+        harry = self.member("1", "Harry", "POTTER", "Juge de bloc 1")
+        r = self.client.post("/api/judges", json=self.parent(
+            harry, qualifications=[{"discipline": "difficulte", "level": "N1", "date": "2020-03-16"}]))
+        self.assertEqual(r.status_code, 201, r.text)
+        self.set_member(harry, email_primary="harry@test.com", address="4 Privet Drive", zip_code="69330", city="JONAGE")
+        [judge] = self.listed()["judges"]
+        judge.pop("id")
+        self.assertEqual(judge, {
+            "type": "PARENT", "user_id": harry, "child_name": "POTTER Harry", "last_name": "POTTER", "first_name": "Lily",
+            "email": "lily@test.com", "phone": "06 12 34 56 78", "licence": "654321",
+            "address": "4 Privet Drive, 69330 JONAGE", "season": "2026-2027",
+            "qualifications": [{"discipline": "difficulte", "level": "N1", "date": "2020-03-16",
+                                "expires_on": "2024-03-16", "expired": True}]})
+
+    def test_a_parent_without_a_name_or_an_email_is_refused(self) -> None:
+        harry = self.member("1", "Harry", "POTTER")
+        for changes in ({"last_name": " "}, {"first_name": ""}, {"email": ""}, {"email": "lily"}):
+            with self.subTest(changes):
+                self.assertEqual(self.client.post("/api/judges", json=self.parent(harry, **changes)).status_code, 422)
+
+    def test_one_qualification_per_discipline(self) -> None:
+        harry = self.member("1", "Harry", "POTTER")
+        twice = [{"discipline": "bloc", "level": level, "date": "2026-03-16"} for level in ("local", "N1")]
+        self.assertEqual(self.client.post("/api/judges", json=self.parent(harry, qualifications=twice)).status_code, 422)
+
+    def test_a_parent_judge_is_edited(self) -> None:
+        harry = self.member("1", "Harry", "POTTER")
+        self.client.post("/api/judges", json=self.parent(harry))
+        judge_id = self.listed()["judges"][0]["id"]
+        changes = self.parent(harry, email="lily.evans@test.com", phone="",
+                              qualifications=[{"discipline": "bloc", "level": "N2", "date": "2026-03-16"}])
+        del changes["type"], changes["user_id"]
+        r = self.client.patch(f"/api/judges/{judge_id}", json=changes)
+        self.assertEqual(r.status_code, 200, r.text)
+        [judge] = self.listed()["judges"]
+        self.assertEqual((judge["id"], judge["email"], judge["phone"], judge["qualifications"][0]["level"]),
+                         (judge_id, "lily.evans@test.com", "", "N2"))
+
+    def test_only_a_parent_judge_is_edited(self) -> None:
+        harry = self.member("1", "Harry", "POTTER")
+        self.add(harry)
+        judge_id = self.listed()["judges"][0]["id"]
+        changes = self.parent(harry)
+        del changes["type"], changes["user_id"]
+        self.assertEqual(self.client.patch(f"/api/judges/{judge_id}", json=changes).status_code, 404)
+        self.assertEqual(self.listed()["judges"][0]["first_name"], "Harry")
