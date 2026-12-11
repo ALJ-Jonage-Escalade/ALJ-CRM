@@ -12,7 +12,7 @@ from typing import List, Optional, TypedDict
 
 from domain.errors import NotFound
 from domain.judges.qualifications import ParentQualification, Qualification, expiry_date, judge_qualifications
-from domain.members.view import fmt_phone
+from domain.members.view import fmt_city, fmt_first_name, fmt_last_name, fmt_phone
 from domain.utils import normalize_string
 from infrastructure.sqlite.judges import JudgeRepository, JudgeRow, JudgeType, ParentDetails
 from infrastructure.sqlite.members import MemberRepository
@@ -51,12 +51,12 @@ def _parent_qualification(held: ParentQualification, today: datetime.date) -> Ju
 
 
 def _judge(row: JudgeRow, today: datetime.date) -> Judge:
-    town = f"{row['zip_code']} {row['city']}".strip()
+    town = f"{row['zip_code']} {fmt_city(row['city'])}".strip()
     qualifications = ([_parent_qualification(held, today) for held in json.loads(row["qualifications"])] if row["type"] == "PARENT"
                       else [_member_qualification(held) for held in judge_qualifications(row["raw_diplomas"])])
     return Judge(id=row["id"], type=row["type"], user_id=row["user_id"],
-                 child_name=f"{row['child_last_name']} {row['child_first_name']}".strip(),
-                 last_name=row["last_name"], first_name=row["first_name"],
+                 child_name=f"{fmt_last_name(row['child_last_name'])} {fmt_first_name(row['child_first_name'])}".strip(),
+                 last_name=fmt_last_name(row["last_name"]), first_name=fmt_first_name(row["first_name"]),
                  email=row["email"], phone=fmt_phone(row["phone"]), licence=row["licence_ffme"],
                  address=", ".join(part for part in (row["address"].strip(), town) if part), season=row["last_season"],
                  qualifications=qualifications)

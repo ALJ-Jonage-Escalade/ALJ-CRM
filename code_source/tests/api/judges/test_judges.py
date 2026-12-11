@@ -58,7 +58,7 @@ class TestMemberJudges(JudgesTestCase):
         judge.pop("id")
         self.assertEqual(judge, {
             "type": "MEMBER", "user_id": harry, "child_name": "", "last_name": "POTTER", "first_name": "Harry", "email": "harry@test.com",
-            "phone": "06 12 34 56 78", "licence": "123456", "address": "4 Privet Drive, 69330 JONAGE", "season": "2026-2027",
+            "phone": "06 12 34 56 78", "licence": "123456", "address": "4 Privet Drive, 69330 Jonage", "season": "2026-2027",
             "qualifications": [{"discipline": "bloc", "level": "N1", "date": None, "expires_on": None, "expired": False}]})
 
     def test_a_member_is_a_judge_only_once(self) -> None:
@@ -127,9 +127,16 @@ class TestParentJudges(JudgesTestCase):
         self.assertEqual(judge, {
             "type": "PARENT", "user_id": harry, "child_name": "POTTER Harry", "last_name": "POTTER", "first_name": "Lily",
             "email": "lily@test.com", "phone": "06 12 34 56 78", "licence": "654321",
-            "address": "4 Privet Drive, 69330 JONAGE", "season": "2026-2027",
+            "address": "4 Privet Drive, 69330 Jonage", "season": "2026-2027",
             "qualifications": [{"discipline": "difficulte", "level": "N1", "date": "2020-03-16",
                                 "expires_on": "2024-03-16", "expired": True}]})
+
+    def test_names_are_written_as_in_the_member_list(self) -> None:
+        harry = self.member("1", "HARRY-JAMES", "potter")
+        self.add(harry)
+        self.client.post("/api/judges", json=self.parent(harry, last_name="potter", first_name="LILY"))
+        self.assertEqual([(judge["last_name"], judge["first_name"], judge["child_name"]) for judge in self.listed()["judges"]],
+                         [("POTTER", "Harry-James", ""), ("POTTER", "Lily", "POTTER Harry-James")])
 
     def test_a_parent_without_a_name_or_an_email_is_refused(self) -> None:
         harry = self.member("1", "Harry", "POTTER")
