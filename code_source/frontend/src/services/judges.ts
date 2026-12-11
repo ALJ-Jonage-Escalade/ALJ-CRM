@@ -10,9 +10,12 @@ export function createJudgesApi(client: ApiClient) {
     /** The parent of a member (childId), who has no record of their own. */
     addParent: (childId: number, fields: Schemas["ParentFields"]) =>
       unwrap(client.POST("/api/judges", { body: { type: "PARENT", user_id: childId, ...fields } })),
-    /** Replaces every detail of a parent judge (a member is edited on their record). */
+    /** Replaces every detail of a parent judge (a member: only their diplomas, setDiplomas). */
     editParent: (judgeId: number, fields: Schemas["ParentFields"]) =>
       unwrap(client.PATCH("/api/judges/{judge_id}", { params: { path: { judge_id: judgeId } }, body: fields })),
+    /** Replaces the judge diplomas of a member, until the next FFME import. */
+    setDiplomas: (judgeId: number, qualifications: Schemas["QualificationIn"][]) =>
+      unwrap(client.PUT("/api/judges/{judge_id}/diplomas", { params: { path: { judge_id: judgeId } }, body: { qualifications } })),
     remove: (judgeId: number) => unwrap(client.DELETE("/api/judges/{judge_id}", { params: { path: { judge_id: judgeId } } })),
   };
 }

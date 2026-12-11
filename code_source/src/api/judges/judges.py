@@ -6,9 +6,9 @@ from typing import Dict, List
 
 from fastapi import APIRouter
 
-from api.judges.schemas import JudgeDone, JudgeIn, JudgeList, MemberJudgeIn, ParentFields
+from api.judges.schemas import JudgeDone, JudgeIn, JudgeList, MemberDiplomasIn, MemberJudgeIn, ParentFields
 from api.responses import SUCCESS, error_responses
-from domain.judges.qualifications import ParentQualification
+from domain.judges.qualifications import ParentQualification, Qualification
 from infrastructure.sqlite.judges import ParentDetails
 from services.judges.judges import Judge, JudgeService
 
@@ -38,8 +38,16 @@ def add_judge(body: JudgeIn) -> Dict[str, str]:
 
 @router.patch("/api/judges/{judge_id}", response_model=JudgeDone, responses=error_responses(404))
 def edit_parent_judge(judge_id: int, body: ParentFields) -> Dict[str, str]:
-    """Replaces every detail of a parent judge. 404 for a member judge: edited on their member record."""
+    """Replaces every detail of a parent judge. 404 for a member judge: only their diplomas are edited here."""
     JudgeService.edit_parent(judge_id, _parent_details(body))
+    return SUCCESS
+
+
+@router.put("/api/judges/{judge_id}/diplomas", response_model=JudgeDone, responses=error_responses(404))
+def set_member_diplomas(judge_id: int, body: MemberDiplomasIn) -> Dict[str, str]:
+    """Replaces the judge diplomas of a member, until the next FFME import. 404 for a parent judge."""
+    JudgeService.set_member_diplomas(judge_id, [Qualification(discipline=held.discipline, level=held.level)
+                                                for held in body.qualifications])
     return SUCCESS
 
 

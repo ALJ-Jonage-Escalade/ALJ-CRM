@@ -8,7 +8,7 @@ import sqlite3
 from typing import List, Literal, TypedDict
 
 from domain.errors import Conflict
-from domain.judges.qualifications import ParentQualification
+from domain.judges.qualifications import ParentQualification, Qualification, with_judge_diplomas
 from infrastructure.sqlite.connection import SqliteDatabase
 
 
@@ -103,6 +103,17 @@ class JudgeRepository:
             return conn.execute("""UPDATE judges SET last_name = ?, first_name = ?, email = ?, phone = ?, licence_ffme = ?,
                                                      qualifications = ?, updated_at = ? WHERE id = ? AND type = 'PARENT'""",
                                 (*_parent_columns(details), now, judge_id)).rowcount > 0
+
+    @classmethod
+    def set_member_diplomas(cls, judge_id: int, held: List[Qualification]) -> bool:
+        """Writes the judge diplomas on the member, where the FFME import replaces them. False when there is no such member judge."""
+        with SqliteDatabase.transaction() as conn:
+            member = conn.execute("""SELECT u.id, COALESCE(u.raw_diplomas, '') AS raw_diplomas FROM judges j JOIN users u ON u.id = j.user_id
+                                     WHERE j.id = ? AND j.type = 'MEMBER'""", (judge_id,)).fetchone()
+            if member is None:
+                return False
+            conn.execute("UPDATE users SET raw_diplomas = ? WHERE id = ?", (with_judge_diplomas(member["raw_diplomas"], held), member["id"]))
+            return True
 
     @classmethod
     def delete(cls, judge_id: int) -> bool:

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import datetime
 import re
-from typing import Dict, List, Literal, TypedDict
+from typing import Dict, Iterable, List, Literal, TypedDict
 
 from domain.members.age_rules import SEASON_START_MONTH
 from domain.utils import normalize_string
@@ -15,6 +15,7 @@ Level = Literal["local", "N1", "N2", "N3"]
 
 DISCIPLINES: tuple[Discipline, ...] = ("bloc", "difficulte")
 LEVELS: tuple[Level, ...] = ("local", "N1", "N2", "N3")  # lowest first
+_FFME_DISCIPLINE: Dict[Discipline, str] = {"bloc": "bloc", "difficulte": "difficulté"}
 DIPLOMA_YEARS = 4  # N1 to N3: without the continuing training within this time, the diploma is lost
 
 # « Juge de bloc local », « Juge de difficulté 1 »: wording of the FFME licensee export, once normalised
@@ -39,6 +40,13 @@ def judge_qualifications(diplomas: str) -> List[Qualification]:
         highest[discipline] = max(rank, highest.get(discipline, 0))
     return [Qualification(discipline=discipline, level=LEVELS[highest[discipline]])
             for discipline in DISCIPLINES if discipline in highest]
+
+
+def with_judge_diplomas(diplomas: str, held: Iterable[Qualification]) -> str:
+    """A member's « Diplômes » text with these judge diplomas instead of its own, in the FFME wording; the others are kept."""
+    others = [diploma.strip() for diploma in diplomas.split(",")
+              if diploma.strip() and not _JUDGE_DIPLOMA.search(normalize_string(diploma))]
+    return ", ".join([*others, *(f"Juge de {_FFME_DISCIPLINE[one['discipline']]} {one['level'].removeprefix('N')}" for one in held)])
 
 
 def expiry_date(level: Level, obtained: datetime.date) -> datetime.date:

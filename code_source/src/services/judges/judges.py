@@ -92,6 +92,12 @@ class JudgeService:
             raise NotFound("Parent juge introuvable.")
 
     @staticmethod
+    def set_member_diplomas(judge_id: int, held: List[Qualification]) -> None:
+        """Diplomas the FFME file does not have yet: its next import replaces them."""
+        if not JudgeRepository.set_member_diplomas(judge_id, held):
+            raise NotFound("Adhérent juge introuvable.")
+
+    @staticmethod
     def remove(judge_id: int) -> None:
         if not JudgeRepository.delete(judge_id):
             raise NotFound("Juge introuvable.")

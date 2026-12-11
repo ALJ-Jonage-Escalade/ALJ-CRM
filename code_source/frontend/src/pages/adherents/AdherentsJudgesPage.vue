@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /* Adhérents › Juges: the club's competition judges (plans/judges.md). Coaches read; admins add and remove them, and
    the FFME import adds the members with a first judge diploma. A member's details and diplomas are those of their
-   record (FFME import), which their name opens; a parent's are typed here. */
+   record (FFME import), which their name opens; a parent's are typed here. A member's judge diplomas can be typed too, until the
+   next import replaces them. */
 import { computed, inject, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import DataTable from "../../components/DataTable.vue";
@@ -31,6 +32,7 @@ import {
   type Judge,
   type JudgeFilters,
 } from "./judges";
+import MemberDiplomasForm from "./MemberDiplomasForm.vue";
 import { parentDraftOf, type ParentDraft, type ParentFields } from "./parentJudge";
 import ParentJudgeForm from "./ParentJudgeForm.vue";
 
@@ -48,9 +50,13 @@ const saving = ref(false);
 // The judge whose panel is open: their id, so the panel follows the reloaded list
 const selectedId = ref<number | null>(null);
 const selected = computed(() => judges.value.find((j) => j.id === selectedId.value) ?? null);
-// The details being edited, of the parent whose panel is open
-const editDraft = ref<ParentDraft | null>(null);
-const editing = computed({ get: () => editDraft.value !== null, set: (open) => !open && (editDraft.value = null) });
+// Edits the judge whose panel is open: a member's diplomas, or a parent's details (parentDraft)
+const editing = ref(false);
+const parentDraft = ref<ParentDraft | null>(null);
+function edit(judge: Judge): void {
+  parentDraft.value = judge.type === "PARENT" ? parentDraftOf(judge) : null;
+  editing.value = true;
+}
 
 const COLUMNS: DataColumn<Judge>[] = [
   { id: "name", label: "Nom", value: personName },
@@ -79,7 +85,7 @@ async function save(send: () => Promise<unknown>, done: string): Promise<void> {
   try {
     await send();
     adding.value = false;
-    editDraft.value = null;
+    editing.value = false;
     toast.show(`✅ ${done}`);
     await reload();
   } catch (e) {
@@ -94,6 +100,8 @@ const addParent = (childId: number, fields: ParentFields): Promise<void> =>
   save(() => judgesApi.addParent(childId, fields), `Juge ajouté à la liste : ${personName(fields)}.`);
 const editParent = (judge: Judge, fields: ParentFields): Promise<void> =>
   save(() => judgesApi.editParent(judge.id, fields), `Juge modifié : ${personName(fields)}.`);
+const editDiplomas = (judge: Judge, qualifications: Schemas["QualificationIn"][]): Promise<void> =>
+  save(() => judgesApi.setDiplomas(judge.id, qualifications), `Diplômes modifiés : ${personName(judge)}.`);
 
 async function remove(judge: Judge): Promise<void> {
   const ok = await dialogs.confirm({
@@ -218,18 +226,25 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs
         :admin="isAdmin"
         :record-link="recordLink(selected)"
         @close="selectedId = null"
-        @edit="editDraft = parentDraftOf(selected)"
+        @edit="edit(selected)"
         @remove="remove(selected)"
       />
     </div>
 
     <JudgeAddDialog v-model:open="adding" :judges="judges" :saving="saving" @add="addMember" @add-parent="addParent" @failed="failed" />
-    <UiDialog v-model:open="editing" title="⚖️ Modifier un juge" wide data-testid="judge-edit-dialog">
+    <UiDialog v-model:open="editing" title="⚖️ Modifier un juge" :wide="!!parentDraft" data-testid="judge-edit-dialog">
       <ParentJudgeForm
-        v-if="editDraft && selected"
-        v-model="editDraft"
+        v-if="parentDraft && selected"
+        v-model="parentDraft"
         :saving="saving"
         @save="(fields) => selected && editParent(selected, fields)"
+        @cancel="editing = false"
+      />
+      <MemberDiplomasForm
+        v-else-if="selected"
+        :judge="selected"
+        :saving="saving"
+        @save="(qualifications) => selected && editDiplomas(selected, qualifications)"
         @cancel="editing = false"
       />
     </UiDialog>

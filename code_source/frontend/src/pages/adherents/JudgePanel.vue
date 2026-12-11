@@ -1,6 +1,6 @@
 <script setup lang="ts">
-/* Adhérents › Juges: the details of one judge. A member's are edited on their record, not here; a parent's are their
-   own, with their child's address and record. */
+/* Adhérents › Juges: the details of one judge. A member's are edited on their record, except the judge diplomas; a
+   parent's are their own, with their child's address and record. */
 import { ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import UiButton from "../../components/ui/UiButton.vue";
@@ -57,7 +57,9 @@ const term = "text-[11.5px] font-semibold text-slate-500 uppercase";
       </RouterLink>
     </p>
     <div v-if="admin" class="mt-3 flex gap-2">
-      <UiButton v-if="judge.type === 'PARENT'" small variant="muted" data-testid="judge-edit" @click="emit('edit')">✏️ Modifier</UiButton>
+      <UiButton small variant="muted" data-testid="judge-edit" @click="emit('edit')">
+        {{ judge.type === "PARENT" ? "✏️ Modifier" : "✏️ Modifier les diplômes" }}
+      </UiButton>
       <UiButton small variant="danger" data-testid="judge-remove" @click="emit('remove')">Retirer de la liste</UiButton>
     </div>
   </UiSidePanel>

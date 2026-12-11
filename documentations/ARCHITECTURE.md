@@ -155,7 +155,7 @@ auth, garde du serveur local, en-têtes de sécurité) puis inclut les routeurs 
 | `activities/` | `planning`, `presence` | `/api/planning` (GET, `/item`, `/export`) · `/api/presence/config`, `/export` |
 | `reports/` | `map`, `member_stats` | `/api/reports/map-points` (points de la carte des adhérents, affichée par l'application Vue avec Leaflet) · `/api/reports/member-stats` (achats de toutes les saisons, sans nom, comptés par la page Outils › Statistiques avec Chart.js) ; services `services/reports/member_map.py`, `member_stats.py` |
 | `ffme/` | `ffme` | `/api/ffme/stats`, `/export` (CSV), `/preview`, `/import` |
-| `judges/` | `judges` | `/api/judges` (juges de compétition, Adhérents › Juges : adhérents, ou parents sans fiche rattachés à leur enfant ; liste, ajout, modification d'un parent, retrait) |
+| `judges/` | `judges` | `/api/judges` (juges de compétition, Adhérents › Juges : adhérents, ou parents sans fiche rattachés à leur enfant ; liste, ajout, modification d'un parent, diplômes d'un adhérent saisis en attendant l'import FFME, retrait) |
 | `keys/` | `keys` | `/api/keys` (clés du club, Outils › Clés : liste, création, attributions, retour, archivage, historique), `/api/key-assignments/{id}` |
 | `integrations/` | `helloasso`, `helloasso_campaigns`, `google_auth`, `cloud_db` | `/webhooks/helloasso` (GET/POST), `/api/helloasso/sync`, `/api/helloasso/campaigns` · `/api/auth/google/*` · `/api/cloud-db/status`, `/sync` |
 | `admin/` | `access` | `/api/admin/access/roles` (liste des accès, invitations), `/history` |

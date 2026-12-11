@@ -9,6 +9,7 @@ from typing import Any
 import openpyxl
 
 from infrastructure.sqlite.connection import SqliteDatabase
+from infrastructure.sqlite.judges import JudgeRepository
 from services.members.ffme import apply_import, prepare_licensees
 from support.member_db import MemberDbTestCase
 
@@ -176,6 +177,15 @@ class TestApplyImport(MemberDbTestCase):
         self._import("112233", diplomas="Juge de bloc 1")
 
         self.assertEqual(self._query("SELECT id FROM judges"), [])
+
+    def test_apply_import_replaces_the_judge_diplomas_typed_on_the_judges_page(self):
+        self.seed("1", "Léo", "MARTIN", "Cours ados")
+        self._execute("INSERT INTO judges (type, user_id) SELECT 'MEMBER', id FROM users")
+        JudgeRepository.set_member_diplomas(self._query("SELECT id FROM judges")[0]["id"], [{"discipline": "bloc", "level": "N2"}])
+
+        self._import("112233", diplomas="Initiateur SAE, Juge de bloc 1")
+
+        self.assertEqual(self._query("SELECT raw_diplomas FROM users")[0]["raw_diplomas"], "Initiateur SAE, Juge de bloc 1")
 
     def test_apply_import_keeps_a_judge_added_by_hand(self):
         self.seed("1", "Léo", "MARTIN", "Cours ados")

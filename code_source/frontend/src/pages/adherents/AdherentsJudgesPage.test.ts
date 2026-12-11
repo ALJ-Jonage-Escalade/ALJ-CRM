@@ -221,10 +221,23 @@ describe("AdherentsJudgesPage", () => {
     expect(byId("judge-add-dialog")).toBeNull();
   });
 
-  it("edits a parent, never a member", async () => {
+  it("edits the diplomas of a member, until the next FFME import", async () => {
+    const { byId, all, click, choose, writes } = await render("admin");
+    await click(all("data-row")[0]); // Hermione
+    await click(byId("judge-edit"));
+    expect(byId("judge-edit-dialog")!.textContent).toContain("prochain import FFME");
+    expect((byId("diploma-bloc") as HTMLSelectElement).value).toBe("local");
+    await choose("diploma-bloc", "N2");
+    await choose("diploma-difficulte", "");
+    await click(byId("diplomas-save"));
+    expect(writes()).toEqual([
+      { method: "PUT", path: "/api/judges/2/diplomas", body: { qualifications: [{ discipline: "bloc", level: "N2" }] } },
+    ]);
+    expect(byId("judge-edit-dialog")).toBeNull();
+  });
+
+  it("edits the details of a parent", async () => {
     const { byId, all, click, choose, type, writes } = await render("admin", [PARENT, ...JUDGES]);
-    await click(all("data-row")[1]);
-    expect(byId("judge-edit")).toBeNull(); // Hermione: on her member record
     await click(all("data-row")[0]);
     await click(byId("judge-edit"));
     expect((byId("parent-difficulte-date") as HTMLInputElement).value).toBe("2021-05-22");

@@ -79,6 +79,36 @@ class TestMemberJudges(JudgesTestCase):
         self.assertIn(harry, MemberRepository.get_users_by_ids([harry]))
         self.assertEqual(self.client.delete(f"/api/judges/{judge_id}").status_code, 404)
 
+    def set_diplomas(self, judge_id: int, *held: tuple[str, str]) -> Any:  # Any: the test client's response
+        return self.client.put(f"/api/judges/{judge_id}/diplomas", json={
+            "qualifications": [{"discipline": discipline, "level": level} for discipline, level in held]})
+
+    def test_typed_diplomas_replace_the_judge_ones_and_keep_the_others(self) -> None:
+        harry = self.member("1", "Harry", "POTTER", "Juge de bloc local, Initiateur SAE")
+        self.add(harry)
+        judge_id = self.listed()["judges"][0]["id"]
+        r = self.set_diplomas(judge_id, ("bloc", "N1"), ("difficulte", "local"))
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([(held["discipline"], held["level"]) for held in self.listed()["judges"][0]["qualifications"]],
+                         [("bloc", "N1"), ("difficulte", "local")])
+        # The text of the FFME file, so that its next import replaces it
+        [member] = MemberRepository.list_member_rows("2026-2027")
+        self.assertEqual(member["raw_diplomas"], "Initiateur SAE, Juge de bloc 1, Juge de difficulté local")
+
+    def test_one_typed_diploma_per_discipline(self) -> None:
+        self.add(self.member("1", "Harry", "POTTER"))
+        judge_id = self.listed()["judges"][0]["id"]
+        self.assertEqual(self.set_diplomas(judge_id, ("bloc", "N1"), ("bloc", "local")).status_code, 422)
+
+    def test_only_a_member_judge_has_typed_diplomas(self) -> None:
+        harry = self.member("1", "Harry", "POTTER", "Initiateur SAE")
+        self.client.post("/api/judges", json={
+            "type": "PARENT", "user_id": harry, "last_name": "POTTER", "first_name": "Lily", "email": "lily@test.com",
+            "phone": "", "licence": "", "qualifications": []})
+        judge_id = self.listed()["judges"][0]["id"]
+        self.assertEqual(self.set_diplomas(judge_id, ("bloc", "N1")).status_code, 404)
+        self.assertEqual(MemberRepository.list_member_rows("2026-2027")[0]["raw_diplomas"], "Initiateur SAE")
+
 
 class TestParentJudges(JudgesTestCase):
 

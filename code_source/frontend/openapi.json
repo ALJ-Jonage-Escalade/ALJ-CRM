@@ -4033,7 +4033,7 @@
     "/api/judges/{judge_id}": {
       "patch": {
         "summary": "Edit Parent Judge",
-        "description": "Replaces every detail of a parent judge. 404 for a member judge: edited on their member record.",
+        "description": "Replaces every detail of a parent judge. 404 for a member judge: only their diplomas are edited here.",
         "operationId": "edit_parent_judge_api_judges__judge_id__patch",
         "parameters": [
           {
@@ -4103,6 +4103,66 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeDone"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/judges/{judge_id}/diplomas": {
+      "put": {
+        "summary": "Set Member Diplomas",
+        "description": "Replaces the judge diplomas of a member, until the next FFME import. 404 for a parent judge.",
+        "operationId": "set_member_diplomas_api_judges__judge_id__diplomas_put",
+        "parameters": [
+          {
+            "name": "judge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Judge Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberDiplomasIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -10931,6 +10991,25 @@
         ],
         "title": "MemberCreated"
       },
+      "MemberDiplomasIn": {
+        "properties": {
+          "qualifications": {
+            "items": {
+              "$ref": "#/components/schemas/QualificationIn"
+            },
+            "type": "array",
+            "title": "Qualifications",
+            "description": "The highest level of each discipline"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "qualifications"
+        ],
+        "title": "MemberDiplomasIn",
+        "description": "The judge diplomas of a member, typed while the FFME file does not have them: its next import replaces them."
+      },
       "MemberJudgeIn": {
         "properties": {
           "type": {
@@ -12724,6 +12803,35 @@
         "type": "object",
         "title": "PresenceExportRequest",
         "description": "Attendance sheets to generate. season: the active one when empty; dates: dd/mm/yyyy, the season's when empty.\ncours only: selected_groups (all the courses when empty) and same_sheet (one workbook, else a ZIP of one file per course)."
+      },
+      "QualificationIn": {
+        "properties": {
+          "discipline": {
+            "type": "string",
+            "enum": [
+              "bloc",
+              "difficulte"
+            ],
+            "title": "Discipline"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "local",
+              "N1",
+              "N2",
+              "N3"
+            ],
+            "title": "Level"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "discipline",
+          "level"
+        ],
+        "title": "QualificationIn"
       },
       "RecentEmailLog": {
         "properties": {

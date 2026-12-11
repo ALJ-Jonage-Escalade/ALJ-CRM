@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 from typing import Annotated, List, Literal, Optional, Union
 
-from pydantic import AfterValidator, BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field
 
 from api.request_body import RequestBody
 from domain.judges.qualifications import Discipline, Level
@@ -48,9 +48,24 @@ class MemberJudgeIn(RequestBody):
     user_id: int
 
 
-class ParentQualificationIn(RequestBody):
+class QualificationIn(RequestBody):
     discipline: Discipline
     level: Level
+
+
+def _one_per_discipline[Held: QualificationIn](held: List[Held]) -> List[Held]:
+    if len({qualification.discipline for qualification in held}) < len(held):
+        raise ValueError("une seule qualification par discipline")
+    return held
+
+
+class MemberDiplomasIn(RequestBody):
+    """The judge diplomas of a member, typed while the FFME file does not have them: its next import replaces them."""
+    qualifications: Annotated[List[QualificationIn], AfterValidator(_one_per_discipline)] = Field(
+        description="The highest level of each discipline")
+
+
+class ParentQualificationIn(QualificationIn):
     date: datetime.date = Field(description="Diploma obtained, or last renewed by continuing training")
 
 
@@ -61,14 +76,8 @@ class ParentFields(RequestBody):
     email: Annotated[str, Field(min_length=1), AfterValidator(validate_email)]
     phone: str = Field(description="\"\" when not given")
     licence: str = Field(description="\"\" when not given")
-    qualifications: List[ParentQualificationIn] = Field(description="The highest level of each discipline")
-
-    @field_validator("qualifications")
-    @classmethod
-    def one_per_discipline(cls, held: List[ParentQualificationIn]) -> List[ParentQualificationIn]:
-        if len({qualification.discipline for qualification in held}) < len(held):
-            raise ValueError("une seule qualification par discipline")
-        return held
+    qualifications: Annotated[List[ParentQualificationIn], AfterValidator(_one_per_discipline)] = Field(
+        description="The highest level of each discipline")
 
 
 class ParentJudgeIn(ParentFields):
