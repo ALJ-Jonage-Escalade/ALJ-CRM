@@ -1155,6 +1155,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/competitions/{competition_id}/judges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Competition Judges
+         * @description Replaces the judges of the competition (a copy of each is kept, plans/competition-judges.md).
+         */
+        put: operations["set_competition_judges_api_competitions__competition_id__judges_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/keys": {
         parameters: {
             query?: never;
@@ -2172,6 +2192,11 @@ export interface components {
              * @description Names of coach_ids, from the coaches collection
              */
             coaches?: string[];
+            /**
+             * Judges
+             * @description Copies made when assigned (PUT …/judges)
+             */
+            judges?: components["schemas"]["CompetitionJudge"][];
             /** Participants */
             participants?: components["schemas"]["CompetitionParticipant"][];
         } & {
@@ -2254,6 +2279,28 @@ export interface components {
             lieu?: string | null;
             /** Type */
             type?: string | null;
+        };
+        /**
+         * CompetitionJudge
+         * @description A judge of a competition: a copy made when they were assigned, kept when the judge is deleted.
+         */
+        CompetitionJudge: {
+            /** Judge Id */
+            judge_id: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "MEMBER" | "PARENT";
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+        };
+        /** CompetitionJudgesIn */
+        CompetitionJudgesIn: {
+            /** Judge Ids */
+            judge_ids: number[];
         };
         /**
          * CompetitionMember
@@ -8693,6 +8740,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_competition_judges_api_competitions__competition_id__judges_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompetitionJudgesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Competition"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
                 };
             };
         };

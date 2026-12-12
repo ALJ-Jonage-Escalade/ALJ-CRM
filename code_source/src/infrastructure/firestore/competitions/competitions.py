@@ -138,6 +138,21 @@ def update_competition(competition_id: int, change: Callable[[Competition], obje
     return documents.with_retries(f"Épreuve #{competition_id}", attempt)
 
 
+def update_judges(competition_id: int,
+                  change: Callable[[list[documents.CompetitionJudge]], list[documents.CompetitionJudge]]) -> dict[str, Any] | None:
+    """Replaces the judges of the competition by `change(current judges)`, on the version read (optimistic lock,
+    replayed on conflict). Returns the document written, None when the competition does not exist."""
+    def attempt() -> dict[str, Any] | None:
+        existing = documents.load_comp_doc(competition_id)
+        if not existing:
+            return None
+        patch = {"judges": change(list(existing.get("judges") or [])), "updated_at": documents.now_iso()}
+        FirestoreClient.update_fields(documents.COLLECTION_COMPETITIONS, existing.get("_doc_id") or str(competition_id), patch,
+                                      expected_update_time=existing.get("_update_time"))
+        return {**existing, **patch}
+    return documents.with_retries(f"Juges de l'épreuve #{competition_id}", attempt)
+
+
 def delete_competition(competition_id: int) -> bool:
     """Deletes the competition; False when it does not exist."""
     doc = documents.load_comp_doc(competition_id)

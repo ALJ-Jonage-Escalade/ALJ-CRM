@@ -42,6 +42,14 @@ class CompetitionParticipant(BaseModel):
     updated_at: str = Field("", description="Sent back as unchanged_since by a change queued offline")
 
 
+class CompetitionJudge(BaseModel):
+    """A judge of a competition: a copy made when they were assigned, kept when the judge is deleted."""
+    judge_id: int
+    type: Literal["MEMBER", "PARENT"]
+    last_name: str
+    first_name: str
+
+
 class Competition(BaseModel):
     """A competition with its participants, most recent first in the list."""
     model_config = ConfigDict(extra="allow")
@@ -62,6 +70,7 @@ class Competition(BaseModel):
     type: Optional[str] = None
     coach_ids: List[int] = Field(default_factory=list)
     coaches: List[str] = Field(default_factory=list, description="Names of coach_ids, from the coaches collection")
+    judges: List[CompetitionJudge] = Field(default_factory=list, description="Copies made when assigned (PUT …/judges)")
     participants: List[CompetitionParticipant] = Field(default_factory=list)
 
 

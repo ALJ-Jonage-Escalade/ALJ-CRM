@@ -20,9 +20,9 @@ import CompetitionFilters from "./list/CompetitionFilters.vue";
 import CompetitionTable from "./list/CompetitionTable.vue";
 import { useCompetitionFilters, type ViewMode } from "./list/filters";
 import ViewSwitcher from "./list/ViewSwitcher.vue";
-import { competitionItself, WRITER_KEY } from "./writer";
+import { saveWithJudges, WRITER_KEY } from "./writer";
 
-const { all, competitions, competitors, members, coaches, canWrite, contactsShown, online, outbox } = inject(COMPETITIONS_KEY)!;
+const { all, competitions, competitors, members, coaches, judges, canWrite, contactsShown, online, outbox } = inject(COMPETITIONS_KEY)!;
 const writer = inject(WRITER_KEY)!;
 const competitionsApi = createCompetitionsApi(inject(CLIENT_KEY)!);
 const route = useRoute();
@@ -109,15 +109,17 @@ function editFromTable(c: Competition): void {
   editingCompetition.value = c;
 }
 
-async function saveFromTable(body: Schemas["CompetitionCreate"]): Promise<void> {
+async function saveFromTable(body: Schemas["CompetitionCreate"], judgeIds: number[] | null): Promise<void> {
   if (!editingCompetition.value) {
     return;
   }
   const id = editingCompetition.value.id;
-  const ok = await writer.run(() => competitionsApi.update(id, body), {
-    competition: competitionItself,
-    done: "✅ Compétition mise à jour.",
-  });
+  const ok = await saveWithJudges(
+    writer,
+    () => competitionsApi.update(id, body),
+    judgeIds && ((competitionId) => competitionsApi.setJudges(competitionId, judgeIds)),
+    "✅ Compétition mise à jour.",
+  );
   if (ok) {
     editingCompetition.value = null;
   }
@@ -138,11 +140,13 @@ async function removeFromTable(c: Competition): Promise<void> {
   });
 }
 
-async function create(body: Schemas["CompetitionCreate"]): Promise<void> {
-  const created = await writer.run(() => competitionsApi.create(body), {
-    competition: competitionItself,
-    done: "✅ Compétition créée.",
-  });
+async function create(body: Schemas["CompetitionCreate"], judgeIds: number[] | null): Promise<void> {
+  const created = await saveWithJudges(
+    writer,
+    () => competitionsApi.create(body),
+    judgeIds && ((competitionId) => competitionsApi.setJudges(competitionId, judgeIds)),
+    "✅ Compétition créée.",
+  );
   if (!created) {
     return;
   }
@@ -248,6 +252,7 @@ const listLine = computed(() => {
       :rows="rows"
       :members="members.data.value ?? []"
       :coaches="coaches.data.value ?? []"
+      :judges="judges.data.value ?? []"
       class="order-1 min-w-0 md:order-2 md:col-start-2 md:row-start-1"
     />
     <div
@@ -271,6 +276,7 @@ const listLine = computed(() => {
     <CompetitionForm
       v-if="creating"
       :coaches="coaches.data.value ?? []"
+      :judges="judges.data.value ?? []"
       :busy="writer.busy.value"
       @save="create"
       @cancel="creating = false"
@@ -282,6 +288,7 @@ const listLine = computed(() => {
       v-if="editingCompetition"
       :competition="editingCompetition"
       :coaches="coaches.data.value ?? []"
+      :judges="judges.data.value ?? []"
       :busy="writer.busy.value"
       @save="saveFromTable"
       @cancel="editingCompetition = null"

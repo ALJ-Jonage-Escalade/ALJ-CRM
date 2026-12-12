@@ -33,6 +33,7 @@ import {
   type Participant,
   type Row,
 } from "../competitions";
+import { personName, type Judge } from "../../adherents/judges";
 import CompetitionActions from "./CompetitionActions.vue";
 import EmailForm from "./EmailForm.vue";
 import EmailHistory from "../../../components/EmailHistory.vue";
@@ -57,6 +58,7 @@ const props = defineProps<{
   rows: readonly Row[];
   members: readonly MemberSlot[];
   coaches: readonly Coach[];
+  judges: readonly Judge[];
 }>();
 // Who may write, the outbox and the account: shared by the competitions page with all its sub-pages
 const { canWrite, staff, contactsShown, online, outbox, uid } = inject(COMPETITIONS_KEY)!;
@@ -336,6 +338,14 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
           </template>
           <template v-else>🏃 {{ c.coaches?.length ? `Coachs : ${c.coaches.join(", ")}` : "Aucun coach" }}</template>
         </p>
+        <p class="mt-0.5 text-xs text-slate-500 lg:mt-1.5 lg:flex lg:flex-wrap lg:items-center lg:gap-1.5" data-testid="detail-judges">
+          <template v-if="wide">
+            <b class="text-slate-600">⚖️ Juges :</b>
+            <UiBadge v-for="judge in c.judges ?? []" :key="judge.judge_id" color="blue" variant="soft">{{ personName(judge) }}</UiBadge>
+            <i v-if="!c.judges?.length">Aucun juge assigné</i>
+          </template>
+          <template v-else>⚖️ {{ c.judges?.length ? `Juges : ${c.judges.map(personName).join(", ")}` : "Aucun juge assigné" }}</template>
+        </p>
         <p class="mt-0.5 text-xs text-slate-500 lg:mt-1.5">
           <button
             type="button"
@@ -385,6 +395,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
         :competition="c"
         :rows="rows"
         :coaches="coaches"
+        :judges="judges"
         :not-invited-count="notInvited.length"
         @email="emailing = true"
         @load-group="loadGroup"
