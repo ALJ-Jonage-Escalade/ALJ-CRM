@@ -3,12 +3,12 @@ name = "alj-escalade-manager"
 version = "2.0.5"
 requires-python = ">=3.14"
 dependencies = [
-    "fastapi==0.165.0",
-    "uvicorn==0.55.0",
+    "fastapi==0.166.0",
+    "uvicorn==0.56.0",
     "requests==2.34.2",
     "PyJWT[crypto]==2.15.1",
     # Imported directly (x509 certificates of the Firebase tokens), not only through PyJWT[crypto]
-    "cryptography==51.0.0",
+    "cryptography==51.0.1",
     # API contract models: imported directly, not only through fastapi
     "pydantic==2.14.4",
     "openpyxl==3.1.5",
@@ -20,7 +20,7 @@ dependencies = [
     # Attestation PDFs (needs Pango from the system, installed by the Dockerfile)
     "weasyprint==70.0",
     # HelloAsso import checks (domain/members/member_data_rules.py): phone numbers, e-mail syntax
-    "phonenumberslite==9.0.44",
+    "phonenumberslite==9.0.45",
     "email-validator==2.4.0",
     # Imported directly (infrastructure/mail/mail_domains.py: its own resolver), not only through email-validator
     "dnspython==2.9.2",
