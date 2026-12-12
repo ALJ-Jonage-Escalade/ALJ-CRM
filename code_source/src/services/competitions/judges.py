@@ -26,6 +26,7 @@ class CompetitionJudgeService:
     def set_judges(competition_id: int, judge_ids: List[int]) -> CompetitionDoc:
         """Replaces the judges of the competition by `judge_ids`; returns the competition."""
         judges = {judge["id"]: judge for judge in JudgeService.list_judges()}
+        judge_ids = list(dict.fromkeys(judge_ids))  # a judge listed twice is kept once, in their first place
 
         def change(current: List[CompetitionJudge]) -> List[CompetitionJudge]:
             # A judge already on the competition keeps their copy, even when deleted since (D6)

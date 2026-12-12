@@ -24,7 +24,7 @@ const props = defineProps<{
   competition: Competition;
   rows: readonly Row[];
   coaches: readonly Coach[];
-  judges: readonly Judge[];
+  judges: readonly Judge[] | null;
   notInvitedCount: number;
 }>();
 const emit = defineEmits<{ email: []; loadGroup: []; removeNotInvited: [] }>();

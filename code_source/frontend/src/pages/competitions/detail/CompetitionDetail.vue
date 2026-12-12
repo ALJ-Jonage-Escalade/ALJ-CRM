@@ -58,7 +58,7 @@ const props = defineProps<{
   rows: readonly Row[];
   members: readonly MemberSlot[];
   coaches: readonly Coach[];
-  judges: readonly Judge[];
+  judges: readonly Judge[] | null;
 }>();
 // Who may write, the outbox and the account: shared by the competitions page with all its sub-pages
 const { canWrite, staff, contactsShown, online, outbox, uid } = inject(COMPETITIONS_KEY)!;

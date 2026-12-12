@@ -203,6 +203,11 @@ describe("judgeChoices", () => {
       { id: 5, label: "PARENT Lily (parent de PARENT Harry)", warning: "" },
     ]);
   });
+
+  it("shows the assigned judges without a warning while the judges list is not loaded", () => {
+    const assigned = [{ judge_id: 9, type: "PARENT" as const, last_name: "PARTI", first_name: "Remus" }];
+    expect(judgeChoices(null, assigned, "Bloc")).toEqual([{ id: 9, label: "PARTI Remus", warning: "" }]);
+  });
 });
 
 describe("participants", () => {

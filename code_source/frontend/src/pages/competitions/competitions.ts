@@ -502,8 +502,12 @@ const judgeLabel = (judge: Judge): string =>
   judge.type === "PARENT" ? `${personName(judge)} (parent de ${judge.child_name})` : personName(judge);
 
 /** The judges offered on the form: the competition's own first (a deleted one by their copy), then the others qualified in its
-    discipline (any level, not expired, F4), by name as the server sorts them. */
-export function judgeChoices(judges: readonly Judge[], assigned: readonly CompetitionJudge[], discipline: string): JudgeChoice[] {
+    discipline (any level, not expired, F4), by name as the server sorts them. `judges` null: the list is not loaded (yet, or
+    offline), so the competition's own are shown by their copy, without a warning. */
+export function judgeChoices(judges: readonly Judge[] | null, assigned: readonly CompetitionJudge[], discipline: string): JudgeChoice[] {
+  if (!judges) {
+    return assigned.map((copy) => ({ id: copy.judge_id, label: personName(copy), warning: "" }));
+  }
   const wanted = DISCIPLINE_JUDGES[discipline];
   const qualified = (judge: Judge) => !wanted || judge.qualifications.some((q) => !q.expired && wanted.includes(q.discipline));
   const byId = new Map(judges.map((judge) => [judge.id, judge]));

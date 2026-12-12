@@ -252,7 +252,7 @@ const listLine = computed(() => {
       :rows="rows"
       :members="members.data.value ?? []"
       :coaches="coaches.data.value ?? []"
-      :judges="judges.data.value ?? []"
+      :judges="judges.data.value"
       class="order-1 min-w-0 md:order-2 md:col-start-2 md:row-start-1"
     />
     <div
@@ -276,7 +276,7 @@ const listLine = computed(() => {
     <CompetitionForm
       v-if="creating"
       :coaches="coaches.data.value ?? []"
-      :judges="judges.data.value ?? []"
+      :judges="judges.data.value"
       :busy="writer.busy.value"
       @save="create"
       @cancel="creating = false"
@@ -288,7 +288,7 @@ const listLine = computed(() => {
       v-if="editingCompetition"
       :competition="editingCompetition"
       :coaches="coaches.data.value ?? []"
-      :judges="judges.data.value ?? []"
+      :judges="judges.data.value"
       :busy="writer.busy.value"
       @save="saveFromTable"
       @cancel="editingCompetition = null"

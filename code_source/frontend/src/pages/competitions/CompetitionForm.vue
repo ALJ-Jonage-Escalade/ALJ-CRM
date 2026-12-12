@@ -21,7 +21,7 @@ import {
   resultsUrlHint,
 } from "./competitions";
 
-const props = defineProps<{ competition?: Competition; coaches: readonly Coach[]; judges: readonly Judge[]; busy: boolean }>();
+const props = defineProps<{ competition?: Competition; coaches: readonly Coach[]; judges: readonly Judge[] | null; busy: boolean }>();
 /** judgeIds: the ticked judges, null when unchanged (saved by a route of their own, saveWithJudges). */
 const emit = defineEmits<{ save: [body: Schemas["CompetitionCreate"], judgeIds: number[] | null]; cancel: [] }>();
 
@@ -247,7 +247,7 @@ const error = "mt-1 text-xs font-semibold text-red-600";
         input-id="cf-judges-search"
         :options="judgeOptions"
         placeholder="Rechercher un juge…"
-        empty="Aucun juge qualifié (Adhérents › Juges)."
+        :empty="props.judges ? 'Aucun juge qualifié (Adhérents › Juges).' : 'Liste des juges non chargée.'"
         data-testid="cf-judges"
       />
     </div>
