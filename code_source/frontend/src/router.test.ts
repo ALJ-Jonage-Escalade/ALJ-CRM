@@ -99,7 +99,7 @@ describe("app routes", () => {
   it("open the member record links of the former page in Adhérents itself", async () => {
     const router = createAppRouter(fakeAuth(signedIn("coach")).auth, createMemoryHistory());
     await router.push("/bureau/adherents?id=12&saison=2026-2027");
-    expect(router.currentRoute.value.name).toBe("adherents");
+    expect([router.currentRoute.value.name, router.currentRoute.value.meta.sub]).toEqual(["adherents", "liste"]);
     expect(router.currentRoute.value.query).toEqual({ id: "12", saison: "2026-2027" });
   });
 

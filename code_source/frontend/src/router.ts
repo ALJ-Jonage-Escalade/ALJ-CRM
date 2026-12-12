@@ -29,6 +29,8 @@ import NotFoundPage from "./pages/NotFoundPage.vue";
 
 // Loaded when opened: Accueil (the most opened page) does not wait for them
 const AdherentsPage = () => import("./pages/AdherentsPage.vue");
+const AdherentsListPage = () => import("./pages/adherents/AdherentsListPage.vue");
+const AdherentsJudgesPage = () => import("./pages/adherents/AdherentsJudgesPage.vue");
 const AdministrationPage = () => import("./pages/AdministrationPage.vue");
 const AdministrationAccessPage = () => import("./pages/administration/AdministrationAccessPage.vue");
 const CommunicationsPage = () => import("./pages/CommunicationsPage.vue");
@@ -52,6 +54,7 @@ const OutilsKeysPage = () => import("./pages/outils/OutilsKeysPage.vue");
 
 /** Component of each sub-page, by page then sub-page id (lib/access.ts subPages). */
 const SUB_COMPONENTS: Partial<Record<PageId, Record<string, RouteComponent>>> = {
+  adherents: { liste: AdherentsListPage, juges: AdherentsJudgesPage },
   administration: { acces: AdministrationAccessPage },
   communications: { modeles: CommunicationsTemplatesPage, historique: CommunicationsHistoryPage },
   parametres: { general: ParametresGeneralPage, campagnes: ParametresCampaignsPage },
@@ -97,7 +100,12 @@ export const routes: RouteRecordRaw[] = [
   // The server redirects / to the competitions (api/web/pages.py); same offline, where the service worker answers
   { path: "/", redirect: "/competitions", meta: { access: "public" } },
   { path: HOME, name: "accueil", component: AccueilPage, meta: { access: pageAccess("accueil") } },
-  { path: "/bureau/adherents", name: "adherents", component: AdherentsPage, meta: { access: pageAccess("adherents") } },
+  {
+    path: "/bureau/adherents",
+    component: AdherentsPage,
+    meta: { access: pageAccess("adherents") },
+    children: subRoutes("adherents", "adherents"),
+  },
   // Same screen on both addresses: /competitions is the PWA's start page and the Google sign-in callback (main.ts)
   {
     path: "/competitions",

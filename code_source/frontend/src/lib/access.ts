@@ -43,6 +43,11 @@ export const PAGES = [
     access: "staff",
     screen: "desktop",
     offlineRead: false,
+    // Online only: the members are never kept on the device by this page
+    children: [
+      { id: "liste", label: "Liste", path: "", access: "staff", offline: "none" },
+      { id: "juges", label: "Juges", path: "juges", access: "staff", offline: "none" },
+    ],
   },
   { id: "annuaire", icon: "📇", label: "Annuaire", href: "/index", access: "staff", screen: "phone", offlineRead: true },
   {

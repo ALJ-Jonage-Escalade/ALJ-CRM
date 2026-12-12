@@ -292,8 +292,8 @@ export interface Diplome {
   icon: string;
 }
 
-/** Badges of the Diplôme column: red badge, bouldering autonomy, orange passport. */
-export function diplomes(member: Pick<Member, "badge_rouge" | "autonomie_bloc" | "raw_passports" | "passeport_orange">): Diplome[] {
+/** Badges of the Autonomie column: red badge (lead climbing), bouldering autonomy. */
+export function autonomies(member: Pick<Member, "badge_rouge" | "autonomie_bloc">): Diplome[] {
   const items: Diplome[] = [];
   if (isYes(member.badge_rouge)) {
     items.push({ type: "badge_rouge", label: "Badge rouge diff", icon: "🔴" });
@@ -301,6 +301,12 @@ export function diplomes(member: Pick<Member, "badge_rouge" | "autonomie_bloc" |
   if (isYes(member.autonomie_bloc)) {
     items.push({ type: "autonomie_bloc", label: "Autonomie bloc", icon: "🧗" });
   }
+  return items;
+}
+
+/** The autonomy badges and the orange passport (directory). */
+export function diplomes(member: Pick<Member, "badge_rouge" | "autonomie_bloc" | "raw_passports" | "passeport_orange">): Diplome[] {
+  const items = autonomies(member);
   const passports = `${member.raw_passports} ${member.passeport_orange}`.toLowerCase();
   if (passports.includes("orange") || member.passeport_orange.toLowerCase() === "oui") {
     items.push({ type: "passeport_orange", label: "Passeport orange", icon: PASSPORT_COLOURS.orange });
@@ -308,10 +314,9 @@ export function diplomes(member: Pick<Member, "badge_rouge" | "autonomie_bloc" |
   return items;
 }
 
-/** Sort weight of the Diplôme column: red badge 4, autonomy 2, orange passport 1. */
-export function diplomeWeight(member: Member): number {
-  const weights = { badge_rouge: 4, autonomie_bloc: 2, passeport_orange: 1 };
-  return diplomes(member).reduce((sum, d) => sum + weights[d.type], 0);
+/** Sort weight of the Autonomie column: red badge 2, bouldering autonomy 1. */
+export function autonomyWeight(member: Pick<Member, "badge_rouge" | "autonomie_bloc">): number {
+  return (isYes(member.badge_rouge) ? 2 : 0) + (isYes(member.autonomie_bloc) ? 1 : 0);
 }
 
 /** Milliseconds of an ISO or French date, 0 when empty or unreadable (sorted first). */

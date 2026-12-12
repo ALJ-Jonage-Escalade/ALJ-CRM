@@ -3,13 +3,14 @@ computed once so that the preview and the import never disagree.
 
 Rules: an empty value of the file keeps the stored one; the status « Terminé » and the health document go to every
 purchase of the season that is not cancelled or refunded; a member without such a purchase only gets their licence,
-passports and diplomas.
+passports and diplomas. A first judge diploma puts the member in the list of judges (plans/judges.md).
 """
 
 from __future__ import annotations
 
 from typing import Iterable, List, Literal, TypedDict
 
+from domain.judges.qualifications import judge_qualifications
 from domain.members.view import is_cancelled, normalize_status
 
 STATUS_DONE = "Terminé"
@@ -49,6 +50,7 @@ class MemberWrite(TypedDict):
     licence: str
     passports: str
     diplomas: str
+    new_judge: bool  # first judge diploma: a member removed from the judges is not added back by the next import
     purchases: List[PurchaseWrite]
 
 
@@ -96,7 +98,8 @@ def plan_member_changes(user_id: int, file_values: FileValues, state: MemberStat
     return MemberPlan(
         changes=changes,
         no_active_registration=not active,
-        write=MemberWrite(user_id=user_id, licence=licence, passports=passports, diplomas=diplomas, purchases=purchases),
+        write=MemberWrite(user_id=user_id, licence=licence, passports=passports, diplomas=diplomas, purchases=purchases,
+                          new_judge=bool(judge_qualifications(diplomas)) and not judge_qualifications(state["diplomas"])),
     )
 
 

@@ -5,11 +5,12 @@ from __future__ import annotations
 import datetime
 import logging
 import sqlite3
-from typing import Any, Dict, Iterable, List, Mapping, Optional
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Set
 
 from domain.errors import InvalidRequest
 from domain.members.emergency_contacts import EmergencyContact, clean_contacts, keep_stored_values
 from domain.members.sex import parse_sex
+from domain.members.view import is_cancelled
 from domain.utils import normalize_name
 from infrastructure.sqlite import schema_v2
 from infrastructure.sqlite.connection import SqliteDatabase
@@ -235,6 +236,16 @@ class MemberRepository:
             ).fetchall()
         return {row["id"]: dict(row) for row in rows}
 
+    @classmethod
+    def members_of_season(cls, season_name: str) -> Set[int]:
+        """Ids of the people with a membership of the season that was not cancelled."""
+        with SqliteDatabase.connect() as conn:
+            rows = conn.execute("""
+                SELECT p.user_id, p.status FROM purchases p
+                JOIN orders o ON o.id = p.order_id JOIN seasons s ON s.id = o.season_id
+                WHERE s.name = ? AND p.user_id IS NOT NULL
+            """, (season_name,)).fetchall()
+            return {r["user_id"] for r in rows if not is_cancelled(r["status"])}
 
     @classmethod
     def update_email_sent_date(cls, order_ref: str, last_name: str, first_name: str, date_str: str, purchase_id: Optional[int] = None) -> bool:

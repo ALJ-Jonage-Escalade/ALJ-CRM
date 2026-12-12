@@ -8,7 +8,9 @@ from __future__ import annotations
 from typing import List, Literal, Optional, TypedDict, Union
 
 from domain.errors import Conflict, InvalidRequest, NotFound
+from domain.members.view import fmt_first_name, fmt_last_name
 from infrastructure.sqlite.keys import ArchiveRow, AssignmentRow, EventRow, HolderRow, KeyRepository, KeyRow
+from infrastructure.sqlite.members import MemberRepository
 from services.members.seasons import SeasonService
 
 
@@ -46,13 +48,20 @@ def _active_season() -> str:
 
 
 def _active_members() -> set[int]:
-    return KeyRepository.members_of_season(_active_season())
+    return MemberRepository.members_of_season(_active_season())
 
 
 def _holder(row: HolderRow, active_season: str, members: set[int]) -> Holder:
     member = row["user_id"] in members
-    return Holder(user_id=row["user_id"], last_name=row["last_name"], first_name=row["first_name"], given_on=row["given_on"],
-                  comment=row["comment"], member_this_season=member, season=active_season if member else row["last_season"])
+    return Holder(user_id=row["user_id"], last_name=fmt_last_name(row["last_name"]), first_name=fmt_first_name(row["first_name"]),
+                  given_on=row["given_on"], comment=row["comment"], member_this_season=member,
+                  season=active_season if member else row["last_season"])
+
+
+def _assignment_entry(row: AssignmentRow) -> AssignmentEntry:
+    entry = AssignmentEntry(**row, kind="assignment")
+    entry["last_name"], entry["first_name"] = fmt_last_name(row["last_name"]), fmt_first_name(row["first_name"])
+    return entry
 
 
 def _key(key_id: int) -> KeyRow:
@@ -80,7 +89,7 @@ class KeyService:
     @staticmethod
     def list_keys() -> List[Key]:
         season = _active_season()
-        members = KeyRepository.members_of_season(season)
+        members = MemberRepository.members_of_season(season)
         return [Key(id=k["id"], code=k["code"], status=k["status"], holder=_holder(k["holder"], season, members) if k["holder"] else None,
                     archive=k["archive"])
                 for k in KeyRepository.list_keys()]
@@ -115,7 +124,7 @@ class KeyService:
         """Assignments (by handover date) and events (by date), oldest first."""
         _key(key_id)
         entries: List[tuple[str, HistoryEntry]] = [
-            (a["given_on"], AssignmentEntry(**a, kind="assignment")) for a in KeyRepository.assignments(key_id)]
+            (a["given_on"], _assignment_entry(a)) for a in KeyRepository.assignments(key_id)]
         entries += [(e["date"], EventEntry(**e, kind="event")) for e in KeyRepository.events(key_id)]
         return [entry for _, entry in sorted(entries, key=lambda pair: pair[0])]
 
@@ -142,7 +151,7 @@ class KeyService:
         latest = KeyRepository.assignments(assignment["key_id"])[-1]
         if latest["id"] != assignment_id:
             raise Conflict("Seule la dernière attribution d'une clé peut être supprimée.", "not_latest")
-        who = f"{assignment['last_name']} {assignment['first_name']}".strip()
+        who = f"{fmt_last_name(assignment['last_name'])} {fmt_first_name(assignment['first_name'])}".strip()
         KeyRepository.delete_assignment(assignment, f"{who}, remise le {_day(assignment['given_on'])}", by)
 
     @staticmethod

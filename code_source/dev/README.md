@@ -54,6 +54,7 @@ jamais ajouté en mode dev.
   des adhérents du seed, une ligne par cas de la prévisualisation (licence, nom, homonymes, licence d'un frère ou
   d'une sœur, doublon, inscription annulée, lignes non rapprochées…) ; le seed affiche le résultat attendu de chaque
   ligne. À charger dans Outils › Import FFME après un seed (l'importer modifie les adhérents : reseeder pour recommencer).
+- **Juges** : cinq adhérents et un parent (une qualification expirée) dans Adhérents › Juges ; l'import du fichier FFME ci-dessus ajoute un sixième adhérent.
 - **Règles** : l'émulateur applique le vrai `firestore.rules` (monté en lecture seule) : refus de tout client.
   Le serveur passe par le jeton administrateur de l'émulateur (`owner`), qui joue le rôle d'IAM.
 - **HelloAsso** : la synchro et l'import des adhésions HelloAsso appellent l'API HelloAsso réelle (lecture)

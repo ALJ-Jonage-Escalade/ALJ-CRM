@@ -3941,6 +3941,262 @@
         }
       }
     },
+    "/api/judges": {
+      "get": {
+        "summary": "List Judges",
+        "operationId": "list_judges_api_judges_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add Judge",
+        "operationId": "add_judge_api_judges_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MemberJudgeIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ParentJudgeIn"
+                  }
+                ],
+                "title": "Body",
+                "discriminator": {
+                  "propertyName": "type",
+                  "mapping": {
+                    "MEMBER": "#/components/schemas/MemberJudgeIn",
+                    "PARENT": "#/components/schemas/ParentJudgeIn"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeDone"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/judges/{judge_id}": {
+      "patch": {
+        "summary": "Edit Parent Judge",
+        "description": "Replaces every detail of a parent judge. 404 for a member judge: only their diplomas are edited here.",
+        "operationId": "edit_parent_judge_api_judges__judge_id__patch",
+        "parameters": [
+          {
+            "name": "judge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Judge Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParentFields"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeDone"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove Judge",
+        "operationId": "remove_judge_api_judges__judge_id__delete",
+        "parameters": [
+          {
+            "name": "judge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Judge Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeDone"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/judges/{judge_id}/diplomas": {
+      "put": {
+        "summary": "Set Member Diplomas",
+        "description": "Replaces the judge diplomas of a member, until the next FFME import. 404 for a parent judge.",
+        "operationId": "set_member_diplomas_api_judges__judge_id__diplomas_put",
+        "parameters": [
+          {
+            "name": "judge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Judge Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberDiplomasIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeDone"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/keys": {
       "get": {
         "summary": "List Keys",
@@ -9269,6 +9525,175 @@
         ],
         "title": "ItemLinked"
       },
+      "Judge": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "PARENT"
+            ],
+            "title": "Type"
+          },
+          "user_id": {
+            "type": "integer",
+            "title": "User Id",
+            "description": "The judge, or the parent's child"
+          },
+          "child_name": {
+            "type": "string",
+            "title": "Child Name",
+            "description": "The parent's child, \"\" for a member"
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name"
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "licence": {
+            "type": "string",
+            "title": "Licence"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "season": {
+            "type": "string",
+            "title": "Season"
+          },
+          "qualifications": {
+            "items": {
+              "$ref": "#/components/schemas/JudgeQualification"
+            },
+            "type": "array",
+            "title": "Qualifications"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "user_id",
+          "child_name",
+          "last_name",
+          "first_name",
+          "email",
+          "phone",
+          "licence",
+          "address",
+          "season",
+          "qualifications"
+        ],
+        "title": "Judge",
+        "description": "A member judge: name, contact details, licence and diplomas are the member's current ones. A parent judge has their\nown, with the child's address. season: the one of the member's (or the child's) record, for the link to it."
+      },
+      "JudgeDone": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "success",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "JudgeDone",
+        "description": "A judge write with nothing else to return."
+      },
+      "JudgeList": {
+        "properties": {
+          "judges": {
+            "items": {
+              "$ref": "#/components/schemas/Judge"
+            },
+            "type": "array",
+            "title": "Judges"
+          }
+        },
+        "type": "object",
+        "required": [
+          "judges"
+        ],
+        "title": "JudgeList"
+      },
+      "JudgeQualification": {
+        "properties": {
+          "discipline": {
+            "type": "string",
+            "enum": [
+              "bloc",
+              "difficulte"
+            ],
+            "title": "Discipline"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "local",
+              "N1",
+              "N2",
+              "N3"
+            ],
+            "title": "Level"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date",
+            "description": "Obtained or last renewed; null for a member: the FFME file drops the expired diplomas"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On",
+            "description": "Last day of validity; null for a member"
+          },
+          "expired": {
+            "type": "boolean",
+            "title": "Expired"
+          }
+        },
+        "type": "object",
+        "required": [
+          "discipline",
+          "level",
+          "date",
+          "expires_on",
+          "expired"
+        ],
+        "title": "JudgeQualification",
+        "description": "The highest level held in a discipline."
+      },
       "Key": {
         "properties": {
           "id": {
@@ -10566,6 +10991,46 @@
         ],
         "title": "MemberCreated"
       },
+      "MemberDiplomasIn": {
+        "properties": {
+          "qualifications": {
+            "items": {
+              "$ref": "#/components/schemas/QualificationIn"
+            },
+            "type": "array",
+            "title": "Qualifications",
+            "description": "The highest level of each discipline"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "qualifications"
+        ],
+        "title": "MemberDiplomasIn",
+        "description": "The judge diplomas of a member, typed while the FFME file does not have them: its next import replaces them."
+      },
+      "MemberJudgeIn": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "MEMBER",
+            "title": "Type"
+          },
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "user_id"
+        ],
+        "title": "MemberJudgeIn",
+        "description": "A member who becomes a judge."
+      },
       "MemberKey": {
         "properties": {
           "id": {
@@ -11719,6 +12184,151 @@
         "title": "NewMember",
         "description": "A member added by hand. Name, birth date and tariff are required (checked by the route, with its messages)."
       },
+      "ParentFields": {
+        "properties": {
+          "last_name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Last Name"
+          },
+          "first_name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "First Name"
+          },
+          "email": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Email"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone",
+            "description": "\"\" when not given"
+          },
+          "licence": {
+            "type": "string",
+            "title": "Licence",
+            "description": "\"\" when not given"
+          },
+          "qualifications": {
+            "items": {
+              "$ref": "#/components/schemas/ParentQualificationIn"
+            },
+            "type": "array",
+            "title": "Qualifications",
+            "description": "The highest level of each discipline"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "last_name",
+          "first_name",
+          "email",
+          "phone",
+          "licence",
+          "qualifications"
+        ],
+        "title": "ParentFields",
+        "description": "What is typed for a parent judge."
+      },
+      "ParentJudgeIn": {
+        "properties": {
+          "last_name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Last Name"
+          },
+          "first_name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "First Name"
+          },
+          "email": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Email"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone",
+            "description": "\"\" when not given"
+          },
+          "licence": {
+            "type": "string",
+            "title": "Licence",
+            "description": "\"\" when not given"
+          },
+          "qualifications": {
+            "items": {
+              "$ref": "#/components/schemas/ParentQualificationIn"
+            },
+            "type": "array",
+            "title": "Qualifications",
+            "description": "The highest level of each discipline"
+          },
+          "type": {
+            "type": "string",
+            "const": "PARENT",
+            "title": "Type"
+          },
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "last_name",
+          "first_name",
+          "email",
+          "phone",
+          "licence",
+          "qualifications",
+          "type",
+          "user_id"
+        ],
+        "title": "ParentJudgeIn",
+        "description": "The parent of a member (user_id: the child), who has no record of their own."
+      },
+      "ParentQualificationIn": {
+        "properties": {
+          "discipline": {
+            "type": "string",
+            "enum": [
+              "bloc",
+              "difficulte"
+            ],
+            "title": "Discipline"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "local",
+              "N1",
+              "N2",
+              "N3"
+            ],
+            "title": "Level"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "Diploma obtained, or last renewed by continuing training"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "discipline",
+          "level",
+          "date"
+        ],
+        "title": "ParentQualificationIn"
+      },
       "ParticipantAdd": {
         "properties": {
           "adherent_id": {
@@ -12193,6 +12803,35 @@
         "type": "object",
         "title": "PresenceExportRequest",
         "description": "Attendance sheets to generate. season: the active one when empty; dates: dd/mm/yyyy, the season's when empty.\ncours only: selected_groups (all the courses when empty) and same_sheet (one workbook, else a ZIP of one file per course)."
+      },
+      "QualificationIn": {
+        "properties": {
+          "discipline": {
+            "type": "string",
+            "enum": [
+              "bloc",
+              "difficulte"
+            ],
+            "title": "Discipline"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "local",
+              "N1",
+              "N2",
+              "N3"
+            ],
+            "title": "Level"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "discipline",
+          "level"
+        ],
+        "title": "QualificationIn"
       },
       "RecentEmailLog": {
         "properties": {

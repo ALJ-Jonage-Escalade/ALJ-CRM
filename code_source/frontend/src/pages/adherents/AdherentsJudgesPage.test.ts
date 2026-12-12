@@ -1,0 +1,263 @@
+/* Adhérents › Juges (plans/judges.md), through the app's routes: the page talks to a fake API. */
+import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createMemoryHistory, createRouter, RouterView } from "vue-router";
+import { dialogs } from "../../composables/dialogs";
+import type { ApiFetch } from "../../lib/api";
+import type { Role } from "../../lib/roles";
+import { routes } from "../../router";
+import { fakeAuth, json, provided } from "../../test/harness";
+import type { Judge } from "./judges";
+
+type Held = Judge["qualifications"][number];
+/** A diploma of the FFME file: no date. */
+const held = (discipline: Held["discipline"], level: Held["level"]): Held => ({
+  discipline,
+  level,
+  date: null,
+  expires_on: null,
+  expired: false,
+});
+
+const person = (id: number, last_name: string, first_name: string, qualifications: Judge["qualifications"] = []): Judge => ({
+  id,
+  type: "MEMBER",
+  user_id: id + 100,
+  child_name: "",
+  last_name,
+  first_name,
+  qualifications,
+  email: `${first_name.toLowerCase()}@test.com`,
+  phone: "06 12 34 56 78",
+  licence: "123456",
+  address: "4 Privet Drive, 69330 JONAGE",
+  season: "2026-2027",
+});
+const JUDGES = [
+  person(1, "POTTER", "Harry", [held("bloc", "N1")]),
+  person(2, "GRANGER", "Hermione", [held("bloc", "local"), held("difficulte", "N1")]),
+  person(3, "WEASLEY", "Ron"),
+];
+
+/** Cedric's father: level 1 in bloc still valid, level 2 in difficulté expired. */
+const PARENT: Judge = {
+  ...person(4, "DIGGORY", "Amos", [
+    { discipline: "bloc", level: "N1", date: "2026-03-14", expires_on: "2030-03-14", expired: false },
+    { discipline: "difficulte", level: "N2", date: "2021-05-22", expires_on: "2025-05-22", expired: true },
+  ]),
+  type: "PARENT",
+  user_id: 105,
+  child_name: "DIGGORY Cedric",
+};
+
+const CEDRIC_FAMILY = {
+  payer: "Amos DIGGORY",
+  payer_email: "amos@test.com",
+  emergency_contacts: [{ name: "DIGGORY Amos", phone: "06 12 34 56 78" }],
+};
+
+async function render(role: Role, judges: Judge[] = JUDGES) {
+  const calls: { method: string; path: string; body?: unknown }[] = [];
+  const api: ApiFetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    const path = new URL(url, "http://alj.test").pathname;
+    calls.push({ method, path, body: init?.body ? JSON.parse(init.body as string) : undefined });
+    if (method !== "GET") {
+      return json({ status: "success" });
+    }
+    if (path === "/api/judges") {
+      return json({ judges });
+    }
+    if (path === "/api/members") {
+      const members = [
+        ...JUDGES,
+        { user_id: 105, last_name: "DIGGORY", first_name: "Cedric", raw_diplomas: "Initiateur SAE", ...CEDRIC_FAMILY },
+        { user_id: 106, last_name: "LOVEGOOD", first_name: "Luna", raw_diplomas: "Initiateur SAE, Juge de difficulté 1" },
+      ];
+      return json({ season: "2026-2027", creneaux: [], members });
+    }
+    return json({}, 404);
+  });
+  const router = createRouter({ history: createMemoryHistory(), routes });
+  await router.push("/bureau/adherents/juges");
+  mount(RouterView, {
+    attachTo: document.body,
+    global: {
+      plugins: [router],
+      provide: provided(fakeAuth({ status: "signedIn", user: { uid: "u1", email: "u@alj.example" }, role }), api),
+      stubs: { VersionBadge: true, PageLink: { template: "<a><slot /></a>" } },
+    },
+  });
+  await flushPromises();
+  const byId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+  const all = (id: string) => [...document.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)];
+  const names = () => all("judge-name").map((n) => n.textContent.trim());
+  const click = async (element: HTMLElement | undefined | null) => {
+    element!.click();
+    await flushPromises();
+  };
+  const choose = async (id: string, value: string) => {
+    const select = byId(id) as HTMLSelectElement;
+    select.value = value;
+    select.dispatchEvent(new Event("change"));
+    await flushPromises();
+  };
+  const type = async (id: string, value: string) => {
+    const input = byId(id) as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event("input"));
+    await flushPromises();
+  };
+  const writes = () => calls.filter((c) => c.method !== "GET");
+  return { byId, all, names, click, choose, type, writes };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  document.body.innerHTML = "";
+});
+
+describe("AdherentsJudgesPage", () => {
+  it("lists the judges and their FFME diplomas, read only for a coach", async () => {
+    const { byId, all, names, click } = await render("coach");
+    expect(names()).toEqual(["GRANGER Hermione", "POTTER Harry", "WEASLEY Ron"]);
+    const rows = all("data-row").map((r) => r.textContent);
+    expect(rows[0]).toContain("Juge de bloc local");
+    expect(rows[0]).toContain("Juge de difficulté 1");
+    expect(rows[2]).toContain("Aucun diplôme dans le fichier FFME");
+    expect(byId("judge-name")!.getAttribute("href")).toBe("/bureau/adherents?id=102&saison=2026-2027");
+    await click(all("data-row")[0]);
+    expect(byId("judge-panel")!.textContent).toContain("4 Privet Drive, 69330 JONAGE");
+    expect([byId("judge-add"), byId("judge-remove")]).toEqual([null, null]);
+  });
+
+  it("filters on a discipline and a level held together", async () => {
+    const { names, choose } = await render("coach");
+    await choose("judge-level", "N1");
+    expect(names()).toEqual(["GRANGER Hermione", "POTTER Harry"]);
+    await choose("judge-discipline", "bloc");
+    expect(names()).toEqual(["POTTER Harry"]); // Hermione's level 1 is in difficulté
+  });
+
+  it("offers the members who are not judges yet", async () => {
+    const { byId, all, click, writes } = await render("admin");
+    await click(byId("judge-add"));
+    expect(all("judge-member").map((m) => m.textContent.trim())).toEqual(["DIGGORY Cedric", "LOVEGOOD Luna"]);
+    await click(byId("judge-diploma-only"));
+    expect(all("judge-member").map((m) => m.textContent.trim())).toEqual(["LOVEGOOD Luna"]);
+    await click(byId("judge-diploma-only"));
+    await click(all("judge-member")[0]);
+    expect(writes()[0]!.body).toEqual({ type: "MEMBER", user_id: 105 });
+    expect(byId("judge-add-dialog")).toBeNull();
+  });
+
+  it("removes a judge once confirmed", async () => {
+    const { byId, all, click, writes } = await render("admin");
+    vi.spyOn(dialogs, "confirm").mockResolvedValue(true);
+    await click(all("data-row")[1]);
+    await click(byId("judge-remove"));
+    expect(writes()).toEqual([{ method: "DELETE", path: "/api/judges/1", body: undefined }]);
+    expect(byId("judge-panel")).toBeNull();
+  });
+
+  it("shows a parent with their child and the expiry of their qualifications", async () => {
+    const { byId, all, click } = await render("coach", [PARENT, ...JUDGES]);
+    const [amos, hermione] = all("data-row");
+    expect(amos!.textContent).toContain("Parent de DIGGORY Cedric");
+    expect(amos!.textContent).toContain("jusqu'au 14/03/2030");
+    expect(amos!.textContent).toContain("⚠️ expiré");
+    expect(byId("judge-child")!.getAttribute("href")).toBe("/bureau/adherents?id=105&saison=2026-2027");
+    expect(hermione!.textContent).toContain("Adhérent");
+    expect(hermione!.textContent).not.toContain("jusqu'au");
+    await click(amos);
+    expect(byId("judge-panel")!.textContent).toContain("Parent de DIGGORY Cedric");
+    expect(byId("judge-edit")).toBeNull();
+  });
+
+  it("filters on the validity of the qualification held", async () => {
+    const { names, choose } = await render("coach", [PARENT, ...JUDGES]);
+    await choose("judge-validity", "expired");
+    expect(names()).toEqual(["DIGGORY Amos"]);
+    await choose("judge-discipline", "bloc");
+    expect(names()).toEqual([]); // Amos's bloc qualification is valid
+    await choose("judge-validity", "valid");
+    expect(names()).toEqual(["DIGGORY Amos", "GRANGER Hermione", "POTTER Harry"]);
+  });
+
+  it("adds a parent from the details already known, once checked", async () => {
+    const { byId, all, click, choose, type, writes } = await render("admin");
+    await click(byId("judge-add"));
+    await click(byId("judge-kind-parent"));
+    // Children: the judges too (a member can be a judge and have a parent who is one)
+    expect(all("judge-member")).toHaveLength(5);
+    await click(all("judge-member").find((m) => m.textContent.includes("Cedric")));
+    expect(all("judge-person").map((p) => p.textContent.trim())).toEqual(["DIGGORY Amos", "Autre personne"]);
+    await click(all("judge-person")[0]);
+    await type("parent-email", "");
+    await choose("parent-bloc-level", "N1");
+    await click(byId("parent-save"));
+    expect(byId("parent-email-error")).not.toBeNull();
+    expect(byId("parent-bloc-date-error")).not.toBeNull();
+    expect(writes()).toEqual([]);
+    await type("parent-email", "amos@test.com");
+    await type("parent-bloc-date", "2026-03-14");
+    await click(byId("parent-save"));
+    expect(writes()).toEqual([
+      {
+        method: "POST",
+        path: "/api/judges",
+        body: {
+          type: "PARENT",
+          user_id: 105,
+          last_name: "DIGGORY",
+          first_name: "Amos",
+          email: "amos@test.com",
+          phone: "06 12 34 56 78",
+          licence: "",
+          qualifications: [{ discipline: "bloc", level: "N1", date: "2026-03-14" }],
+        },
+      },
+    ]);
+    expect(byId("judge-add-dialog")).toBeNull();
+  });
+
+  it("edits the diplomas of a member, until the next FFME import", async () => {
+    const { byId, all, click, choose, writes } = await render("admin");
+    await click(all("data-row")[0]); // Hermione
+    await click(byId("judge-edit"));
+    expect(byId("judge-edit-dialog")!.textContent).toContain("prochain import FFME");
+    expect((byId("diploma-bloc") as HTMLSelectElement).value).toBe("local");
+    await choose("diploma-bloc", "N2");
+    await choose("diploma-difficulte", "");
+    await click(byId("diplomas-save"));
+    expect(writes()).toEqual([
+      { method: "PUT", path: "/api/judges/2/diplomas", body: { qualifications: [{ discipline: "bloc", level: "N2" }] } },
+    ]);
+    expect(byId("judge-edit-dialog")).toBeNull();
+  });
+
+  it("edits the details of a parent", async () => {
+    const { byId, all, click, choose, type, writes } = await render("admin", [PARENT, ...JUDGES]);
+    await click(all("data-row")[0]);
+    await click(byId("judge-edit"));
+    expect((byId("parent-difficulte-date") as HTMLInputElement).value).toBe("2021-05-22");
+    await type("parent-difficulte-date", "2026-05-22");
+    await choose("parent-bloc-level", "");
+    await click(byId("parent-save"));
+    expect(writes()).toEqual([
+      {
+        method: "PATCH",
+        path: "/api/judges/4",
+        body: {
+          last_name: "DIGGORY",
+          first_name: "Amos",
+          email: "amos@test.com",
+          phone: "06 12 34 56 78",
+          licence: "123456",
+          qualifications: [{ discipline: "difficulte", level: "N2", date: "2026-05-22" }],
+        },
+      },
+    ]);
+    expect(byId("judge-edit-dialog")).toBeNull();
+  });
+});

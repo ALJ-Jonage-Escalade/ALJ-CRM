@@ -281,9 +281,44 @@ EMAIL_TEMPLATES = [
 ]
 
 
+# Adhérents › Juges: adult members and their FFME diplomas (wording of the MyFFME export)
+JUDGES = {
+    ("Rolanda", "Hooch"): "Initiateur SAE, Juge de bloc 1, Juge de difficulté 2",
+    ("Viktor", "Krum"): "Juge de bloc local",
+    ("Kingsley", "Shacklebolt"): "Juge de difficulté local",
+    ("Horace", "Slughorn"): "Juge de difficulté 1",
+    ("Nymphadora", "Tonks"): "Juge de bloc local, Juge de difficulté local",
+}
+
+# Parents of a member who judge without a record of their own: child, details (one expired qualification)
+PARENT_JUDGES = {
+    ("Luna", "Lovegood"): {
+        "last_name": "LOVEGOOD", "first_name": "Xenophilius", "email": f"xenophilius.lovegood@{EMAIL_DOMAIN}", "phone": "0612345678",
+        "licence_ffme": "654321",
+        "qualifications": [{"discipline": "bloc", "level": "N1", "date": "2026-03-14"},
+                           {"discipline": "difficulte", "level": "N2", "date": "2021-05-22"}]},
+}
+
+
 # --------------------------------------------------------------------------
 # Writing
 # --------------------------------------------------------------------------
+def seed_judges() -> None:
+    from infrastructure.sqlite.connection import SqliteDatabase
+    from infrastructure.sqlite.judges import JudgeRepository
+    from infrastructure.sqlite.members import MemberRepository
+
+    user_ids = {(row["first_name"].lower(), row["last_name"].lower()): row["user_id"]
+                for row in MemberRepository.list_member_rows(SEASON)}
+    for (first, last), diplomas in JUDGES.items():
+        user_id = user_ids[first.lower(), last.lower()]
+        with SqliteDatabase.transaction() as conn:
+            conn.execute("UPDATE users SET raw_diplomas = ? WHERE id = ?", (diplomas, user_id))
+        JudgeRepository.add_member(user_id)
+    for (first, last), details in PARENT_JUDGES.items():
+        JudgeRepository.add_parent(user_ids[first.lower(), last.lower()], details)
+
+
 def build_sqlite(path, fake, rng, coach_names):
     import ffme_cases
     from faker import Faker
@@ -310,6 +345,7 @@ def build_sqlite(path, fake, rng, coach_names):
     MemberRepository.upsert_members(ffme_cases.extra_records(
         lambda person, order_no: member_record(extra_fake, extra_rng, person, SEASON, order_no), planning), SEASON)
     ffme_cases.prepare_cases(SEASON)
+    seed_judges()
     # A member with more contacts than the HelloAsso form can give
     last_member = MemberRepository.list_member_rows(SEASON)[-1]
     MemberRepository.update_member_fields(user_id=last_member["user_id"], fields={"emergency_contacts": [
@@ -505,6 +541,7 @@ def main() -> int:
     db_path = os.path.join(workdir, "seed.db")
     n_cur, n_prev = build_sqlite(db_path, fake, rng, COACHES)
     print(f"🧙 {n_cur} memberships {SEASON}, {n_prev} memberships {PREVIOUS_SEASON} (re-registrations)")
+    print(f"⚖️  {len(JUDGES) + len(PARENT_JUDGES)} judges (Adhérents › Juges)")
     ffme_file, *ffme_file_cases = ffme_cases.write_ffme_file(SEASON, HERE)
     print(f"📄 FFME import test file (Outils › Import FFME): {ffme_file}")
     print("\n".join(f"   - {case}" for case in ffme_file_cases))

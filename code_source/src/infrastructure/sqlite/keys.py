@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import datetime
 import sqlite3
-from typing import Dict, List, Optional, Set, TypedDict
+from typing import Dict, List, Optional, TypedDict
 
 from domain.errors import Conflict
-from domain.members.view import is_cancelled
 from infrastructure.sqlite.connection import SqliteDatabase
 
 
@@ -105,17 +104,6 @@ class KeyRepository:
             row = conn.execute("SELECT k.code FROM key_assignments a JOIN keys k ON k.id = a.key_id"
                                " WHERE a.user_id = ? AND a.returned_on IS NULL", (user_id,)).fetchone()
             return row["code"] if row else None
-
-    @classmethod
-    def members_of_season(cls, season_name: str) -> Set[int]:
-        """Ids of the people with a membership of the season that was not cancelled."""
-        with SqliteDatabase.connect() as conn:
-            rows = conn.execute("""
-                SELECT p.user_id, p.status FROM purchases p
-                JOIN orders o ON o.id = p.order_id JOIN seasons s ON s.id = o.season_id
-                WHERE s.name = ? AND p.user_id IS NOT NULL
-            """, (season_name,)).fetchall()
-            return {r["user_id"] for r in rows if not is_cancelled(r["status"])}
 
     @classmethod
     def add_key(cls, code: str) -> KeyRow:
