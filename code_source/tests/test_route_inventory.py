@@ -57,6 +57,7 @@ EXPECTED_ROUTES: dict[tuple[str, str], Optional[Role]] = {
     ("GET", "/api/competitions/lookup-ffme/{id_ffme}"): Role.READONLY,
     ("DELETE", "/api/competitions/{competition_id}"): Role.COACH,
     ("PATCH", "/api/competitions/{competition_id}"): Role.COACH,
+    ("PUT", "/api/competitions/{competition_id}/judges"): Role.COACH,
     ("GET", "/api/competitions/{competition_id}/email-log"): Role.READONLY,
     ("GET", "/api/competitions/{competition_id}/export-excel"): Role.READONLY,
     ("GET", "/api/competitions/{competition_id}/export-pdf"): Role.READONLY,

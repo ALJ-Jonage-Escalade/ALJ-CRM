@@ -4,8 +4,10 @@
 import { computed, inject, ref, watch } from "vue";
 import UiButton from "../../components/ui/UiButton.vue";
 import UiDialogActions from "../../components/ui/UiDialogActions.vue";
+import UiMultiSelect from "../../components/ui/UiMultiSelect.vue";
 import { CLIENT_KEY, errorText, type Schemas } from "../../lib/client";
 import { createCompetitionsApi } from "../../services/competitions";
+import type { Judge } from "../adherents/judges";
 import {
   type Coach,
   coachChoices,
@@ -15,11 +17,13 @@ import {
   draftBody,
   draftErrors,
   draftOf,
+  judgeChoices,
   resultsUrlHint,
 } from "./competitions";
 
-const props = defineProps<{ competition?: Competition; coaches: readonly Coach[]; busy: boolean }>();
-const emit = defineEmits<{ save: [body: Schemas["CompetitionCreate"]]; cancel: [] }>();
+const props = defineProps<{ competition?: Competition; coaches: readonly Coach[]; judges: readonly Judge[] | null; busy: boolean }>();
+/** judgeIds: the ticked judges, null when unchanged (saved by a route of their own, saveWithJudges). */
+const emit = defineEmits<{ save: [body: Schemas["CompetitionCreate"], judgeIds: number[] | null]; cancel: [] }>();
 
 const client = inject(CLIENT_KEY, null);
 const competitionsApi = client ? createCompetitionsApi(client) : null;
@@ -28,6 +32,10 @@ const draft = ref(draftOf(props.competition));
 const shown = ref(false); // errors once the coach tried to save
 const errors = computed(() => draftErrors(draft.value));
 const choices = computed(() => coachChoices(props.coaches, props.competition?.coach_ids ?? []));
+const assignedJudgeIds = (props.competition?.judges ?? []).map((judge) => judge.judge_id);
+const judgeIds = ref([...assignedJudgeIds]);
+const judges = computed(() => judgeChoices(props.judges, props.competition?.judges ?? [], draft.value.type));
+const judgeOptions = computed(() => judges.value.map((judge) => ({ value: judge.id, label: judge.label, note: judge.warning })));
 const lookupBusy = ref(false);
 const lookupError = ref("");
 const lookupSuccess = ref("");
@@ -106,7 +114,14 @@ function save(): void {
   }
   // Coaches in the order shown: the competition's own keep theirs
   const ticked = new Set(draft.value.coach_ids);
-  emit("save", { ...draftBody(draft.value), coach_ids: choices.value.map((c) => c.id).filter((id) => ticked.has(id)) });
+  const tickedJudges = new Set(judgeIds.value);
+  const orderedJudgeIds = judges.value.map((judge) => judge.id).filter((id) => tickedJudges.has(id));
+  const judgesChanged = orderedJudgeIds.join() !== assignedJudgeIds.join();
+  emit(
+    "save",
+    { ...draftBody(draft.value), coach_ids: choices.value.map((c) => c.id).filter((id) => ticked.has(id)) },
+    judgesChanged ? orderedJudgeIds : null,
+  );
 }
 
 const label = "mb-1 block text-[11.5px] font-semibold text-slate-500 uppercase";
@@ -225,6 +240,17 @@ const error = "mt-1 text-xs font-semibold text-red-600";
         <span v-if="!choices.length" class="text-xs text-slate-500">Aucun coach enregistré (onglet Coachs).</span>
       </div>
     </fieldset>
+    <div class="sm:col-span-2">
+      <label for="cf-judges-search" :class="label">Juges</label>
+      <UiMultiSelect
+        v-model="judgeIds"
+        input-id="cf-judges-search"
+        :options="judgeOptions"
+        placeholder="Rechercher un juge…"
+        :empty="props.judges ? 'Aucun juge qualifié (Adhérents › Juges).' : 'Liste des juges non chargée.'"
+        data-testid="cf-judges"
+      />
+    </div>
     <UiDialogActions class="sm:col-span-2">
       <UiButton variant="muted" @click="emit('cancel')">Annuler</UiButton>
       <UiButton type="submit" data-testid="cf-save" :busy="busy && 'Enregistrement…'">💾 Enregistrer</UiButton>

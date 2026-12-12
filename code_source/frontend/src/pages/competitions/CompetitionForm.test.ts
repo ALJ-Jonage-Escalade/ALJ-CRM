@@ -1,7 +1,9 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CLIENT_KEY } from "../../lib/client";
+import type { Judge } from "../adherents/judges";
 import CompetitionForm from "./CompetitionForm.vue";
+import type { Competition } from "./competitions";
 
 function createMockClient(mockLookup: (id: string) => Promise<unknown>) {
   return {
@@ -27,7 +29,7 @@ function createMockClient(mockLookup: (id: string) => Promise<unknown>) {
 describe("CompetitionForm", () => {
   it("places id_ffme before nom in the form layout", () => {
     const wrapper = mount(CompetitionForm, {
-      props: { coaches: [], busy: false },
+      props: { coaches: [], judges: [], busy: false },
       global: {
         provide: {
           [CLIENT_KEY as symbol]: createMockClient(async () => ({})),
@@ -44,7 +46,7 @@ describe("CompetitionForm", () => {
 
   it("disables lookup button when id_ffme is empty", () => {
     const wrapper = mount(CompetitionForm, {
-      props: { coaches: [], busy: false },
+      props: { coaches: [], judges: [], busy: false },
       global: {
         provide: {
           [CLIENT_KEY as symbol]: createMockClient(async () => ({})),
@@ -67,7 +69,7 @@ describe("CompetitionForm", () => {
     }));
 
     const wrapper = mount(CompetitionForm, {
-      props: { coaches: [], busy: false },
+      props: { coaches: [], judges: [], busy: false },
       global: {
         provide: {
           [CLIENT_KEY as symbol]: createMockClient(mockLookup),
@@ -122,7 +124,7 @@ describe("CompetitionForm", () => {
     }));
 
     const wrapper = mount(CompetitionForm, {
-      props: { coaches: [], busy: false },
+      props: { coaches: [], judges: [], busy: false },
       global: {
         provide: {
           [CLIENT_KEY as symbol]: createMockClient(mockLookup),
@@ -144,7 +146,7 @@ describe("CompetitionForm", () => {
     });
 
     const wrapper = mount(CompetitionForm, {
-      props: { coaches: [], busy: false },
+      props: { coaches: [], judges: [], busy: false },
       global: {
         provide: {
           [CLIENT_KEY as symbol]: createMockClient(mockLookup),
@@ -158,5 +160,73 @@ describe("CompetitionForm", () => {
 
     const errorMsg = wrapper.get('[data-testid="cf-lookup-error"]');
     expect(errorMsg.text()).toContain("introuvable sur MyCompet");
+  });
+
+  describe("judges", () => {
+    const judge = (id: number, lastName: string, discipline: "bloc" | "difficulte"): Judge => ({
+      id,
+      type: "MEMBER",
+      user_id: id,
+      child_name: "",
+      last_name: lastName,
+      first_name: "Harry",
+      email: "",
+      phone: "",
+      licence: "",
+      address: "",
+      season: "2026-2027",
+      qualifications: [{ discipline, level: "N1", date: null, expires_on: null, expired: false }],
+    });
+    const judges = [judge(1, "BLOC", "bloc"), judge(2, "DIFF", "difficulte")];
+    const competition: Competition = {
+      id: 10,
+      nom: "Coupe",
+      type: "Bloc",
+      participants: [],
+      judges: [{ judge_id: 9, type: "MEMBER", last_name: "PARTI", first_name: "Remus" }],
+    };
+    const mountForm = () =>
+      mount(CompetitionForm, {
+        props: { competition, coaches: [], judges, busy: false },
+        global: { provide: { [CLIENT_KEY as symbol]: createMockClient(async () => ({})) } },
+        attachTo: document.body,
+      });
+    const texts = (id: string) =>
+      [...document.querySelectorAll(`[data-testid="${id}"]`)].map((element) => element.textContent.replace(/\s+/g, " ").trim());
+    // The options open in a portal, out of the form, when the search field gets the focus
+    async function openOptions(): Promise<void> {
+      document.querySelector<HTMLInputElement>('[data-testid="cf-judges-search"]')!.focus();
+      await flushPromises();
+    }
+
+    // jsdom has no layout: Reka UI scrolls the highlighted option into view
+    Element.prototype.scrollIntoView = () => undefined;
+    afterEach(() => {
+      document.body.innerHTML = "";
+    });
+
+    it("shows the competition's judges and offers those of the discipline, following a change of discipline", async () => {
+      const wrapper = mountForm();
+      expect(texts("cf-judges-chip")).toEqual(["PARTI Remus supprimé ✕"]);
+      await openOptions();
+      expect(texts("cf-judges-option")).toEqual(["✓ PARTI Remus supprimé", "BLOC Harry"]);
+      await wrapper.get('[data-testid="cf-type"]').setValue("Difficulté");
+      expect(texts("cf-judges-option")).toEqual(["✓ PARTI Remus supprimé", "DIFF Harry"]);
+      wrapper.unmount();
+    });
+
+    it("sends the chosen judges only when they changed", async () => {
+      const wrapper = mountForm();
+      await wrapper.get('[data-testid="comp-form"]').trigger("submit");
+      document.querySelector<HTMLButtonElement>('[data-testid="cf-judges-remove"]')!.click();
+      await openOptions();
+      [...document.querySelectorAll<HTMLElement>('[data-testid="cf-judges-option"]')]
+        .find((option) => option.textContent.includes("BLOC"))!
+        .click();
+      await flushPromises();
+      await wrapper.get('[data-testid="comp-form"]').trigger("submit");
+      expect(wrapper.emitted("save")?.map(([, judgeIds]) => judgeIds)).toEqual([null, [1]]);
+      wrapper.unmount();
+    });
   });
 });

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Category } from "../../lib/category";
+import type { Schemas } from "../../lib/client";
+import type { Judge } from "../adherents/judges";
 import {
   athleteContactCards,
   coachChoices,
+  judgeChoices,
   competitionMembersRead,
   competitorStatusesLabel,
   counts,
@@ -141,6 +144,69 @@ describe("competitions", () => {
     ];
     expect(coachChoices(coaches, [3, 1]).map((c) => c.id)).toEqual([3, 1, 2]);
     expect(coachChoices(coaches, []).map((c) => c.nom)).toEqual(["Alice", "Bob", "Zoé"]);
+  });
+});
+
+describe("judgeChoices", () => {
+  const judge = (id: number, lastName: string, held: [string, boolean][], extra: Partial<Judge> = {}): Judge => ({
+    id,
+    type: "MEMBER",
+    user_id: id,
+    child_name: "",
+    last_name: lastName,
+    first_name: "Harry",
+    email: "",
+    phone: "",
+    licence: "",
+    address: "",
+    season: "2026-2027",
+    qualifications: held.map(([discipline, expired]) => ({
+      discipline: discipline as "bloc" | "difficulte",
+      level: "N1" as const,
+      date: null,
+      expires_on: null,
+      expired,
+    })),
+    ...extra,
+  });
+  const judges = [
+    judge(1, "BLOC", [["bloc", false]]),
+    judge(2, "DIFF", [["difficulte", false]]),
+    judge(3, "EXPIRE", [["bloc", true]]),
+    judge(4, "SANS", []),
+    judge(5, "PARENT", [["bloc", false]], { type: "PARENT", first_name: "Lily", child_name: "PARENT Harry" }),
+  ];
+  const ids = (discipline: string, assigned: Schemas["CompetitionJudge"][] = []) =>
+    judgeChoices(judges, assigned, discipline).map((choice) => choice.id);
+
+  it("offers the judges qualified in the competition's discipline, every judge for another one", () => {
+    expect(ids("Bloc")).toEqual([1, 5]);
+    expect(ids("Difficulté")).toEqual([2]);
+    expect(ids("Combiné")).toEqual([1, 2, 5]);
+    expect(ids("Vitesse")).toEqual([1, 2, 3, 4, 5]);
+    expect(ids("")).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("names a parent with their child", () => {
+    expect(judgeChoices(judges, [], "Bloc").map((choice) => choice.label)).toEqual(["BLOC Harry", "PARENT Lily (parent de PARENT Harry)"]);
+  });
+
+  it("keeps the assigned judges first, with a warning when no longer qualified or deleted", () => {
+    const assigned = [
+      { judge_id: 3, type: "MEMBER" as const, last_name: "EXPIRE", first_name: "Harry" },
+      { judge_id: 9, type: "PARENT" as const, last_name: "PARTI", first_name: "Remus" },
+    ];
+    expect(judgeChoices(judges, assigned, "Bloc")).toEqual([
+      { id: 3, label: "EXPIRE Harry", warning: "⚠️ plus qualifié" },
+      { id: 9, label: "PARTI Remus", warning: "supprimé" },
+      { id: 1, label: "BLOC Harry", warning: "" },
+      { id: 5, label: "PARENT Lily (parent de PARENT Harry)", warning: "" },
+    ]);
+  });
+
+  it("shows the assigned judges without a warning while the judges list is not loaded", () => {
+    const assigned = [{ judge_id: 9, type: "PARENT" as const, last_name: "PARTI", first_name: "Remus" }];
+    expect(judgeChoices(null, assigned, "Bloc")).toEqual([{ id: 9, label: "PARTI Remus", warning: "" }]);
   });
 });
 

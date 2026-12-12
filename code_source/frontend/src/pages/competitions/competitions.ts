@@ -9,6 +9,7 @@ import { formatDayText } from "../../lib/format";
 import type { Sex } from "../../lib/sex";
 import { normKey, plural } from "../../lib/text";
 import { ARCHIVED } from "../../services/competitions";
+import { personName, type Discipline, type Judge } from "../adherents/judges";
 import type { MemberStatus } from "../../services/members";
 
 export type Competition = Schemas["Competition"];
@@ -479,6 +480,49 @@ export function coachChoices(coaches: readonly Coach[], selected: readonly numbe
   const first = selected.map((id) => byId.get(id)).filter((c): c is Coach => !!c);
   const others = coaches.filter((c) => !selected.includes(c.id)).sort((a, b) => (a.nom ?? "").localeCompare(b.nom ?? "", "fr"));
   return [...first, ...others];
+}
+
+export type CompetitionJudge = Schemas["CompetitionJudge"];
+
+/** Judge qualifications a discipline asks for (plans/competition-judges.md F3); null: any judge (Vitesse, Escalade, none). */
+const DISCIPLINE_JUDGES: Record<string, readonly Discipline[]> = {
+  Bloc: ["bloc"],
+  Difficulté: ["difficulte"],
+  Combiné: ["bloc", "difficulte"],
+};
+
+export interface JudgeChoice {
+  id: number;
+  label: string;
+  /** Why an assigned judge would no longer be offered: never unticked automatically (F5). */
+  warning: "" | "⚠️ plus qualifié" | "supprimé";
+}
+
+const judgeLabel = (judge: Judge): string =>
+  judge.type === "PARENT" ? `${personName(judge)} (parent de ${judge.child_name})` : personName(judge);
+
+/** The judges offered on the form: the competition's own first (a deleted one by their copy), then the others qualified in its
+    discipline (any level, not expired, F4), by name as the server sorts them. `judges` null: the list is not loaded (yet, or
+    offline), so the competition's own are shown by their copy, without a warning. */
+export function judgeChoices(judges: readonly Judge[] | null, assigned: readonly CompetitionJudge[], discipline: string): JudgeChoice[] {
+  if (!judges) {
+    return assigned.map((copy) => ({ id: copy.judge_id, label: personName(copy), warning: "" }));
+  }
+  const wanted = DISCIPLINE_JUDGES[discipline];
+  const qualified = (judge: Judge) => !wanted || judge.qualifications.some((q) => !q.expired && wanted.includes(q.discipline));
+  const byId = new Map(judges.map((judge) => [judge.id, judge]));
+  const own = assigned.map((copy): JudgeChoice => {
+    const judge = byId.get(copy.judge_id);
+    if (!judge) {
+      return { id: copy.judge_id, label: personName(copy), warning: "supprimé" };
+    }
+    return { id: judge.id, label: judgeLabel(judge), warning: qualified(judge) ? "" : "⚠️ plus qualifié" };
+  });
+  const assignedIds = new Set(assigned.map((copy) => copy.judge_id));
+  const others = judges
+    .filter((judge) => !assignedIds.has(judge.id) && qualified(judge))
+    .map((judge): JudgeChoice => ({ id: judge.id, label: judgeLabel(judge), warning: "" }));
+  return [...own, ...others];
 }
 
 /** The competitions a coach follows. */

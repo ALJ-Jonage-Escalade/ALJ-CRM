@@ -17,9 +17,16 @@ import { saveExport, saveFile } from "../../../lib/download";
 import { createCompetitionsApi } from "../../../services/competitions";
 import CompetitionForm from "../CompetitionForm.vue";
 import { csvName, isArchived, participantCsv, resultsUrlHint, type Coach, type Competition, type Row } from "../competitions";
-import { competitionItself, WRITER_KEY } from "../writer";
+import type { Judge } from "../../adherents/judges";
+import { competitionItself, saveWithJudges, WRITER_KEY } from "../writer";
 
-const props = defineProps<{ competition: Competition; rows: readonly Row[]; coaches: readonly Coach[]; notInvitedCount: number }>();
+const props = defineProps<{
+  competition: Competition;
+  rows: readonly Row[];
+  coaches: readonly Coach[];
+  judges: readonly Judge[] | null;
+  notInvitedCount: number;
+}>();
 const emit = defineEmits<{ email: []; loadGroup: []; removeNotInvited: [] }>();
 
 const competitionsApi = createCompetitionsApi(inject(CLIENT_KEY)!);
@@ -31,12 +38,14 @@ const wide = useWideLayout();
 
 const editing = ref(false);
 
-async function save(body: Schemas["CompetitionCreate"]): Promise<void> {
+async function save(body: Schemas["CompetitionCreate"], judgeIds: number[] | null): Promise<void> {
   if (
-    await writer.run(() => competitionsApi.update(props.competition.id, body), {
-      competition: competitionItself,
-      done: "✅ Compétition mise à jour.",
-    })
+    await saveWithJudges(
+      writer,
+      () => competitionsApi.update(props.competition.id, body),
+      judgeIds && ((competitionId) => competitionsApi.setJudges(competitionId, judgeIds)),
+      "✅ Compétition mise à jour.",
+    )
   ) {
     editing.value = false;
   }
@@ -161,6 +170,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
         v-if="editing"
         :competition="competition"
         :coaches="coaches"
+        :judges="judges"
         :busy="writer.busy.value"
         @save="save"
         @cancel="editing = false"

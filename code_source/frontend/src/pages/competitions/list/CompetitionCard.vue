@@ -47,6 +47,9 @@ const count = computed(() => counts(props.competition.participants ?? []));
     <span class="block text-xs text-slate-500">
       🏃 {{ competition.coaches?.length ? `Coachs : ${competition.coaches.join(", ")}` : "Aucun coach" }}
     </span>
+    <span class="block text-xs text-slate-500" data-testid="comp-judges">
+      ⚖️ {{ competition.judges?.length ?? 0 }} juge{{ plural(competition.judges?.length ?? 0) }}
+    </span>
     <span class="mt-0.5 block text-xs font-semibold text-blue-900">
       ({{ count.selected }} participant{{ plural(count.selected) }} · {{ count.unpaid }} en attente · {{ count.paid }} payé{{
         plural(count.paid)

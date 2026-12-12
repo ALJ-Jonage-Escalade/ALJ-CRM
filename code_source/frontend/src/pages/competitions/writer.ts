@@ -85,3 +85,29 @@ export function createWriter(deps: WriterDeps): Writer {
 }
 
 export const WRITER_KEY: InjectionKey<Writer> = Symbol("competition-writer");
+
+export const JUDGES_NOT_SAVED_MESSAGE = "⚠️ Compétition enregistrée, mais pas ses juges : modifiez-la pour les enregistrer de nouveau.";
+
+/** Saves the competition, then its judges when they changed (setJudges null otherwise): a route of their own, since the
+    server copies them from the judges list (plans/competition-judges.md F6). The saved competition, even when its judges
+    were refused (said by a toast): saving the form again would create a second competition. */
+export async function saveWithJudges(
+  writer: Writer,
+  save: () => Promise<Competition>,
+  setJudges: ((competitionId: number) => Promise<Competition>) | null,
+  done: string,
+): Promise<Competition | undefined> {
+  const saved = await writer.run(save, { competition: competitionItself, done: setJudges ? undefined : done });
+  if (!saved || !setJudges) {
+    return saved;
+  }
+  const judged = await writer.run(() => setJudges(saved.id), {
+    competition: competitionItself,
+    done,
+    refused: (error) => {
+      writer.toast(`${JUDGES_NOT_SAVED_MESSAGE} (${error.message})`, 12000);
+      return true;
+    },
+  });
+  return judged ?? saved;
+}
