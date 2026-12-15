@@ -1,17 +1,21 @@
 <script setup lang="ts">
 /* Adhérents › Juges: the details of one judge. A member's are edited on their record, except the judge diplomas; a
-   parent's are their own, with their child's address and record. */
-import { ref, watch } from "vue";
+   parent's are their own, with their child's address and record. Then every competition they are assigned to, by season
+   (plans/competition-judges.md). */
+import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import UiButton from "../../components/ui/UiButton.vue";
 import UiSidePanel from "../../components/ui/UiSidePanel.vue";
+import { formatDayText } from "../../lib/format";
 import { expiryLabel, noQualification, personName, qualificationLabel, typeLabel, type Judge } from "./judges";
 
-defineProps<{ judge: Judge; admin: boolean; recordLink: string }>();
+const props = defineProps<{ judge: Judge; admin: boolean; recordLink: string }>();
 const emit = defineEmits<{ edit: []; remove: []; close: [] }>();
 
 const open = ref(true);
 watch(open, (value) => !value && emit("close"));
+
+const competitionCount = computed(() => props.judge.competitions_by_season.reduce((count, group) => count + group.competitions.length, 0));
 
 const term = "text-[11.5px] font-semibold text-slate-500 uppercase";
 </script>
@@ -49,6 +53,20 @@ const term = "text-[11.5px] font-semibold text-slate-500 uppercase";
       <div>
         <dt :class="term">Adresse</dt>
         <dd>{{ judge.address || "—" }}</dd>
+      </div>
+      <div data-testid="judge-competitions">
+        <dt :class="term">Compétitions ({{ competitionCount }})</dt>
+        <dd v-for="group in judge.competitions_by_season" :key="group.season" class="mt-1">
+          <p class="font-semibold" data-testid="judge-season">{{ group.season }} · {{ group.competitions.length }}</p>
+          <ul>
+            <li v-for="competition in group.competitions" :key="competition.id" data-testid="judge-competition">
+              {{ competition.date ? formatDayText(competition.date) : "date inconnue" }} ·
+              <RouterLink :to="`/bureau/competitions?id=${competition.id}`" class="text-accent">{{ competition.name }}</RouterLink>
+              <template v-if="competition.discipline">{{ ` · ${competition.discipline}` }}</template>
+            </li>
+          </ul>
+        </dd>
+        <dd v-if="!competitionCount" class="text-slate-500">Aucune compétition</dd>
       </div>
     </dl>
     <p class="mt-3 text-xs">

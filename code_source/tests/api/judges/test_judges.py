@@ -1,29 +1,22 @@
-"""Competition judges (Adhérents › Juges, plans/judges.md), on a temporary member database, auth off (roles:
-required_role and the route inventory)."""
+"""Competition judges (Adhérents › Juges, plans/judges.md), on a temporary member database and an
+in-memory Firestore, auth off (roles: required_role and the route inventory)."""
 
 from __future__ import annotations
 
-import os
 from typing import Any
-from unittest.mock import patch
 
-from fastapi.testclient import TestClient
-
+from support.api_case import ApiTestCase
 from support.member_db import MemberDbTestCase
 
-import server
 from infrastructure.sqlite.connection import SqliteDatabase
 from infrastructure.sqlite.members import MemberRepository
 
 
-class JudgesTestCase(MemberDbTestCase):
+# Without any competition (with some: tests/api/competitions/test_judges.py)
+NO_COMPETITION = {"season_competition_count": 0, "last_competition_date": None, "competitions_by_season": []}
 
-    def setUp(self) -> None:
-        super().setUp()
-        env = patch.dict(os.environ, {"ALJ_API_AUTH": "off"})
-        env.start()
-        self.addCleanup(env.stop)
-        self.client = TestClient(server.app)
+
+class JudgesTestCase(MemberDbTestCase, ApiTestCase):
 
     def member(self, ref: str, first_name: str, last_name: str, diplomas: str = "", season: str = "2026-2027") -> int:
         """A member of the season (2026-2027 is the active one) with these FFME diplomas; their user id."""
@@ -59,7 +52,7 @@ class TestMemberJudges(JudgesTestCase):
         self.assertEqual(judge, {
             "type": "MEMBER", "user_id": harry, "child_name": "", "last_name": "POTTER", "first_name": "Harry", "email": "harry@test.com",
             "phone": "06 12 34 56 78", "licence": "123456", "address": "4 Privet Drive, 69330 Jonage", "season": "2026-2027",
-            "qualifications": [{"discipline": "bloc", "level": "N1", "date": None, "expires_on": None, "expired": False}]})
+            "qualifications": [{"discipline": "bloc", "level": "N1", "date": None, "expires_on": None, "expired": False}], **NO_COMPETITION})
 
     def test_a_member_is_a_judge_only_once(self) -> None:
         harry = self.member("1", "Harry", "POTTER")
@@ -129,7 +122,7 @@ class TestParentJudges(JudgesTestCase):
             "email": "lily@test.com", "phone": "06 12 34 56 78", "licence": "654321",
             "address": "4 Privet Drive, 69330 Jonage", "season": "2026-2027",
             "qualifications": [{"discipline": "difficulte", "level": "N1", "date": "2020-03-16",
-                                "expires_on": "2024-03-16", "expired": True}]})
+                                "expires_on": "2024-03-16", "expired": True}], **NO_COMPETITION})
 
     def test_names_are_written_as_in_the_member_list(self) -> None:
         harry = self.member("1", "HARRY-JAMES", "potter")

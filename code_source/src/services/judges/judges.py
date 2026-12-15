@@ -16,6 +16,7 @@ from domain.members.view import fmt_city, fmt_first_name, fmt_last_name, fmt_pho
 from domain.utils import normalize_string
 from infrastructure.sqlite.judges import JudgeRepository, JudgeRow, JudgeType, ParentDetails
 from infrastructure.sqlite.members import MemberRepository
+from services.judges.statistics import JudgeStatistics, statistics_by_judge
 
 
 class JudgeQualification(Qualification):
@@ -38,6 +39,10 @@ class Judge(TypedDict):
     address: str
     season: str  # season of the member's (or the child's) record, for the link to it
     qualifications: List[JudgeQualification]
+
+
+class JudgeWithStatistics(Judge, JudgeStatistics):
+    """A judge as the Juges page lists them."""
 
 
 def _member_qualification(held: Qualification) -> JudgeQualification:
@@ -75,6 +80,13 @@ class JudgeService:
         today = datetime.date.today()
         judges = [_judge(row, today) for row in JudgeRepository.list_judges()]
         return sorted(judges, key=lambda judge: (normalize_string(judge["last_name"]), normalize_string(judge["first_name"])))
+
+    @staticmethod
+    def list_with_statistics() -> List[JudgeWithStatistics]:
+        """Every judge, by name, with the competitions they are assigned to."""
+        judges = JudgeService.list_judges()
+        statistics = statistics_by_judge([judge["id"] for judge in judges])
+        return [JudgeWithStatistics(**judge, **statistics[judge["id"]]) for judge in judges]
 
     @staticmethod
     def add_member(user_id: int) -> None:

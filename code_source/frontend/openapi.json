@@ -3944,6 +3944,7 @@
     "/api/judges": {
       "get": {
         "summary": "List Judges",
+        "description": "Every judge, with the competitions they are assigned to. 503 when the competitions cannot be read.",
         "operationId": "list_judges_api_judges_get",
         "responses": {
           "200": {
@@ -3952,6 +3953,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/JudgeList"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
                 }
               }
             }
@@ -9721,6 +9742,31 @@
             },
             "type": "array",
             "title": "Qualifications"
+          },
+          "season_competition_count": {
+            "type": "integer",
+            "title": "Season Competition Count",
+            "description": "Competitions of the season of today, upcoming and undated ones included"
+          },
+          "last_competition_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Competition Date",
+            "description": "Latest competition, upcoming ones included; null without any dated one"
+          },
+          "competitions_by_season": {
+            "items": {
+              "$ref": "#/components/schemas/JudgedSeason"
+            },
+            "type": "array",
+            "title": "Competitions By Season",
+            "description": "Every competition, archived ones included; latest season first"
           }
         },
         "type": "object",
@@ -9736,7 +9782,10 @@
           "licence",
           "address",
           "season",
-          "qualifications"
+          "qualifications",
+          "season_competition_count",
+          "last_competition_date",
+          "competitions_by_season"
         ],
         "title": "Judge",
         "description": "A member judge: name, contact details, licence and diplomas are the member's current ones. A parent judge has their\nown, with the child's address. season: the one of the member's (or the child's) record, for the link to it."
@@ -9831,6 +9880,60 @@
         ],
         "title": "JudgeQualification",
         "description": "The highest level held in a discipline."
+      },
+      "JudgedCompetition": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date",
+            "description": "First day, YYYY-MM-DD; \"\" when not dated"
+          },
+          "discipline": {
+            "type": "string",
+            "title": "Discipline",
+            "description": "\"\" when not given"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "date",
+          "discipline"
+        ],
+        "title": "JudgedCompetition",
+        "description": "A competition the judge is assigned to."
+      },
+      "JudgedSeason": {
+        "properties": {
+          "season": {
+            "type": "string",
+            "title": "Season",
+            "description": "AAAA-AAAA, September to August"
+          },
+          "competitions": {
+            "items": {
+              "$ref": "#/components/schemas/JudgedCompetition"
+            },
+            "type": "array",
+            "title": "Competitions",
+            "description": "Most recent first"
+          }
+        },
+        "type": "object",
+        "required": [
+          "season",
+          "competitions"
+        ],
+        "title": "JudgedSeason"
       },
       "Key": {
         "properties": {

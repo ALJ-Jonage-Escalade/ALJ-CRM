@@ -175,6 +175,9 @@ describe("CompetitionForm", () => {
       licence: "",
       address: "",
       season: "2026-2027",
+      season_competition_count: 0,
+      last_competition_date: null,
+      competitions_by_season: [],
       qualifications: [{ discipline, level: "N1", date: null, expires_on: null, expired: false }],
     });
     const judges = [judge(1, "BLOC", "bloc"), judge(2, "DIFF", "difficulte")];

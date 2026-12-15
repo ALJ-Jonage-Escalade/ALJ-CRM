@@ -16,6 +16,7 @@ import { dialogs } from "../../composables/dialogs";
 import { useToast } from "../../composables/toast";
 import { CLIENT_KEY, errorText, type Schemas } from "../../lib/client";
 import { isAdmin } from "../../lib/roles";
+import { formatDayText } from "../../lib/format";
 import { plural } from "../../lib/text";
 import { createJudgesApi } from "../../services/judges";
 import JudgeAddDialog from "./JudgeAddDialog.vue";
@@ -63,6 +64,21 @@ const COLUMNS: DataColumn<Judge>[] = [
   { id: "name", label: "Nom", value: personName },
   { id: "type", label: "Type", value: typeLabel },
   { id: "qualifications", label: "Qualifications", value: (j) => j.qualifications.map(qualificationLabel).join(", ") },
+  {
+    id: "season-competitions",
+    label: "Compét. saison",
+    title: "Compétitions de la saison en cours, à venir comprises",
+    value: (j) => j.season_competition_count,
+    descFirst: true,
+  },
+  {
+    id: "last-competition",
+    label: "Dernière compét.",
+    title: "Date de la compétition la plus récente, à venir comprise",
+    value: (j) => j.last_competition_date,
+    descFirst: true,
+    class: "whitespace-nowrap",
+  },
   { id: "email", label: "E-mail", value: (j) => j.email },
   { id: "phone", label: "Téléphone", value: (j) => j.phone, fixed: true, class: "whitespace-nowrap" },
 ];
@@ -211,6 +227,14 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs
               <span class="text-slate-500">{{ expiryLabel(q) }}</span>
             </div>
             <span v-if="!row.qualifications.length" class="text-slate-400">{{ noQualification(row) }}</span>
+          </template>
+          <template #cell-season-competitions="{ row }">
+            <span data-testid="judge-season-competitions">{{ row.season_competition_count }}</span>
+          </template>
+          <template #cell-last-competition="{ row }">
+            <span data-testid="judge-last-competition">
+              {{ row.last_competition_date ? formatDayText(row.last_competition_date) : "—" }}
+            </span>
           </template>
           <template #cell-email="{ row }">
             <a v-if="row.email" :href="`mailto:${row.email}`" class="text-accent">{{ row.email }}</a>

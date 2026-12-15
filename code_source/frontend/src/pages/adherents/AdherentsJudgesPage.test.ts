@@ -32,6 +32,9 @@ const person = (id: number, last_name: string, first_name: string, qualification
   licence: "123456",
   address: "4 Privet Drive, 69330 JONAGE",
   season: "2026-2027",
+  season_competition_count: 0,
+  last_competition_date: null,
+  competitions_by_season: [],
 });
 const JUDGES = [
   person(1, "POTTER", "Harry", [held("bloc", "N1")]),
@@ -129,6 +132,45 @@ describe("AdherentsJudgesPage", () => {
     await click(all("data-row")[0]);
     expect(byId("judge-panel")!.textContent).toContain("4 Privet Drive, 69330 JONAGE");
     expect([byId("judge-add"), byId("judge-remove")]).toEqual([null, null]);
+  });
+
+  it("shows the competitions of the season and the last one", async () => {
+    const harry = { ...JUDGES[0]!, season_competition_count: 2, last_competition_date: "2026-12-12" };
+    const { all } = await render("coach", [harry, JUDGES[2]!]);
+    const cells = (id: string) => all(id).map((cell) => cell.textContent.trim());
+    expect(cells("judge-season-competitions")).toEqual(["2", "0"]);
+    expect(cells("judge-last-competition")).toEqual(["12/12/2026", "—"]);
+  });
+
+  it("lists every competition of a judge by season, with a link to each", async () => {
+    const harry: Judge = {
+      ...JUDGES[0]!,
+      season_competition_count: 2,
+      last_competition_date: "2026-12-12",
+      competitions_by_season: [
+        {
+          season: "2026-2027",
+          competitions: [
+            { id: 12, name: "Coupe de l'Isère", date: "2026-12-12", discipline: "Bloc" },
+            { id: 13, name: "Open de Lyon", date: "", discipline: "" },
+          ],
+        },
+        { season: "2025-2026", competitions: [{ id: 7, name: "Coupe du Rhône", date: "2026-03-07", discipline: "Difficulté" }] },
+      ],
+    };
+    const { byId, all, click } = await render("coach", [harry, JUDGES[2]!]);
+    await click(all("data-row")[0]);
+    const texts = (id: string) => all(id).map((element) => element.textContent.replace(/\s+/g, " ").trim());
+    expect(byId("judge-competitions")!.textContent).toContain("Compétitions (3)");
+    expect(texts("judge-season")).toEqual(["2026-2027 · 2", "2025-2026 · 1"]);
+    expect(texts("judge-competition")).toEqual([
+      "12/12/2026 · Coupe de l'Isère · Bloc",
+      "date inconnue · Open de Lyon",
+      "07/03/2026 · Coupe du Rhône · Difficulté",
+    ]);
+    expect(all("judge-competition")[0]!.querySelector("a")!.getAttribute("href")).toBe("/bureau/competitions?id=12");
+    await click(all("data-row")[1]);
+    expect(byId("judge-competitions")!.textContent).toContain("Aucune compétition");
   });
 
   it("filters on a discipline and a level held together", async () => {
