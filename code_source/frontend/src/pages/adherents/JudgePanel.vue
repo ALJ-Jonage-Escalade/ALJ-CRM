@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /* Adhérents › Juges: the details of one judge. A member's are edited on their record, except the judge diplomas; a
    parent's are their own, with their child's address. The member's name opens their record, as the child's does for a
-   parent. Then every competition they are assigned to, by season
-   (plans/competition-judges.md). */
+   parent. Then every competition they are assigned to, by season (plans/competition-judges.md). */
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import UiButton from "../../components/ui/UiButton.vue";
 import UiSidePanel from "../../components/ui/UiSidePanel.vue";
 import { formatDayText } from "../../lib/format";
+import { shownDiscipline } from "../competitions/competitions";
 import { expiryLabel, noQualification, personName, qualificationLabel, typeLabel, type Judge } from "./judges";
 
 const props = defineProps<{ judge: Judge; admin: boolean; recordLink: string }>();
@@ -17,6 +17,12 @@ const open = ref(true);
 watch(open, (value) => !value && emit("close"));
 
 const competitionCount = computed(() => props.judge.competitions_by_season.reduce((count, group) => count + group.competitions.length, 0));
+
+/** « · Bloc » after the name; nothing for « Escalade », as on the competition pages. */
+const disciplineSuffix = (type: string): string => {
+  const discipline = shownDiscipline({ type });
+  return discipline && ` · ${discipline}`;
+};
 
 const term = "text-[11.5px] font-semibold text-slate-500 uppercase";
 </script>
@@ -78,7 +84,7 @@ const term = "text-[11.5px] font-semibold text-slate-500 uppercase";
             <li v-for="competition in group.competitions" :key="competition.id" data-testid="judge-competition">
               {{ competition.date ? formatDayText(competition.date) : "date inconnue" }} ·
               <RouterLink :to="`/bureau/competitions?id=${competition.id}`" class="text-accent">{{ competition.name }}</RouterLink>
-              <template v-if="competition.discipline">{{ ` · ${competition.discipline}` }}</template>
+              {{ disciplineSuffix(competition.discipline) }}
             </li>
           </ul>
         </dd>

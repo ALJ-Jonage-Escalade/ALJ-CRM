@@ -77,8 +77,8 @@ describe("competitions", () => {
   });
 
   it("badges the disciplines, not « escalade »", () => {
-    expect(shownDiscipline({ id: 1, type: " Bloc " })).toBe("Bloc");
-    expect(shownDiscipline({ id: 1, type: "Escalade" })).toBe("");
+    expect(shownDiscipline({ type: " Bloc " })).toBe("Bloc");
+    expect(shownDiscipline({ type: "Escalade" })).toBe("");
     expect(disciplineColor("VITESSE")).toBe("amber");
     expect(disciplineColor("Paraescalade")).toBe("blue");
   });

@@ -163,17 +163,19 @@ describe("AdherentsJudgesPage", () => {
           ],
         },
         { season: "2025-2026", competitions: [{ id: 7, name: "Coupe du Rhône", date: "2026-03-07", discipline: "Difficulté" }] },
+        { season: "2024-2025", competitions: [{ id: 3, name: "Open de Jonage", date: "2025-03-08", discipline: "Escalade" }] },
       ],
     };
     const { byId, all, click } = await render("coach", [harry, JUDGES[2]!]);
     await click(all("data-row")[0]);
     const texts = (id: string) => all(id).map((element) => element.textContent.replace(/\s+/g, " ").trim());
-    expect(byId("judge-competitions")!.textContent).toContain("Compétitions (3)");
-    expect(texts("judge-season")).toEqual(["2026-2027 · 2", "2025-2026 · 1"]);
+    expect(byId("judge-competitions")!.textContent).toContain("Compétitions (4)");
+    expect(texts("judge-season")).toEqual(["2026-2027 · 2", "2025-2026 · 1", "2024-2025 · 1"]);
     expect(texts("judge-competition")).toEqual([
       "12/12/2026 · Coupe de l'Isère · Bloc",
       "date inconnue · Open de Lyon",
       "07/03/2026 · Coupe du Rhône · Difficulté",
+      "08/03/2025 · Open de Jonage", // « Escalade » says nothing more
     ]);
     expect(all("judge-competition")[0]!.querySelector("a")!.getAttribute("href")).toBe("/bureau/competitions?id=12");
     await click(all("data-row")[1]);
