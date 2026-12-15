@@ -32,6 +32,9 @@ export function createCompetitionsApi(client: ApiClient) {
         }),
       ),
     remove: (competitionId: number) => unwrap(client.DELETE("/api/competitions/{competition_id}", competition(competitionId))),
+    /** Replaces the judges of the competition: the server keeps a copy of each (plans/competition-judges.md). */
+    setJudges: (competitionId: number, judgeIds: number[]) =>
+      unwrap(client.PUT("/api/competitions/{competition_id}/judges", { ...competition(competitionId), body: { judge_ids: judgeIds } })),
     archivePast: () => unwrap(client.POST("/api/competitions/archive-past")),
     /** Every e-mail sent about the competition, newest first, and its competitors' last contacts. */
     emailLog: (competitionId: number) => unwrap(client.GET("/api/competitions/{competition_id}/email-log", competition(competitionId))),

@@ -73,6 +73,15 @@ class ParticipantDoc(TypedDict, total=False):
     updated_at: str
 
 
+class CompetitionJudge(TypedDict):
+    """A judge of a competition: a copy made when they were assigned (plans/competition-judges.md D1), kept when the
+    judge is deleted or renamed."""
+    judge_id: int
+    type: str  # MEMBER or PARENT
+    last_name: str
+    first_name: str
+
+
 class CompetitionDoc(TypedDict, total=False):
     """A competition document as the pages get it (api_doc: api.competitions.schemas.views.Competition), with its
     stored counters and timestamps. Documents written by older versions may miss fields, hence total=False."""
@@ -93,6 +102,7 @@ class CompetitionDoc(TypedDict, total=False):
     resultats_url_demandee_at: str  # set once the results batch asked for the URL by e-mail
     coach_ids: list[int]
     coaches: list[str]  # names of coach_ids, resolved from the coaches collection
+    judges: list[CompetitionJudge]
     participants: list[ParticipantDoc]
     nb_participants: int
     nb_selectionnes: int
@@ -195,6 +205,7 @@ def api_doc(doc: dict[str, Any], coaches: dict[int, str]) -> CompetitionDoc:
     out["deadline"] = str(doc.get("deadline") or "").strip() or default_deadline(str(doc.get("date_competition") or ""))
     out["coach_ids"] = coach_ids_of(doc)
     out["coaches"] = _coach_names(out["coach_ids"], coaches)
+    out["judges"] = list(doc.get("judges") or [])
     return out
 
 

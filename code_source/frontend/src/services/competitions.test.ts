@@ -72,6 +72,12 @@ describe("competitions service", () => {
     ]);
   });
 
+  it("replaces the judges of a competition", async () => {
+    const { client, sent } = recordingClient();
+    await createCompetitionsApi(client).setJudges(4, [7, 9]);
+    expect(sent).toEqual([{ method: "PUT", path: "/api/competitions/4/judges", body: { judge_ids: [7, 9] } }]);
+  });
+
   it("returns the export calls themselves, for saveExport()", async () => {
     const { client, sent } = recordingClient();
     const competitionsApi = createCompetitionsApi(client);

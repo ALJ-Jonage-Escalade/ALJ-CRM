@@ -73,7 +73,7 @@ being our `N1`. The same wording is shown for parents.
 
 | # | Decision |
 |---|---|
-| F1 | **Scope**: a directory of the judges, and e-mails to them. Assigning judges to competitions is a separate, later plan |
+| F1 | **Scope**: a directory of the judges, and e-mails to them. Assigning judges to competitions is a separate, later plan (`plans/competition-judges.md`) |
 | F2 | **Page**: Adhérents › « Juges », path `/bureau/adherents/juges`, `access: "staff"`, `offline: "none"`, computer only |
 | F3 | **Roles**: coaches and admins read and send e-mails; adding, editing and deleting is admin only (server-enforced, buttons hidden for coaches); readonly sees nothing |
 | F4 | **List**: name, type (« Adhérent » / « Parent de … »), qualifications, e-mail, phone. Name search; filters by discipline, level and validity. Names link to the member's record (the child's for « Parent de … ») |

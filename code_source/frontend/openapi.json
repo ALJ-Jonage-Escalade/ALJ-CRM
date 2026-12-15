@@ -4197,6 +4197,86 @@
         }
       }
     },
+    "/api/competitions/{competition_id}/judges": {
+      "put": {
+        "summary": "Set Competition Judges",
+        "description": "Replaces the judges of the competition (a copy of each is kept, plans/competition-judges.md).",
+        "operationId": "set_competition_judges_api_competitions__competition_id__judges_put",
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Competition Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompetitionJudgesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Competition"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/keys": {
       "get": {
         "summary": "List Keys",
@@ -6690,6 +6770,14 @@
             "title": "Coaches",
             "description": "Names of coach_ids, from the coaches collection"
           },
+          "judges": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionJudge"
+            },
+            "type": "array",
+            "title": "Judges",
+            "description": "Copies made when assigned (PUT …/judges)"
+          },
           "participants": {
             "items": {
               "$ref": "#/components/schemas/CompetitionParticipant"
@@ -6874,6 +6962,56 @@
         ],
         "title": "CompetitionFfmeLookup",
         "description": "Informations de la compétition extraites de MyCompet FFME par son numéro."
+      },
+      "CompetitionJudge": {
+        "properties": {
+          "judge_id": {
+            "type": "integer",
+            "title": "Judge Id"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "PARENT"
+            ],
+            "title": "Type"
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name"
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "judge_id",
+          "type",
+          "last_name",
+          "first_name"
+        ],
+        "title": "CompetitionJudge",
+        "description": "A judge of a competition: a copy made when they were assigned, kept when the judge is deleted."
+      },
+      "CompetitionJudgesIn": {
+        "properties": {
+          "judge_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Judge Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "judge_ids"
+        ],
+        "title": "CompetitionJudgesIn"
       },
       "CompetitionMember": {
         "properties": {

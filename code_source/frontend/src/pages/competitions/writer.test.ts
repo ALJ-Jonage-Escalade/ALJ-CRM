@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../lib/client";
 import type { Competition } from "./competitions";
-import { competitionItself, createWriter, OFFLINE_MESSAGE, WRITE_NOT_SENT_MESSAGE, type WriterDeps } from "./writer";
+import {
+  competitionItself,
+  createWriter,
+  JUDGES_NOT_SAVED_MESSAGE,
+  OFFLINE_MESSAGE,
+  saveWithJudges,
+  WRITE_NOT_SENT_MESSAGE,
+  type WriterDeps,
+} from "./writer";
 
 const COMP: Competition = { id: 10, nom: "Coupe", participants: [] };
 
@@ -62,5 +70,44 @@ describe("writer", () => {
     expect(error).toHaveBeenCalled();
     expect(deps.toast).toHaveBeenCalledWith("❌ Erreur inattendue.", 9000);
     error.mockRestore();
+  });
+
+  describe("saveWithJudges", () => {
+    const JUDGED: Competition = { ...COMP, judges: [{ judge_id: 7, type: "MEMBER", last_name: "POTTER", first_name: "Harry" }] };
+
+    it("saves the competition, then its judges when they changed", async () => {
+      const { writer, deps } = writerWith();
+      const setJudges = vi.fn(async () => JUDGED);
+      expect(await saveWithJudges(writer, async () => COMP, setJudges, "✅ Enregistrée.")).toEqual(JUDGED);
+      expect(setJudges).toHaveBeenCalledWith(COMP.id);
+      expect(deps.apply).toHaveBeenLastCalledWith(JUDGED);
+      expect(deps.toast).toHaveBeenCalledTimes(1);
+      expect(deps.toast).toHaveBeenCalledWith("✅ Enregistrée.");
+    });
+
+    it("saves the competition only when its judges did not change", async () => {
+      const { writer, deps } = writerWith();
+      expect(await saveWithJudges(writer, async () => COMP, null, "✅ Enregistrée.")).toEqual(COMP);
+      expect(deps.toast).toHaveBeenCalledWith("✅ Enregistrée.");
+    });
+
+    it("says the competition is saved but not its judges when their call fails", async () => {
+      const { writer, deps } = writerWith();
+      const saved = await saveWithJudges(
+        writer,
+        async () => COMP,
+        () => Promise.reject(new ApiError(404, null, "Juge introuvable.")),
+        "✅",
+      );
+      expect(saved).toEqual(COMP);
+      expect(deps.toast).toHaveBeenCalledWith(`${JUDGES_NOT_SAVED_MESSAGE} (Juge introuvable.)`, 12000);
+    });
+
+    it("saves no judges when the competition is refused", async () => {
+      const { writer } = writerWith();
+      const setJudges = vi.fn(async () => JUDGED);
+      expect(await saveWithJudges(writer, () => Promise.reject(new ApiError(409, null, "x")), setJudges, "✅")).toBeUndefined();
+      expect(setJudges).not.toHaveBeenCalled();
+    });
   });
 });
