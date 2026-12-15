@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /* Adhérents › Juges: the details of one judge. A member's are edited on their record, except the judge diplomas; a
-   parent's are their own, with their child's address and record. Then every competition they are assigned to, by season
+   parent's are their own, with their child's address. The member's name opens their record, as the child's does for a
+   parent. Then every competition they are assigned to, by season
    (plans/competition-judges.md). */
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
@@ -22,10 +23,25 @@ const term = "text-[11.5px] font-semibold text-slate-500 uppercase";
 
 <template>
   <UiSidePanel id="judge-panel" v-model:open="open" :title="`⚖️ ${personName(judge)}`" data-testid="judge-panel">
+    <template #title>
+      ⚖️
+      <span v-if="judge.type === 'PARENT'" class="cursor-help" title="Juge parent, aucune fiche d'adhérent" data-testid="judge-no-record">
+        {{ personName(judge) }}
+      </span>
+      <RouterLink v-else :to="recordLink" class="text-accent" title="Ouvrir la fiche adhérent" data-testid="judge-record">
+        {{ personName(judge) }}
+      </RouterLink>
+    </template>
     <dl class="flex flex-col gap-2.5 text-[13px]">
       <div>
         <dt :class="term">Type</dt>
-        <dd>{{ typeLabel(judge) }}</dd>
+        <dd v-if="judge.type === 'PARENT'">
+          Parent de
+          <RouterLink :to="recordLink" class="text-accent" title="Ouvrir la fiche de l'enfant" data-testid="judge-record">
+            {{ judge.child_name }}
+          </RouterLink>
+        </dd>
+        <dd v-else>{{ typeLabel(judge) }}</dd>
       </div>
       <div>
         <dt :class="term">Qualifications</dt>
@@ -69,11 +85,6 @@ const term = "text-[11.5px] font-semibold text-slate-500 uppercase";
         <dd v-if="!competitionCount" class="text-slate-500">Aucune compétition</dd>
       </div>
     </dl>
-    <p class="mt-3 text-xs">
-      <RouterLink :to="recordLink" class="text-accent" data-testid="judge-record">
-        {{ judge.type === "PARENT" ? "Ouvrir la fiche de l'enfant" : "Ouvrir la fiche adhérent" }}
-      </RouterLink>
-    </p>
     <div v-if="admin" class="mt-3 flex gap-2">
       <UiButton small variant="muted" data-testid="judge-edit" @click="emit('edit')">
         {{ judge.type === "PARENT" ? "✏️ Modifier" : "✏️ Modifier les diplômes" }}

@@ -128,9 +128,16 @@ describe("AdherentsJudgesPage", () => {
     expect(rows[0]).toContain("Juge de bloc local");
     expect(rows[0]).toContain("Juge de difficulté 1");
     expect(rows[2]).toContain("Aucun diplôme dans le fichier FFME");
-    expect(byId("judge-name")!.getAttribute("href")).toBe("/bureau/adherents?id=102&saison=2026-2027");
+    expect(rows[0]).not.toContain("hermione@test.com"); // contact details: in the panel only
+    expect(rows[0]).not.toContain("06 12 34 56 78");
+    expect(all("data-row").flatMap((row) => [...row.querySelectorAll("a")])).toEqual([]); // the record opens from the panel
     await click(all("data-row")[0]);
-    expect(byId("judge-panel")!.textContent).toContain("4 Privet Drive, 69330 JONAGE");
+    expect(byId("judge-record")!.textContent.trim()).toBe("GRANGER Hermione");
+    expect(byId("judge-record")!.getAttribute("href")).toBe("/bureau/adherents?id=102&saison=2026-2027");
+    const panel = byId("judge-panel")!.textContent;
+    expect(panel).toContain("4 Privet Drive, 69330 JONAGE");
+    expect(panel).toContain("hermione@test.com");
+    expect(panel).toContain("06 12 34 56 78");
     expect([byId("judge-add"), byId("judge-remove")]).toEqual([null, null]);
   });
 
@@ -208,11 +215,15 @@ describe("AdherentsJudgesPage", () => {
     expect(amos!.textContent).toContain("Parent de DIGGORY Cedric");
     expect(amos!.textContent).toContain("jusqu'au 14/03/2030");
     expect(amos!.textContent).toContain("⚠️ expiré");
-    expect(byId("judge-child")!.getAttribute("href")).toBe("/bureau/adherents?id=105&saison=2026-2027");
+    expect(amos!.querySelector("a")).toBeNull();
     expect(hermione!.textContent).toContain("Adhérent");
     expect(hermione!.textContent).not.toContain("jusqu'au");
     await click(amos);
     expect(byId("judge-panel")!.textContent).toContain("Parent de DIGGORY Cedric");
+    expect(all("judge-record").map((link) => link.textContent.trim())).toEqual(["DIGGORY Cedric"]); // Amos has no record
+    expect(byId("judge-no-record")!.textContent.trim()).toBe("DIGGORY Amos");
+    expect(byId("judge-no-record")!.title).toBe("Juge parent, aucune fiche d'adhérent");
+    expect(byId("judge-record")!.getAttribute("href")).toBe("/bureau/adherents?id=105&saison=2026-2027");
     expect(byId("judge-edit")).toBeNull();
   });
 

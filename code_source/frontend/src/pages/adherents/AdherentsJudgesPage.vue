@@ -1,10 +1,9 @@
 <script setup lang="ts">
 /* Adhérents › Juges: the club's competition judges (plans/judges.md). Coaches read; admins add and remove them, and
    the FFME import adds the members with a first judge diploma. A member's details and diplomas are those of their
-   record (FFME import), which their name opens; a parent's are typed here. A member's judge diplomas can be typed too, until the
+   record (FFME import), which their panel opens; a parent's are typed here. A member's judge diplomas can be typed too, until the
    next import replaces them. */
 import { computed, inject, onMounted, ref } from "vue";
-import { RouterLink } from "vue-router";
 import DataTable from "../../components/DataTable.vue";
 import type { DataColumn } from "../../components/dataTable";
 import UiButton from "../../components/ui/UiButton.vue";
@@ -79,8 +78,6 @@ const COLUMNS: DataColumn<Judge>[] = [
     descFirst: true,
     class: "whitespace-nowrap",
   },
-  { id: "email", label: "E-mail", value: (j) => j.email },
-  { id: "phone", label: "Téléphone", value: (j) => j.phone, fixed: true, class: "whitespace-nowrap" },
 ];
 /** The member's record; a parent's child's one. */
 const recordLink = (j: Judge): string => `/bureau/adherents?${new URLSearchParams({ id: String(j.user_id), saison: j.season })}`;
@@ -196,30 +193,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs
           :empty="list ? 'Aucun juge.' : 'Chargement en cours…'"
         >
           <template #cell-name="{ row }">
-            <span v-if="row.type === 'PARENT'" data-testid="judge-name" class="font-bold text-slate-800">{{ personName(row) }}</span>
-            <RouterLink
-              v-else
-              :to="recordLink(row)"
-              data-testid="judge-name"
-              class="font-bold text-slate-800 no-underline hover:text-accent hover:underline"
-              title="Ouvrir la fiche adhérent"
-            >
-              {{ personName(row) }}
-            </RouterLink>
-          </template>
-          <template #cell-type="{ row }">
-            <template v-if="row.type === 'PARENT'">
-              Parent de
-              <RouterLink
-                :to="recordLink(row)"
-                data-testid="judge-child"
-                class="text-slate-800 no-underline hover:text-accent hover:underline"
-                title="Ouvrir la fiche de l'enfant"
-              >
-                {{ row.child_name }}
-              </RouterLink>
-            </template>
-            <template v-else>{{ typeLabel(row) }}</template>
+            <span data-testid="judge-name" class="font-bold text-slate-800">{{ personName(row) }}</span>
           </template>
           <template #cell-qualifications="{ row }">
             <div v-for="q in row.qualifications" :key="q.discipline">
@@ -236,11 +210,6 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs
               {{ row.last_competition_date ? formatDayText(row.last_competition_date) : "—" }}
             </span>
           </template>
-          <template #cell-email="{ row }">
-            <a v-if="row.email" :href="`mailto:${row.email}`" class="text-accent">{{ row.email }}</a>
-            <span v-else class="text-slate-400">—</span>
-          </template>
-          <template #cell-phone="{ row }">{{ row.phone || "—" }}</template>
         </DataTable>
       </div>
       <JudgePanel
