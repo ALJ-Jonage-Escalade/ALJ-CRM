@@ -121,7 +121,7 @@ export function seasons(list: readonly Competition[], today: string = todayIso()
 }
 
 /** The discipline, when it says more than « escalade » (pass-through field of the office page). */
-export function shownDiscipline(competition: Competition): string {
+export function shownDiscipline(competition: Pick<Competition, "type">): string {
   const t = (competition.type ?? "").trim();
   return t && t.toLowerCase() !== "escalade" ? t : "";
 }

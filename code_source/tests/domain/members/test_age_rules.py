@@ -8,6 +8,7 @@ from domain.members.age_rules import (
     get_season_start_date,
     parse_birth_date,
     resolve_birth_bounds,
+    season_of,
     bounds_from_tarif_name,
     find_planning_item_for_tarif,
     is_youth_group,
@@ -51,6 +52,10 @@ PLANNING_ITEM_ADULTE_DEBUTANT = {
 class TestParsingUtils(unittest.TestCase):
     def test_get_season_start_date(self):
         self.assertEqual(get_season_start_date("2026-2027"), datetime.date(2026, 9, 1))
+
+    def test_season_of_changes_on_1_september(self):
+        self.assertEqual(season_of(datetime.date(2026, 8, 31)), "2025-2026")
+        self.assertEqual(season_of(datetime.date(2026, 9, 1)), "2026-2027")
 
     def test_parse_birth_date_formats(self):
         self.assertEqual(parse_birth_date("2012-08-20"), datetime.date(2012, 8, 20))

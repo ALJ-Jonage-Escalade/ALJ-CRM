@@ -340,9 +340,8 @@ def test_add_then_remove_a_judge(page, people):
     page.get_by_test_id("judge-member").first.click()
 
     row = page.get_by_test_id("data-row").filter(has_text=name)
-    expect(row).to_contain_text(member["email"])
-    row.locator("td").last.click()  # the phone: neither the record link nor the mailto one
-    expect(page.get_by_test_id("judge-panel")).to_be_visible()
+    row.click()
+    expect(page.get_by_test_id("judge-panel")).to_contain_text(member["email"])
     page.get_by_test_id("judge-remove").click()
     confirm_dialog(page)
     expect(row).to_have_count(0)
@@ -368,7 +367,7 @@ def test_add_edit_then_remove_a_parent_judge(page, people):
     row = page.get_by_test_id("data-row").filter(has_text="TRELAWNEY Sybill")
     expect(row).to_contain_text(f"Parent de {child['nom']} {child['prenom']}")
     expect(row).to_contain_text("expiré")
-    row.locator("td").last.click()
+    row.click()
     page.get_by_test_id("judge-edit").click()
     page.get_by_test_id("parent-bloc-date").fill("2090-03-14")  # renewed by continuing training
     page.get_by_test_id("parent-save").click()

@@ -1103,7 +1103,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Judges */
+        /**
+         * List Judges
+         * @description Every judge, with the competitions they are assigned to. 503 when the competitions cannot be read.
+         */
         get: operations["list_judges_api_judges_get"];
         put?: never;
         /** Add Judge */
@@ -3759,6 +3762,21 @@ export interface components {
             season: string;
             /** Qualifications */
             qualifications: components["schemas"]["JudgeQualification"][];
+            /**
+             * Season Competition Count
+             * @description Competitions of the season of today, upcoming and undated ones included
+             */
+            season_competition_count: number;
+            /**
+             * Last Competition Date
+             * @description Latest competition, upcoming ones included; null without any dated one
+             */
+            last_competition_date: string | null;
+            /**
+             * Competitions By Season
+             * @description Every competition, archived ones included; latest season first
+             */
+            competitions_by_season: components["schemas"]["JudgedSeason"][];
         };
         /**
          * JudgeDone
@@ -3803,6 +3821,39 @@ export interface components {
             expires_on: string | null;
             /** Expired */
             expired: boolean;
+        };
+        /**
+         * JudgedCompetition
+         * @description A competition the judge is assigned to.
+         */
+        JudgedCompetition: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Date
+             * @description First day, YYYY-MM-DD; "" when not dated
+             */
+            date: string;
+            /**
+             * Discipline
+             * @description "" when not given
+             */
+            discipline: string;
+        };
+        /** JudgedSeason */
+        JudgedSeason: {
+            /**
+             * Season
+             * @description AAAA-AAAA, September to August
+             */
+            season: string;
+            /**
+             * Competitions
+             * @description Most recent first
+             */
+            competitions: components["schemas"]["JudgedCompetition"][];
         };
         /**
          * Key
@@ -8561,6 +8612,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JudgeList"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
                 };
             };
         };

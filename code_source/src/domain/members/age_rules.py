@@ -54,6 +54,12 @@ def get_season_start_date(season: Optional[str] = None) -> datetime.date:
     return datetime.date(start_year, SEASON_START_MONTH, SEASON_START_DAY)
 
 
+def season_of(day: datetime.date) -> str:
+    """The season a day belongs to, whatever the active one: 31/08/2026 -> "2025-2026", 01/09/2026 -> "2026-2027"."""
+    start_year = day.year if day.month >= SEASON_START_MONTH else day.year - 1
+    return f"{start_year}-{start_year + 1}"
+
+
 def age_at(birth_date: datetime.date | None, ref_date: datetime.date | None) -> int | None:
     """Âge révolu à la date de référence (None si l'une des dates manque)."""
     if not birth_date or not ref_date:

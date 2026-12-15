@@ -21,6 +21,19 @@ class JudgeQualification(BaseModel):
     expired: bool
 
 
+class JudgedCompetition(BaseModel):
+    """A competition the judge is assigned to."""
+    id: int
+    name: str
+    date: str = Field(description="First day, YYYY-MM-DD; \"\" when not dated")
+    discipline: str = Field(description="\"\" when not given")
+
+
+class JudgedSeason(BaseModel):
+    season: str = Field(description="AAAA-AAAA, September to August")
+    competitions: List[JudgedCompetition] = Field(description="Most recent first")
+
+
 class Judge(BaseModel):
     """A member judge: name, contact details, licence and diplomas are the member's current ones. A parent judge has their
     own, with the child's address. season: the one of the member's (or the child's) record, for the link to it."""
@@ -36,6 +49,9 @@ class Judge(BaseModel):
     address: str
     season: str
     qualifications: List[JudgeQualification]
+    season_competition_count: int = Field(description="Competitions of the season of today, upcoming and undated ones included")
+    last_competition_date: Optional[str] = Field(description="Latest competition, upcoming ones included; null without any dated one")
+    competitions_by_season: List[JudgedSeason] = Field(description="Every competition, archived ones included; latest season first")
 
 
 class JudgeList(BaseModel):

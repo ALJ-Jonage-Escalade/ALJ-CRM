@@ -77,8 +77,8 @@ describe("competitions", () => {
   });
 
   it("badges the disciplines, not « escalade »", () => {
-    expect(shownDiscipline({ id: 1, type: " Bloc " })).toBe("Bloc");
-    expect(shownDiscipline({ id: 1, type: "Escalade" })).toBe("");
+    expect(shownDiscipline({ type: " Bloc " })).toBe("Bloc");
+    expect(shownDiscipline({ type: "Escalade" })).toBe("");
     expect(disciplineColor("VITESSE")).toBe("amber");
     expect(disciplineColor("Paraescalade")).toBe("blue");
   });
@@ -160,6 +160,9 @@ describe("judgeChoices", () => {
     licence: "",
     address: "",
     season: "2026-2027",
+    season_competition_count: 0,
+    last_competition_date: null,
+    competitions_by_season: [],
     qualifications: held.map(([discipline, expired]) => ({
       discipline: discipline as "bloc" | "difficulte",
       level: "N1" as const,

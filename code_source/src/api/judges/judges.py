@@ -7,10 +7,10 @@ from typing import Dict, List
 from fastapi import APIRouter
 
 from api.judges.schemas import JudgeDone, JudgeIn, JudgeList, MemberDiplomasIn, MemberJudgeIn, ParentFields
-from api.responses import SUCCESS, error_responses
+from api.responses import STORAGE_ERRORS, SUCCESS, error_responses
 from domain.judges.qualifications import ParentQualification, Qualification
 from infrastructure.sqlite.judges import ParentDetails
-from services.judges.judges import Judge, JudgeService
+from services.judges.judges import JudgeService, JudgeWithStatistics
 
 router = APIRouter()
 
@@ -22,9 +22,10 @@ def _parent_details(body: ParentFields) -> ParentDetails:
                                          for held in body.qualifications])
 
 
-@router.get("/api/judges", response_model=JudgeList)
-def list_judges() -> Dict[str, List[Judge]]:
-    return {"judges": JudgeService.list_judges()}
+@router.get("/api/judges", response_model=JudgeList, responses=error_responses(*STORAGE_ERRORS))
+def list_judges() -> Dict[str, List[JudgeWithStatistics]]:
+    """Every judge, with the competitions they are assigned to. 503 when the competitions cannot be read."""
+    return {"judges": JudgeService.list_with_statistics()}
 
 
 @router.post("/api/judges", status_code=201, response_model=JudgeDone, responses=error_responses(404, 409))

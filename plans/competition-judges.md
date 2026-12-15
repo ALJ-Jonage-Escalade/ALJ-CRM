@@ -1,10 +1,10 @@
 # Plan: Judges of a competition
 
 > Source: design interview (grilling) of 2026-12-12. Follows `plans/judges.md` (F1: assigning judges to competitions is a
-> separate plan). **Status: Phase 1 done.**
+> separate plan). **Status: Phases 1 and 2 done.**
 
 Coaches and admins assign the club's judges (Adhérents › Juges) to a competition, as many as needed, like coaches. The
-judges are shown under the coaches on the competition page. Later: statistics on the competitions attended by each judge.
+judges are shown under the coaches on the competition page. Adhérents › Juges shows the competitions of each judge.
 
 ## Data format decisions
 
@@ -12,13 +12,13 @@ judges are shown under the coaches on the competition page. Later: statistics on
 |---|---|
 | D1 | **The competition keeps a copy of each judge**, made when they are assigned, as it does for its competitors: a `judges` array on the Firestore competition document, `{judge_id, type, last_name, first_name}`. Deleting a judge (D10 of `plans/judges.md`: the row is deleted, no archive) loses nothing on the competitions. A later correction of a parent's name is not carried to the copies |
 | D2 | **No archive of judges**: the copy makes it unnecessary |
-| D3 | **The future statistics count by `judge_id`**. A judge removed then added again (new id) splits their history: accepted, the figures need not be exact |
+| D3 | **The statistics (phase 2) count by `judge_id`**. A judge removed then added again (new id) splits their history: accepted, the figures need not be exact |
 | D4 | **Assigned = attended**: no presence flag. A judge who did not come is unticked, archived competitions included (they stay editable online) |
 | D5 | **The server makes the copy**, never the client: it reads the judges from the SQLite cache (`JudgeService.list_judges()`, every season, current names). The Firestore `adherents` directory holds the active season only, so it cannot name a member judge who did not renew |
 | D6 | **A judge already on the competition keeps their copy** when the list is saved again, even when deleted since; they leave only when unticked |
 | D7 | **The server accepts any existing judge**, without checking qualifications (D9 is a filter of the form, not a rule): a lapsed diploma never blocks a save. An unknown `judge_id` that is not already on the competition → 404 |
 
-Left out on purpose: a presence flag, a per-judge list of competitions (comes with the statistics), e-mails to the judges
+Left out on purpose: a presence flag, a per-judge list of competitions (phase 2), e-mails to the judges
 of a competition (F9 of `plans/judges.md` keeps judge e-mails unlinked to competitions), a column in the table view.
 
 ## Feature decisions
@@ -60,8 +60,24 @@ and the card count. Version bump (`APP_VERSION` and `VERSION`).
 - [x] A ticked judge no longer qualified stays ticked with « ⚠️ plus qualifié »; a deleted one with « supprimé »
 - [x] The judges call failing after the competition save shows that the judges were not saved
 
-## Later: statistics
+## Phase 2: statistics
 
-Competitions attended per judge, counted by `judge_id` (D3) over the `judges` arrays of the competitions, archived
-ones included. To design then: where it is shown (Adhérents › Juges, Compétitions › Bilan…) and the period (season or
-all time).
+> Source: design interview (grilling) of 2026-12-15.
+
+Competitions of each judge on Adhérents › Juges, counted by `judge_id` (D3) over the `judges` arrays of the competitions.
+
+| # | Decision |
+|---|---|
+| S1 | **Everything counts**: upcoming and archived competitions included, without an « à venir » marker (competitions are not created long in advance). So the last date can be in the future |
+| S2 | **Season**: September to August around today, as Compétitions › Bilan, not `ACTIVE_SEASON` (memberships). A competition belongs to the season of its first day |
+| S3 | **An undated competition** counts in the current season, as in Bilan, shown « date inconnue », and is never the last one |
+| S4 | **Table**: « Compét. saison » (0 included) and « Dernière compét. » (« — » without any), sortable; no new filter |
+| S5 | **Panel**: every competition, grouped by season with the count of each, latest first: date, name (link to the competition), discipline |
+| S6 | **Computed by the server** on each `GET /api/judges` (`services/judges/statistics.py`), from the cached competition list; nothing stored. Competitions unreadable → 503, never zeros |
+
+Left out on purpose: judges removed from the list, an export, a season selector.
+
+- [x] The season count, last date and list by season, season change on 1 September
+- [x] An undated competition counts in the current season
+- [x] A judge without competitions: 0, « — », « Aucune compétition »
+- [x] Firestore unavailable → 503

@@ -32,6 +32,9 @@ const person = (id: number, last_name: string, first_name: string, qualification
   licence: "123456",
   address: "4 Privet Drive, 69330 JONAGE",
   season: "2026-2027",
+  season_competition_count: 0,
+  last_competition_date: null,
+  competitions_by_season: [],
 });
 const JUDGES = [
   person(1, "POTTER", "Harry", [held("bloc", "N1")]),
@@ -125,10 +128,58 @@ describe("AdherentsJudgesPage", () => {
     expect(rows[0]).toContain("Juge de bloc local");
     expect(rows[0]).toContain("Juge de difficulté 1");
     expect(rows[2]).toContain("Aucun diplôme dans le fichier FFME");
-    expect(byId("judge-name")!.getAttribute("href")).toBe("/bureau/adherents?id=102&saison=2026-2027");
+    expect(rows[0]).not.toContain("hermione@test.com"); // contact details: in the panel only
+    expect(rows[0]).not.toContain("06 12 34 56 78");
+    expect(all("data-row").flatMap((row) => [...row.querySelectorAll("a")])).toEqual([]); // the record opens from the panel
     await click(all("data-row")[0]);
-    expect(byId("judge-panel")!.textContent).toContain("4 Privet Drive, 69330 JONAGE");
+    expect(byId("judge-record")!.textContent.trim()).toBe("GRANGER Hermione");
+    expect(byId("judge-record")!.getAttribute("href")).toBe("/bureau/adherents?id=102&saison=2026-2027");
+    const panel = byId("judge-panel")!.textContent;
+    expect(panel).toContain("4 Privet Drive, 69330 JONAGE");
+    expect(panel).toContain("hermione@test.com");
+    expect(panel).toContain("06 12 34 56 78");
     expect([byId("judge-add"), byId("judge-remove")]).toEqual([null, null]);
+  });
+
+  it("shows the competitions of the season and the last one", async () => {
+    const harry = { ...JUDGES[0]!, season_competition_count: 2, last_competition_date: "2026-12-12" };
+    const { all } = await render("coach", [harry, JUDGES[2]!]);
+    const cells = (id: string) => all(id).map((cell) => cell.textContent.trim());
+    expect(cells("judge-season-competitions")).toEqual(["2", "0"]);
+    expect(cells("judge-last-competition")).toEqual(["12/12/2026", "—"]);
+  });
+
+  it("lists every competition of a judge by season, with a link to each", async () => {
+    const harry: Judge = {
+      ...JUDGES[0]!,
+      season_competition_count: 2,
+      last_competition_date: "2026-12-12",
+      competitions_by_season: [
+        {
+          season: "2026-2027",
+          competitions: [
+            { id: 12, name: "Coupe de l'Isère", date: "2026-12-12", discipline: "Bloc" },
+            { id: 13, name: "Open de Lyon", date: "", discipline: "" },
+          ],
+        },
+        { season: "2025-2026", competitions: [{ id: 7, name: "Coupe du Rhône", date: "2026-03-07", discipline: "Difficulté" }] },
+        { season: "2024-2025", competitions: [{ id: 3, name: "Open de Jonage", date: "2025-03-08", discipline: "Escalade" }] },
+      ],
+    };
+    const { byId, all, click } = await render("coach", [harry, JUDGES[2]!]);
+    await click(all("data-row")[0]);
+    const texts = (id: string) => all(id).map((element) => element.textContent.replace(/\s+/g, " ").trim());
+    expect(byId("judge-competitions")!.textContent).toContain("Compétitions (4)");
+    expect(texts("judge-season")).toEqual(["2026-2027 · 2", "2025-2026 · 1", "2024-2025 · 1"]);
+    expect(texts("judge-competition")).toEqual([
+      "12/12/2026 · Coupe de l'Isère · Bloc",
+      "date inconnue · Open de Lyon",
+      "07/03/2026 · Coupe du Rhône · Difficulté",
+      "08/03/2025 · Open de Jonage", // « Escalade » says nothing more
+    ]);
+    expect(all("judge-competition")[0]!.querySelector("a")!.getAttribute("href")).toBe("/bureau/competitions?id=12");
+    await click(all("data-row")[1]);
+    expect(byId("judge-competitions")!.textContent).toContain("Aucune compétition");
   });
 
   it("filters on a discipline and a level held together", async () => {
@@ -166,11 +217,15 @@ describe("AdherentsJudgesPage", () => {
     expect(amos!.textContent).toContain("Parent de DIGGORY Cedric");
     expect(amos!.textContent).toContain("jusqu'au 14/03/2030");
     expect(amos!.textContent).toContain("⚠️ expiré");
-    expect(byId("judge-child")!.getAttribute("href")).toBe("/bureau/adherents?id=105&saison=2026-2027");
+    expect(amos!.querySelector("a")).toBeNull();
     expect(hermione!.textContent).toContain("Adhérent");
     expect(hermione!.textContent).not.toContain("jusqu'au");
     await click(amos);
     expect(byId("judge-panel")!.textContent).toContain("Parent de DIGGORY Cedric");
+    expect(all("judge-record").map((link) => link.textContent.trim())).toEqual(["DIGGORY Cedric"]); // Amos has no record
+    expect(byId("judge-no-record")!.textContent.trim()).toBe("DIGGORY Amos");
+    expect(byId("judge-no-record")!.title).toBe("Juge parent, aucune fiche d'adhérent");
+    expect(byId("judge-record")!.getAttribute("href")).toBe("/bureau/adherents?id=105&saison=2026-2027");
     expect(byId("judge-edit")).toBeNull();
   });
 
