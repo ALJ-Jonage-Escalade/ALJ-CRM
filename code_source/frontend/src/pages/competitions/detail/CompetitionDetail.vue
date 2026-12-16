@@ -32,7 +32,7 @@ import {
   type Participant,
   type Row,
 } from "../competitions";
-import { hasCustomPrices, pricesText, sectionPriceText } from "../prices";
+import { hasCustomPrices, priceOf, pricesText, sectionPriceText } from "../prices";
 import { personName, type Judge } from "../../adherents/judges";
 import CompetitionActions from "./CompetitionActions.vue";
 import EmailForm from "./EmailForm.vue";
@@ -591,7 +591,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
       <PaymentForm
         v-if="paying"
         :participant="paying"
-        :price="Number(c.prix ?? 0)"
+        :price="priceOf(c, paying.categorie)"
         :busy="writer.busy.value"
         @confirm="pay"
         @cancel="paying = null"

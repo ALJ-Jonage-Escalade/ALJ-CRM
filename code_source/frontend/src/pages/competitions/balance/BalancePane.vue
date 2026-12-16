@@ -25,6 +25,7 @@ import {
   todayIso,
   type Competition,
 } from "../competitions";
+import { priceOf } from "../prices";
 import { plural } from "../../../lib/text";
 
 /** listPath: address of the competitions list (the page's index route), where a competition opens. */
@@ -197,7 +198,7 @@ const TONE_COLOR = { ok: "green", due: "red", credit: "violet" } satisfies Recor
                   <span>
                     💰 Tarif :
                     <template v-if="l.carriedOver">
-                      <del>{{ formatEuros(Number(l.competition.prix ?? 0)) }}</del>
+                      <del>{{ formatEuros(priceOf(l.competition, l.participant.categorie)) }}</del>
                       <b class="text-violet-700">({{ formatEuros(0) }} dû)</b>
                     </template>
                     <b v-else>{{ formatEuros(l.due) }}</b>

@@ -10,7 +10,7 @@ import { CLIENT_KEY, createApiClient } from "../lib/client";
 import type { Role } from "../lib/roles";
 import { createOfflineStore, STORE_KEY, type OfflineStore } from "../lib/store";
 import { routes } from "../router";
-import type { Competition } from "./competitions/competitions";
+import { todayIso, type Competition } from "./competitions/competitions";
 
 const USER = { uid: "u1", email: "coach@example.org" };
 const LEO = {
@@ -77,11 +77,13 @@ function json(body: unknown, status = 200): Response {
 }
 
 /** The server: the competitions as they change, writes recorded; `down` makes every call fail like a lost network. */
-function fakeApi(options: { down?: boolean; patch?: (body: Record<string, unknown>) => Response | null } = {}) {
+function fakeApi(
+  options: { down?: boolean; competitions?: Competition[]; patch?: (body: Record<string, unknown>) => Response | null } = {},
+) {
   const calls: { method: string; path: string; body?: Record<string, unknown> }[] = [];
   // The query string of each call, by path (calls keeps the path alone)
   const queries: { path: string; status: string[] }[] = [];
-  let competitions = structuredClone(COMPETITIONS);
+  let competitions = structuredClone(options.competitions ?? COMPETITIONS);
   const state = { down: !!options.down };
   const api: ApiFetch = vi.fn(async (url: string, init?: RequestInit) => {
     const { pathname: path, searchParams } = new URL(url, "http://alj.test");
@@ -112,6 +114,9 @@ function fakeApi(options: { down?: boolean; patch?: (body: Record<string, unknow
     }
     if (method === "POST" && path === "/api/competitions/10/load-group") {
       return json({ added: 0, competition: competitions[0] });
+    }
+    if (method === "POST" && path === "/api/competitions/10/participants/2/manual-payment") {
+      return json(competitions[0]);
     }
     if (path === "/api/coaches") {
       return json([{ id: 1, nom: "Alice" }]);
@@ -296,6 +301,22 @@ describe("CompetitionsPage", () => {
         .map((a) => a.attributes("data-testid"));
     expect(actions("MARTIN")).toEqual(["withdraw"]); // paid: no removal
     expect(actions("DURAND")).toEqual(["remove", "manual-payment"]);
+  });
+
+  it("prefills a manual payment with the price of the competitor's category, still editable", async () => {
+    const server = fakeApi({ competitions: [{ ...COMPETITIONS[0]!, prix_categories: { U15: 10 } }] });
+    const { card, inBody } = await render(signedIn("coach"), server.api, store, "/competitions?id=10");
+    await settle();
+    await card("DURAND").find('[data-testid="manual-payment"]').trigger("click"); // U15
+    await flushPromises();
+    const amount = inBody("payment-amount") as HTMLInputElement;
+    expect(amount.value).toBe("10");
+    await search(amount, "8,5");
+    inBody("payment-ok")!.click();
+    await settle();
+    expect(server.writes()).toEqual([
+      { method: "POST", path: "/api/competitions/10/participants/2/manual-payment", body: { montant: 8.5 } },
+    ]);
   });
 
   it("shows a read-only account the competitions without contacts nor changes", async () => {
@@ -599,6 +620,24 @@ describe("CompetitionsPage", () => {
     expect(byId("balance-pane").exists()).toBe(true);
     expect(byId("sub-side-helloasso").attributes("aria-disabled")).toBe("true");
     expect(router.currentRoute.value.fullPath).toBe("/bureau/competitions/bilan");
+  });
+
+  it("computes the balance offline with the price of each category, carried-over entries included", async () => {
+    const priced: Competition = {
+      ...COMPETITIONS[0]!,
+      date_competition: todayIso(), // in the season shown first
+      prix_categories: { U15: 10, U17: 20 },
+      participants: [{ ...LEO, selectionne: false, statut_paiement: "annule_reporte" }, ZOE],
+    };
+    await store.start(USER.uid);
+    await store.save("competitions", USER.uid, [priced], null, "/api/competitions");
+    await store.save("competitors", USER.uid, CONTACTS, null, "/api/members/competitors");
+    const { byId, all } = await render(offline, fakeApi({ down: true }).api, store, "/bureau/competitions/bilan");
+    await settle();
+    expect(byId("balance-detail-lines").text()).toContain("Tarif : 10,00\u00a0€"); // DURAND, U15: the first one
+    await all("balance-toggle")[1]!.trigger("click"); // MARTIN
+    expect(byId("balance-detail-lines").get("del").text()).toBe("20,00\u00a0€");
+    expect(byId("balance-detail-lines").text()).toContain("(0,00\u00a0€ dû)");
   });
 
   it("sends a device without the coaches' copy back to the list offline", async () => {

@@ -1,6 +1,6 @@
 /* Season balance of the competitors (« Bilan »): what each one owes for the competitions they were selected for, and
    what they paid. Merges the balances of the former phone and office pages, with one rule set:
-   - selected: the competition's price is due, the amount paid counts;
+   - selected: the competition's current price for their category is due, the amount paid counts;
    - cancelled, money carried over (annule_reporte): nothing due, the amount paid stays as a credit;
    - cancelled, money lost (annule_perdu): kept by the club, neither due nor credit (shown, balanced);
    - neither selected nor paid: not counted.
@@ -9,6 +9,7 @@ import type { Cell } from "../../../lib/csv";
 import { formatEuros } from "../../../lib/format";
 import { normKey } from "../../../lib/text";
 import { isPast, rankingText, seasonOf, todayIso, type Competition, type Participant } from "../competitions";
+import { priceOf } from "../prices";
 
 export interface BalanceLine {
   competition: Competition;
@@ -58,7 +59,7 @@ function line(competition: Competition, participant: Participant, today: string)
   if (!participant.selectionne && !paid) {
     return null;
   }
-  return { ...base, due: participant.selectionne ? Number(competition.prix ?? 0) : 0, paid, carriedOver: false };
+  return { ...base, due: participant.selectionne ? priceOf(competition, participant.categorie) : 0, paid, carriedOver: false };
 }
 
 const round = (amount: number): number => Math.round(amount * 100) / 100;
