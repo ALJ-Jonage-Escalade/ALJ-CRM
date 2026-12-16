@@ -270,9 +270,10 @@ const chip = (active: boolean) => [
       <p v-if="!items" class="mb-2 text-xs text-slate-500" data-testid="ha-count">
         {{ loading ? "⏳ Chargement des paiements…" : "Paiements HelloAsso indisponibles (réseau ?)." }}
       </p>
-      <div class="overflow-x-auto rounded-lg border border-slate-200">
+      <!-- Scrolls on its own, headers kept in view: the height left under the title, the totals and the filters -->
+      <div class="max-h-[max(20rem,calc(100dvh-24rem))] overflow-auto rounded-lg border border-slate-200" data-testid="ha-table-scroll">
         <table class="w-full border-collapse text-left text-[13px]" aria-label="Paiements HelloAsso">
-          <thead class="bg-slate-50 text-[11px] font-bold whitespace-nowrap text-slate-500 uppercase">
+          <thead class="sticky top-0 z-10 bg-slate-50 text-[11px] font-bold whitespace-nowrap text-slate-500 uppercase">
             <tr>
               <th class="px-2.5 py-2">Date</th>
               <th class="px-2.5 py-2">Commande</th>
@@ -320,15 +321,18 @@ const chip = (active: boolean) => [
               <td class="px-2.5 py-2 whitespace-nowrap">
                 <b>{{ formatEuros(it.montant) }}</b>
               </td>
-              <td class="px-2.5 py-2">
-                <UiBadge :color="isLinked(it) ? 'blue' : isIgnored(it) ? 'slate' : 'amber'" data-testid="ha-state">
+              <!-- Plain text, not a badge: the long competition names wrap -->
+              <td class="min-w-48 px-2.5 py-2">
+                <div
+                  :class="['font-semibold', isLinked(it) ? 'text-slate-800' : isIgnored(it) ? 'text-slate-500' : 'text-amber-700']"
+                  data-testid="ha-state"
+                >
                   <template v-if="isLinked(it)">
-                    ✅
                     <RouterLink
                       v-if="compName.has(it.competition_id!)"
                       :to="{ path: listPath, query: { id: String(it.competition_id) } }"
                       data-testid="ha-linked-competition"
-                      class="text-inherit no-underline hover:underline"
+                      class="text-accent no-underline hover:underline"
                     >
                       {{ compName.get(it.competition_id!) }}
                     </RouterLink>
@@ -336,7 +340,7 @@ const chip = (active: boolean) => [
                   </template>
                   <template v-else-if="isIgnored(it)">🚫 Ignoré{{ it.ignore_motif ? ` (${it.ignore_motif})` : "" }}</template>
                   <template v-else>⚠️ En attente</template>
-                </UiBadge>
+                </div>
                 <div v-if="it.commentaire" class="mt-0.5 text-[11px] text-slate-500 italic">💬 {{ it.commentaire }}</div>
               </td>
               <td class="px-2.5 py-2">
