@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Competition } from "./competitions";
-import { priceOf, pricesText, sectionPriceText } from "./prices";
+import { isPaymentMismatch, priceOf, pricesText, sectionPriceText } from "./prices";
 
 const comp = (change: Partial<Competition>): Competition => ({ id: 1, nom: "C", participants: [], ...change });
 
@@ -39,5 +39,25 @@ describe("sectionPriceText", () => {
   it("lists the prices of a section mixing categories (« Non identifiés »)", () => {
     const competition = comp({ prix: 15, prix_categories: { SENIOR: 25 } });
     expect(sectionPriceText(competition, [{ categorie: "SENIOR" }, { categorie: "U11" }])).toBe(" · 25\u00a0€ / 15\u00a0€");
+  });
+});
+
+describe("isPaymentMismatch", () => {
+  const paid = (amount: number) => ({ statut_paiement: "paye", montant_paye: amount });
+
+  it("flags a paid amount below or above the price, not an exact one", () => {
+    expect([isPaymentMismatch(paid(15), 25), isPaymentMismatch(paid(30), 25), isPaymentMismatch(paid(25), 25)]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(isPaymentMismatch(paid(0.1 + 0.2), 0.3)).toBe(false); // the same to the cent
+  });
+
+  it("ignores a price of 0 € (maybe not entered), a cancelled competitor and one who has not paid", () => {
+    expect(isPaymentMismatch(paid(15), 0)).toBe(false);
+    for (const status of ["annule_perdu", "annule_reporte", "en_attente"]) {
+      expect(isPaymentMismatch({ statut_paiement: status, montant_paye: 15 }, 25)).toBe(false);
+    }
   });
 });

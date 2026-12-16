@@ -178,7 +178,7 @@ def test_manual_payment(page, test_data, workflow):
     page.get_by_test_id("payment-amount").fill("12,5")
     page.get_by_test_id("payment-ok").click()
     expect(toast(page)).to_contain_text("Paiement manuel de 12.5 € enregistré")
-    expect(card.get_by_test_id("payment-badge")).to_have_text("Payé (12.5 €)")
+    expect(card.get_by_test_id("payment-badge")).to_have_text("Payé (12,50 € sur 12 €)")  # not the price: flagged
     _assert_stored(test_data, workflow, workflow["unpaid"], statut_paiement="paye", montant_paye=12.5, commande_helloasso="Règlement manuel")
 
 

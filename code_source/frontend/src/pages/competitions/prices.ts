@@ -27,7 +27,7 @@ export function priceGroups(competition: Prices): PriceGroup[] {
 export const hasCustomPrices = (competition: Prices): boolean => priceGroups(competition).length > 0;
 
 /** « 15 € », shorter than formatEuros: several prices share one line. */
-const shortEuros = (price: number): string => `${amountText(price)} €`;
+export const shortEuros = (price: number): string => `${amountText(price)} €`;
 
 /** « 15,00 € », or every price when some categories have their own: « Défaut : 15 € · U11 : 12 € · Sénior : 25 € ». */
 export function pricesText(competition: Prices): string {
@@ -43,6 +43,13 @@ export function pricesText(competition: Prices): string {
 export function priceOf(competition: Prices, category: Category | "" | null | undefined): number {
   const customPrice = category ? competition.prix_categories?.[category] : undefined;
   return customPrice ?? competition.prix ?? 0;
+}
+
+/** Paid, but not the expected price (to the cent); never for a price of 0 €, which can mean that none was entered. The server has the
+    same rule for the « all paid » e-mail (src/services/competitions/all_paid_notification.py _is_mismatch). */
+export function isPaymentMismatch(participant: Pick<Participant, "statut_paiement" | "montant_paye">, expectedPrice: number): boolean {
+  const paid = Number(participant.montant_paye ?? 0);
+  return participant.statut_paiement === "paye" && expectedPrice > 0 && Math.round(paid * 100) !== Math.round(expectedPrice * 100);
 }
 
 /** « · 25 € », the end of a section heading; "" when everyone pays the same price. Several prices only for a section

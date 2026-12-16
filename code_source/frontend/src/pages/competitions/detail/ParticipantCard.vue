@@ -3,13 +3,16 @@
 import UiBadge from "../../../components/ui/UiBadge.vue";
 import { categoryAndSexLabel } from "../../../lib/category";
 import { telHref } from "../../../lib/text";
-import { hasPaid, isCancelled, paymentBadge, rankingColor, rankingText, type Row } from "../competitions";
+import { hasPaid, isCancelled, rankingColor, rankingText, type Row } from "../competitions";
 import type { ContactState } from "./emailHistory";
 import LastContact from "./LastContact.vue";
+import PaymentBadge from "./PaymentBadge.vue";
 
+// price: what this competitor pays (priceOf)
 // contact: when the competitor was last e-mailed (the competition's e-mail log); not shown when absent
 const props = defineProps<{
   row: Row;
+  price: number;
   canWrite: boolean;
   staff: boolean;
   contactsShown: boolean;
@@ -64,10 +67,7 @@ const action = "cursor-pointer rounded-md border bg-white px-2 py-0.5 text-[11.5
           <template v-if="staff && row.note_paiement">· 📝 {{ row.note_paiement }}</template>
         </span>
       </span>
-      <UiBadge :color="paymentBadge(row.statut_paiement).color" class="shrink-0" data-testid="payment-badge" title="Statut de paiement">
-        {{ paymentBadge(row.statut_paiement).label }}
-        <template v-if="row.montant_paye">({{ row.montant_paye }} €)</template>
-      </UiBadge>
+      <PaymentBadge :participant="row" :price="price" class="shrink-0" />
     </div>
 
     <div class="mt-1.5 flex flex-wrap items-center gap-1.5">

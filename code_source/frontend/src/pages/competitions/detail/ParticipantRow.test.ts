@@ -31,6 +31,7 @@ describe("ParticipantRow", () => {
     const wrapper = mount(ParticipantRow, {
       props: {
         row,
+        price: 12,
         canWrite: true,
         staff: true,
         contactsShown: true,
@@ -49,6 +50,7 @@ describe("ParticipantRow", () => {
     const wrapper = mount(ParticipantRow, {
       props: {
         row,
+        price: 12,
         canWrite: false,
         staff: false,
         contactsShown: false,

@@ -4,6 +4,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { AUTH_KEY, type AuthState } from "../composables/auth";
+import { SOLID } from "../components/ui/palette";
 import { WIDE_LAYOUT_QUERY } from "../composables/media";
 import { API_KEY, type ApiFetch } from "../lib/api";
 import { CLIENT_KEY, createApiClient } from "../lib/client";
@@ -193,10 +194,11 @@ beforeEach(() => {
   store = createOfflineStore({ indexedDB: new IDBFactory(), storage: localStorage });
   stubScreen("phone");
 });
-/** The screen the layout adapts to, instead of jsdom's own (1024 × 768, a computer); undone after each test. */
-function stubScreen(screen: "phone" | "computer"): void {
+/** The screen the layout adapts to, instead of jsdom's own (1024 × 768, a computer); undone after each test. "wide": a
+    computer wide enough for the table of competitors. */
+function stubScreen(screen: "phone" | "computer" | "wide"): void {
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: screen === "computer" && query === WIDE_LAYOUT_QUERY,
+    matches: screen === "wide" || (screen === "computer" && query === WIDE_LAYOUT_QUERY),
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
@@ -301,6 +303,26 @@ describe("CompetitionsPage", () => {
         .map((a) => a.attributes("data-testid"));
     expect(actions("MARTIN")).toEqual(["withdraw"]); // paid: no removal
     expect(actions("DURAND")).toEqual(["remove", "manual-payment"]);
+  });
+
+  it.each(["phone", "wide"] as const)("flags in orange a paid amount that is not the competitor's price (%s)", async (layout) => {
+    stubScreen(layout);
+    const badgeOf = async (competition: Competition) => {
+      const server = fakeApi({ competitions: [competition] });
+      const { card, byId, wrapper } = await render(signedIn("coach"), server.api, store, "/competitions?id=10");
+      await settle();
+      expect(byId("participant-card").element.tagName).toBe(layout === "wide" ? "TR" : "LI");
+      const badge = card("MARTIN").find('[data-testid="payment-badge"]'); // U17, paid 12 €
+      const shown = { text: badge.text(), orange: badge.classes(SOLID.orange), green: badge.classes(SOLID.green) };
+      wrapper.unmount();
+      return shown;
+    };
+    expect(await badgeOf({ ...COMPETITIONS[0]!, prix_categories: { U17: 25 } })).toEqual({
+      text: "Payé (12\u00a0€ sur 25\u00a0€)",
+      orange: true,
+      green: false,
+    });
+    expect(await badgeOf(COMPETITIONS[0]!)).toEqual({ text: "Payé (12 €)", orange: false, green: true });
   });
 
   it("prefills a manual payment with the price of the competitor's category, still editable", async () => {
