@@ -70,7 +70,7 @@ as soon as there is a custom price.
 - [ ] Other writes to the competition (participants, payments, results) keep the custom prices
 - [ ] Single price: header and headings look as they do today
 - [ ] With a custom price: every heading shows its price, « Sans catégorie » and default-price ones included, and the header
-      lists them all (« 15 € · U11 : 12 € · Sénior, Vétéran 1, Vétéran 2 : 25 € »)
+      lists them all (« Défaut : 15 € · U11 : 12 € · Sénior, Vétéran 1, Vétéran 2 : 25 € »)
 - [ ] Existing competitions, and copies cached on a phone before the update, display without `prix_categories`
 
 ---
