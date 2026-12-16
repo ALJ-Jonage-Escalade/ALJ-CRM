@@ -6731,7 +6731,19 @@
           "prix": {
             "type": "number",
             "title": "Prix",
+            "description": "Price in euros of the categories without one of their own",
             "default": 0.0
+          },
+          "prix_categories": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Category"
+            },
+            "type": "object",
+            "title": "Prix Categories",
+            "description": "Price in euros of some categories, instead of prix"
           },
           "statut": {
             "type": "string",
@@ -6847,6 +6859,17 @@
             "minimum": 0.0,
             "title": "Prix",
             "default": 0.0
+          },
+          "prix_categories": {
+            "additionalProperties": {
+              "type": "number",
+              "minimum": 0.0
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Category"
+            },
+            "type": "object",
+            "title": "Prix Categories"
           },
           "statut": {
             "type": "string",
@@ -7342,6 +7365,25 @@
               }
             ],
             "title": "Prix"
+          },
+          "prix_categories": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number",
+                  "minimum": 0.0
+                },
+                "propertyNames": {
+                  "$ref": "#/components/schemas/Category"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prix Categories",
+            "description": "Replaces all the category prices; {} removes them"
           },
           "statut": {
             "anyOf": [

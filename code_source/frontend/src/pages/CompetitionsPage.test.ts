@@ -243,6 +243,34 @@ describe("CompetitionsPage", () => {
     expect(byId("emergency-link").attributes("href")).toBe("tel:0601010101");
   });
 
+  it("shows every price in the header and the headings once a category has its own", async () => {
+    const pricesOf = async (competition: Competition) => {
+      const offlineStore = createOfflineStore({ indexedDB: new IDBFactory(), storage: localStorage });
+      await offlineStore.start(USER.uid);
+      await offlineStore.save("competitions", USER.uid, [competition], null);
+      const { byId, all } = await render(offline, fakeApi({ down: true }).api, offlineStore, "/competitions?id=10");
+      await settle();
+      const prices = byId("detail-prices");
+      return {
+        meta: byId("detail-meta").text(),
+        prices: prices.exists() && prices.text(),
+        headings: all("participant-group").map((group) => group.find("h3").text()),
+      };
+    };
+    const custom = await pricesOf({ ...COMPETITIONS[0]!, prix_categories: { U15: 10 } });
+    expect(custom.prices).toBe("💶 Défaut : 12\u00a0€ · U15 : 10\u00a0€"); // on a line of their own
+    expect(custom.meta).not.toContain("💶");
+    expect(custom.headings).toEqual([
+      "U15 F · 1 compétiteur · 10\u00a0€",
+      "U17 · 1 compétiteur · 12\u00a0€",
+      "Sans catégorie · 1 compétiteur · 12\u00a0€",
+    ]);
+    const single = await pricesOf(COMPETITIONS[0]!); // a copy cached before the field existed
+    expect(single.meta).toContain("Date limite : 08/03/2027 · 💶 12,00\u00a0€");
+    expect(single.prices).toBe(false);
+    expect(single.headings[0]).toBe("U15 F · 1 compétiteur");
+  });
+
   it("filters by category and sex on a phone, where a competition day goes one category after the other", async () => {
     const { byId, all } = await render(signedIn("coach"), fakeApi().api, store, "/competitions?id=10");
     await settle();

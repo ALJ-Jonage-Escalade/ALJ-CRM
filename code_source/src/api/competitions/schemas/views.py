@@ -7,7 +7,7 @@ allowed."""
 
 from __future__ import annotations
 
-from typing import List, Literal, Optional, Union
+from typing import Dict, List, Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -60,7 +60,8 @@ class Competition(BaseModel):
     date_competition: str = Field("", description="YYYY-MM-DD, empty when not dated")
     date_fin: str = ""
     deadline: str = Field("", description="YYYY-MM-DD, registration deadline (defaults to 1 week before date_competition)")
-    prix: float = 0.0
+    prix: float = Field(0.0, description="Price in euros of the categories without one of their own")
+    prix_categories: Dict[Category, float] = Field(default_factory=dict, description="Price in euros of some categories, instead of prix")
     statut: str = Field("en_preparation", description="en_preparation, en_cours or close (archived)")
     whatsapp_link: str = ""
     url_resultats: str = ""

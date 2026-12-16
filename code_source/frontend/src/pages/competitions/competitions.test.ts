@@ -37,6 +37,7 @@ import {
   UNIDENTIFIED,
   type Competition,
   type CompetitorContact,
+  type CustomPriceDraft,
   type SavedCompetitorContact,
   type MemberSlot,
 } from "./competitions";
@@ -134,6 +135,37 @@ describe("competitions", () => {
     expect(draftBody({ ...draft, deadline: "2026-03-01" }).deadline).toBe("2026-03-01");
     const edited = draftOf(comp({ nom: "X", date_competition: "2026-03-14", date_fin: "2026-03-14", prix: 9, lieu: "Lyon" }));
     expect([edited.date_fin, edited.prix, edited.lieu, edited.deadline]).toEqual(["", "9", "Lyon", "2026-03-07"]);
+  });
+
+  it("groups the custom prices in rows on opening and saves them by category", () => {
+    const competition = comp({ nom: "X", prix: 15, prix_categories: { U11: 12, SENIOR: 25, VETERAN_1: 25 } });
+    const draft = draftOf(competition);
+    expect(draft.customPrices).toEqual([
+      { categories: ["U11"], price: "12" },
+      { categories: ["SENIOR", "VETERAN_1"], price: "25" },
+    ]);
+    expect(draftBody(draft).prix_categories).toEqual(competition.prix_categories);
+    expect(draftBody({ ...draft, customPrices: [] }).prix_categories).toEqual({}); // removes them all
+    expect(draftOf(comp({})).customPrices).toEqual([]);
+  });
+
+  it("checks each custom price, ignores an empty row and accepts 0 and the default price", () => {
+    const errorsOf = (customPrices: CustomPriceDraft[]) => draftErrors({ ...draftOf(), nom: "A", prix: "15", customPrices }).customPrices;
+    expect(
+      errorsOf([
+        { categories: ["U11"], price: " " },
+        { categories: [], price: "12" },
+        { categories: ["U13"], price: "abc" },
+        { categories: ["U15"], price: "12,5" },
+      ]),
+    ).toEqual(["Indiquez un prix.", "Choisissez au moins une catégorie.", "Montant invalide.", ""]);
+    const valid: CustomPriceDraft[] = [
+      { categories: [], price: "" },
+      { categories: ["U11"], price: "0" },
+      { categories: ["U13"], price: "15" },
+    ];
+    expect(errorsOf(valid)).toBeUndefined();
+    expect(draftBody({ ...draftOf(), nom: "A", prix: "15", customPrices: valid }).prix_categories).toEqual({ U11: 0, U13: 15 });
   });
 
   it("offers the competition's coaches first, in their order, then the others by name", () => {
