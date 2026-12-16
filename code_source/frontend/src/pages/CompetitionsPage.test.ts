@@ -567,19 +567,11 @@ describe("CompetitionsPage", () => {
   });
 
   it("opens the first competition of the list by itself when the list and the detail are side by side", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === WIDE_LAYOUT_QUERY,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-    try {
-      const { byId, router } = await render(signedIn("coach"), fakeApi().api, store, "/competitions");
-      await settle();
-      expect(router.currentRoute.value.query.id).toBe("10");
-      expect(byId("detail-name").text()).toBe("Coupe du Rhône");
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    onComputer();
+    const { byId, router } = await render(signedIn("coach"), fakeApi().api, store, "/competitions");
+    await settle();
+    expect(router.currentRoute.value.query.id).toBe("10");
+    expect(byId("detail-name").text()).toBe("Coupe du Rhône");
   });
 
   it("opens no competition by itself on a phone, where the detail would hide the list", async () => {
