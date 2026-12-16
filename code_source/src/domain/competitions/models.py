@@ -150,6 +150,11 @@ class Competition:
     # base héritée ; normalisé au premier chargement par le référentiel).
     doc_id: Optional[str] = None
 
+    def price_of(self, category: Optional[str]) -> float:
+        """What a competitor of this category (Category code) pays: its own price, else the default one, also without
+        a category. The Vue app has the same rule (frontend/src/pages/competitions/prices.ts priceOf)."""
+        return next((price for code, price in self.prix_categories.items() if code == category), self.prix)
+
     def to_dict(self) -> dict:
         return {
             "id": self.id,
