@@ -186,14 +186,19 @@ const offline: AuthState = { status: "error", user: USER, message: "x", offline:
 let store: OfflineStore;
 beforeEach(() => {
   store = createOfflineStore({ indexedDB: new IDBFactory(), storage: localStorage });
+  stubScreen("phone");
 });
-/** A computer screen (jsdom has no matchMedia: a phone otherwise); undone after each test. */
-function onComputer(): void {
+/** The screen the layout adapts to, instead of jsdom's own (1024 × 768, a computer); undone after each test. */
+function stubScreen(screen: "phone" | "computer"): void {
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query === WIDE_LAYOUT_QUERY,
+    matches: screen === "computer" && query === WIDE_LAYOUT_QUERY,
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
+}
+/** A computer screen: each test starts on a phone. */
+function onComputer(): void {
+  stubScreen("computer");
 }
 afterEach(() => {
   vi.restoreAllMocks();

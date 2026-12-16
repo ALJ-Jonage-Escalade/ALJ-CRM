@@ -77,8 +77,8 @@ export function recordingClient(answer: unknown = {}): { client: ApiClient; sent
   return { client: createApiClient(api, TEST_ORIGIN), sent };
 }
 
-/** The browser APIs that leaflet.markercluster uses and jsdom lacks: matchMedia (a mouse, motion allowed) and the Web
-    Animations of elements (none run). Call before each map test, `undoMapStubs()` after. */
+/** The browser APIs that leaflet.markercluster uses: matchMedia (a mouse, motion allowed) and the Web Animations of
+    elements, which jsdom lacks (none run). Call before each map test, `undoMapStubs()` after. */
 export function stubForMap(): void {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
   Object.assign(Element.prototype, { animate: () => ({}), getAnimations: () => [] });
