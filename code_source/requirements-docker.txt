@@ -37,13 +37,13 @@ email-validator==2.4.0
     # via alj-escalade-manager
 et-xmlfile==2.0.0
     # via openpyxl
-fastapi==0.166.0
+fastapi==0.168.0
     # via alj-escalade-manager
 fonttools==4.69.1
     # via weasyprint
 h11==0.16.0
     # via uvicorn
-idna==3.21
+idna==3.22
     # via
     #   anyio
     #   email-validator
