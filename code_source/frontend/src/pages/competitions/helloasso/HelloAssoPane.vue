@@ -270,9 +270,10 @@ const chip = (active: boolean) => [
       <p v-if="!items" class="mb-2 text-xs text-slate-500" data-testid="ha-count">
         {{ loading ? "⏳ Chargement des paiements…" : "Paiements HelloAsso indisponibles (réseau ?)." }}
       </p>
-      <div class="overflow-x-auto rounded-lg border border-slate-200">
+      <!-- Scrolls on its own, headers kept in view: the height left under the title, the totals and the filters -->
+      <div class="max-h-[max(20rem,calc(100dvh-24rem))] overflow-auto rounded-lg border border-slate-200" data-testid="ha-table-scroll">
         <table class="w-full border-collapse text-left text-[13px]" aria-label="Paiements HelloAsso">
-          <thead class="bg-slate-50 text-[11px] font-bold whitespace-nowrap text-slate-500 uppercase">
+          <thead class="sticky top-0 z-10 bg-slate-50 text-[11px] font-bold whitespace-nowrap text-slate-500 uppercase">
             <tr>
               <th class="px-2.5 py-2">Date</th>
               <th class="px-2.5 py-2">Commande</th>
