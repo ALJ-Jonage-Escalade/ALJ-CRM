@@ -321,15 +321,18 @@ const chip = (active: boolean) => [
               <td class="px-2.5 py-2 whitespace-nowrap">
                 <b>{{ formatEuros(it.montant) }}</b>
               </td>
-              <td class="px-2.5 py-2">
-                <UiBadge :color="isLinked(it) ? 'blue' : isIgnored(it) ? 'slate' : 'amber'" data-testid="ha-state">
+              <!-- Plain text, not a badge: the long competition names wrap -->
+              <td class="min-w-48 px-2.5 py-2">
+                <div
+                  :class="['font-semibold', isLinked(it) ? 'text-slate-800' : isIgnored(it) ? 'text-slate-500' : 'text-amber-700']"
+                  data-testid="ha-state"
+                >
                   <template v-if="isLinked(it)">
-                    ✅
                     <RouterLink
                       v-if="compName.has(it.competition_id!)"
                       :to="{ path: listPath, query: { id: String(it.competition_id) } }"
                       data-testid="ha-linked-competition"
-                      class="text-inherit no-underline hover:underline"
+                      class="text-accent no-underline hover:underline"
                     >
                       {{ compName.get(it.competition_id!) }}
                     </RouterLink>
@@ -337,7 +340,7 @@ const chip = (active: boolean) => [
                   </template>
                   <template v-else-if="isIgnored(it)">🚫 Ignoré{{ it.ignore_motif ? ` (${it.ignore_motif})` : "" }}</template>
                   <template v-else>⚠️ En attente</template>
-                </UiBadge>
+                </div>
                 <div v-if="it.commentaire" class="mt-0.5 text-[11px] text-slate-500 italic">💬 {{ it.commentaire }}</div>
               </td>
               <td class="px-2.5 py-2">
