@@ -4,13 +4,14 @@ import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { AUTH_KEY, type AuthState } from "../composables/auth";
+import { SOLID } from "../components/ui/palette";
 import { WIDE_LAYOUT_QUERY } from "../composables/media";
 import { API_KEY, type ApiFetch } from "../lib/api";
 import { CLIENT_KEY, createApiClient } from "../lib/client";
 import type { Role } from "../lib/roles";
 import { createOfflineStore, STORE_KEY, type OfflineStore } from "../lib/store";
 import { routes } from "../router";
-import type { Competition } from "./competitions/competitions";
+import { todayIso, type Competition } from "./competitions/competitions";
 
 const USER = { uid: "u1", email: "coach@example.org" };
 const LEO = {
@@ -77,11 +78,13 @@ function json(body: unknown, status = 200): Response {
 }
 
 /** The server: the competitions as they change, writes recorded; `down` makes every call fail like a lost network. */
-function fakeApi(options: { down?: boolean; patch?: (body: Record<string, unknown>) => Response | null } = {}) {
+function fakeApi(
+  options: { down?: boolean; competitions?: Competition[]; patch?: (body: Record<string, unknown>) => Response | null } = {},
+) {
   const calls: { method: string; path: string; body?: Record<string, unknown> }[] = [];
   // The query string of each call, by path (calls keeps the path alone)
   const queries: { path: string; status: string[] }[] = [];
-  let competitions = structuredClone(COMPETITIONS);
+  let competitions = structuredClone(options.competitions ?? COMPETITIONS);
   const state = { down: !!options.down };
   const api: ApiFetch = vi.fn(async (url: string, init?: RequestInit) => {
     const { pathname: path, searchParams } = new URL(url, "http://alj.test");
@@ -112,6 +115,9 @@ function fakeApi(options: { down?: boolean; patch?: (body: Record<string, unknow
     }
     if (method === "POST" && path === "/api/competitions/10/load-group") {
       return json({ added: 0, competition: competitions[0] });
+    }
+    if (method === "POST" && path === "/api/competitions/10/participants/2/manual-payment") {
+      return json(competitions[0]);
     }
     if (path === "/api/coaches") {
       return json([{ id: 1, nom: "Alice" }]);
@@ -188,10 +194,11 @@ beforeEach(() => {
   store = createOfflineStore({ indexedDB: new IDBFactory(), storage: localStorage });
   stubScreen("phone");
 });
-/** The screen the layout adapts to, instead of jsdom's own (1024 × 768, a computer); undone after each test. */
-function stubScreen(screen: "phone" | "computer"): void {
+/** The screen the layout adapts to, instead of jsdom's own (1024 × 768, a computer); undone after each test. "wide": a
+    computer wide enough for the table of competitors. */
+function stubScreen(screen: "phone" | "computer" | "wide"): void {
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: screen === "computer" && query === WIDE_LAYOUT_QUERY,
+    matches: screen === "wide" || (screen === "computer" && query === WIDE_LAYOUT_QUERY),
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
@@ -243,6 +250,34 @@ describe("CompetitionsPage", () => {
     expect(byId("emergency-link").attributes("href")).toBe("tel:0601010101");
   });
 
+  it("shows every price in the header and the headings once a category has its own", async () => {
+    const pricesOf = async (competition: Competition) => {
+      const offlineStore = createOfflineStore({ indexedDB: new IDBFactory(), storage: localStorage });
+      await offlineStore.start(USER.uid);
+      await offlineStore.save("competitions", USER.uid, [competition], null);
+      const { byId, all } = await render(offline, fakeApi({ down: true }).api, offlineStore, "/competitions?id=10");
+      await settle();
+      const prices = byId("detail-prices");
+      return {
+        meta: byId("detail-meta").text(),
+        prices: prices.exists() && prices.text(),
+        headings: all("participant-group").map((group) => group.find("h3").text()),
+      };
+    };
+    const custom = await pricesOf({ ...COMPETITIONS[0]!, prix_categories: { U15: 10 } });
+    expect(custom.prices).toBe("💶 Défaut : 12\u00a0€ · U15 : 10\u00a0€"); // on a line of their own
+    expect(custom.meta).not.toContain("💶");
+    expect(custom.headings).toEqual([
+      "U15 F · 1 compétiteur · 10\u00a0€",
+      "U17 · 1 compétiteur · 12\u00a0€",
+      "Sans catégorie · 1 compétiteur · 12\u00a0€",
+    ]);
+    const single = await pricesOf(COMPETITIONS[0]!); // a copy cached before the field existed
+    expect(single.meta).toContain("Date limite : 08/03/2027 · 💶 12,00\u00a0€");
+    expect(single.prices).toBe(false);
+    expect(single.headings[0]).toBe("U15 F · 1 compétiteur");
+  });
+
   it("filters by category and sex on a phone, where a competition day goes one category after the other", async () => {
     const { byId, all } = await render(signedIn("coach"), fakeApi().api, store, "/competitions?id=10");
     await settle();
@@ -268,6 +303,42 @@ describe("CompetitionsPage", () => {
         .map((a) => a.attributes("data-testid"));
     expect(actions("MARTIN")).toEqual(["withdraw"]); // paid: no removal
     expect(actions("DURAND")).toEqual(["remove", "manual-payment"]);
+  });
+
+  it.each(["phone", "wide"] as const)("flags in orange a paid amount that is not the competitor's price (%s)", async (layout) => {
+    stubScreen(layout);
+    const badgeOf = async (competition: Competition) => {
+      const server = fakeApi({ competitions: [competition] });
+      const { card, byId, wrapper } = await render(signedIn("coach"), server.api, store, "/competitions?id=10");
+      await settle();
+      expect(byId("participant-card").element.tagName).toBe(layout === "wide" ? "TR" : "LI");
+      const badge = card("MARTIN").find('[data-testid="payment-badge"]'); // U17, paid 12 €
+      const shown = { text: badge.text(), orange: badge.classes(SOLID.orange), green: badge.classes(SOLID.green) };
+      wrapper.unmount();
+      return shown;
+    };
+    expect(await badgeOf({ ...COMPETITIONS[0]!, prix_categories: { U17: 25 } })).toEqual({
+      text: "Payé (12\u00a0€ sur 25\u00a0€)",
+      orange: true,
+      green: false,
+    });
+    expect(await badgeOf(COMPETITIONS[0]!)).toEqual({ text: "Payé (12 €)", orange: false, green: true });
+  });
+
+  it("prefills a manual payment with the price of the competitor's category, still editable", async () => {
+    const server = fakeApi({ competitions: [{ ...COMPETITIONS[0]!, prix_categories: { U15: 10 } }] });
+    const { card, inBody } = await render(signedIn("coach"), server.api, store, "/competitions?id=10");
+    await settle();
+    await card("DURAND").find('[data-testid="manual-payment"]').trigger("click"); // U15
+    await flushPromises();
+    const amount = inBody("payment-amount") as HTMLInputElement;
+    expect(amount.value).toBe("10");
+    await search(amount, "8,5");
+    inBody("payment-ok")!.click();
+    await settle();
+    expect(server.writes()).toEqual([
+      { method: "POST", path: "/api/competitions/10/participants/2/manual-payment", body: { montant: 8.5 } },
+    ]);
   });
 
   it("shows a read-only account the competitions without contacts nor changes", async () => {
@@ -518,19 +589,11 @@ describe("CompetitionsPage", () => {
   });
 
   it("opens the first competition of the list by itself when the list and the detail are side by side", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === WIDE_LAYOUT_QUERY,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-    try {
-      const { byId, router } = await render(signedIn("coach"), fakeApi().api, store, "/competitions");
-      await settle();
-      expect(router.currentRoute.value.query.id).toBe("10");
-      expect(byId("detail-name").text()).toBe("Coupe du Rhône");
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    onComputer();
+    const { byId, router } = await render(signedIn("coach"), fakeApi().api, store, "/competitions");
+    await settle();
+    expect(router.currentRoute.value.query.id).toBe("10");
+    expect(byId("detail-name").text()).toBe("Coupe du Rhône");
   });
 
   it("opens no competition by itself on a phone, where the detail would hide the list", async () => {
@@ -571,6 +634,24 @@ describe("CompetitionsPage", () => {
     expect(byId("balance-pane").exists()).toBe(true);
     expect(byId("sub-side-helloasso").attributes("aria-disabled")).toBe("true");
     expect(router.currentRoute.value.fullPath).toBe("/bureau/competitions/bilan");
+  });
+
+  it("computes the balance offline with the price of each category, carried-over entries included", async () => {
+    const priced: Competition = {
+      ...COMPETITIONS[0]!,
+      date_competition: todayIso(), // in the season shown first
+      prix_categories: { U15: 10, U17: 20 },
+      participants: [{ ...LEO, selectionne: false, statut_paiement: "annule_reporte" }, ZOE],
+    };
+    await store.start(USER.uid);
+    await store.save("competitions", USER.uid, [priced], null, "/api/competitions");
+    await store.save("competitors", USER.uid, CONTACTS, null, "/api/members/competitors");
+    const { byId, all } = await render(offline, fakeApi({ down: true }).api, store, "/bureau/competitions/bilan");
+    await settle();
+    expect(byId("balance-detail-lines").text()).toContain("Tarif : 10,00\u00a0€"); // DURAND, U15: the first one
+    await all("balance-toggle")[1]!.trigger("click"); // MARTIN
+    expect(byId("balance-detail-lines").get("del").text()).toBe("20,00\u00a0€");
+    expect(byId("balance-detail-lines").text()).toContain("(0,00\u00a0€ dû)");
   });
 
   it("sends a device without the coaches' copy back to the list offline", async () => {

@@ -5,6 +5,7 @@ import { computed, inject, ref, watch } from "vue";
 import UiButton from "../../components/ui/UiButton.vue";
 import UiDialogActions from "../../components/ui/UiDialogActions.vue";
 import UiMultiSelect from "../../components/ui/UiMultiSelect.vue";
+import { CATEGORY_ORDER, categoryLabel, type Category } from "../../lib/category";
 import { CLIENT_KEY, errorText, type Schemas } from "../../lib/client";
 import { createCompetitionsApi } from "../../services/competitions";
 import type { Judge } from "../adherents/judges";
@@ -12,6 +13,7 @@ import {
   type Coach,
   coachChoices,
   type Competition,
+  type CustomPriceDraft,
   defaultDeadline,
   DISCIPLINES,
   draftBody,
@@ -36,6 +38,7 @@ const assignedJudgeIds = (props.competition?.judges ?? []).map((judge) => judge.
 const judgeIds = ref([...assignedJudgeIds]);
 const judges = computed(() => judgeChoices(props.judges, props.competition?.judges ?? [], draft.value.type));
 const judgeOptions = computed(() => judges.value.map((judge) => ({ value: judge.id, label: judge.label, note: judge.warning })));
+const usedCategories = computed(() => new Set(draft.value.customPrices.flatMap((row) => row.categories)));
 const lookupBusy = ref(false);
 const lookupError = ref("");
 const lookupSuccess = ref("");
@@ -48,6 +51,11 @@ function endSetByHand(): void {
 
 function deadlineSetByHand(): void {
   deadlineByHand = true;
+}
+
+/** The categories of a row and those no other row has. */
+function offeredCategories(row: CustomPriceDraft): Category[] {
+  return CATEGORY_ORDER.filter((category) => row.categories.includes(category) || !usedCategories.value.has(category));
 }
 
 watch(
@@ -184,6 +192,60 @@ const error = "mt-1 text-xs font-semibold text-red-600";
       </div>
     </div>
 
+    <fieldset class="sm:col-span-2 grid gap-2 rounded-lg border border-slate-200 p-3" data-testid="cf-prices">
+      <legend class="px-1 text-xs font-semibold text-slate-700">💶 Tarifs</legend>
+      <div>
+        <label for="cf-prix" :class="label">Prix par défaut (€)</label>
+        <input id="cf-prix" v-model="draft.prix" inputmode="decimal" data-testid="cf-prix" :class="field" placeholder="0" />
+        <p v-if="shown && errors.prix" :class="error">{{ errors.prix }}</p>
+      </div>
+      <div
+        v-for="(row, index) in draft.customPrices"
+        :key="index"
+        class="rounded-lg border border-slate-200 bg-slate-50/60 p-2"
+        data-testid="cf-custom-price"
+      >
+        <div class="flex items-center gap-2">
+          <input
+            v-model="row.price"
+            inputmode="decimal"
+            :aria-label="`Prix par catégorie n° ${index + 1} (€)`"
+            data-testid="cf-custom-price-amount"
+            :class="field"
+            placeholder="Prix (€)"
+          />
+          <UiButton
+            variant="muted"
+            small
+            class="shrink-0"
+            :aria-label="`Retirer le prix par catégorie n° ${index + 1}`"
+            data-testid="cf-remove-custom-price"
+            @click="draft.customPrices.splice(index, 1)"
+          >
+            ✕ Retirer
+          </UiButton>
+        </div>
+        <div class="mt-2 flex flex-wrap gap-1.5">
+          <label
+            v-for="category in offeredCategories(row)"
+            :key="category"
+            class="flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-[13px]"
+          >
+            <input v-model="row.categories" type="checkbox" :value="category" class="accent-accent" />
+            {{ categoryLabel(category) }}
+          </label>
+        </div>
+        <p v-if="shown && errors.customPrices?.[index]" :class="error" data-testid="cf-custom-price-error">
+          {{ errors.customPrices[index] }}
+        </p>
+      </div>
+      <div v-if="usedCategories.size < CATEGORY_ORDER.length">
+        <UiButton variant="muted" small data-testid="cf-add-custom-price" @click="draft.customPrices.push({ categories: [], price: '' })">
+          + Ajouter un tarif par catégorie
+        </UiButton>
+      </div>
+    </fieldset>
+
     <details class="sm:col-span-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3" data-testid="cf-details">
       <summary class="cursor-pointer text-xs font-semibold text-slate-700 select-none">📋 Informations complémentaires</summary>
       <div class="mt-3 grid gap-3">
@@ -191,22 +253,15 @@ const error = "mt-1 text-xs font-semibold text-red-600";
           <label for="cf-lieu" :class="label">Lieu</label>
           <input id="cf-lieu" v-model="draft.lieu" data-testid="cf-lieu" :class="field" />
         </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label for="cf-type" :class="label">Discipline</label>
-            <select id="cf-type" v-model="draft.type" data-testid="cf-type" :class="field">
-              <option value="">—</option>
-              <option v-for="d in DISCIPLINES" :key="d" :value="d">{{ d }}</option>
-              <option v-if="draft.type && !(DISCIPLINES as readonly string[]).includes(draft.type)" :value="draft.type">
-                {{ draft.type }}
-              </option>
-            </select>
-          </div>
-          <div>
-            <label for="cf-prix" :class="label">Prix (€)</label>
-            <input id="cf-prix" v-model="draft.prix" inputmode="decimal" data-testid="cf-prix" :class="field" placeholder="0" />
-            <p v-if="shown && errors.prix" :class="error">{{ errors.prix }}</p>
-          </div>
+        <div>
+          <label for="cf-type" :class="label">Discipline</label>
+          <select id="cf-type" v-model="draft.type" data-testid="cf-type" :class="field">
+            <option value="">—</option>
+            <option v-for="d in DISCIPLINES" :key="d" :value="d">{{ d }}</option>
+            <option v-if="draft.type && !(DISCIPLINES as readonly string[]).includes(draft.type)" :value="draft.type">
+              {{ draft.type }}
+            </option>
+          </select>
         </div>
         <div>
           <label for="cf-whatsapp" :class="label">Groupe WhatsApp (lien)</label>

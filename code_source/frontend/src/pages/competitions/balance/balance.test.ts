@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { balanceCsv, balanceLabel, balances, searchBalances, totals } from "./balance";
-import type { Competition } from "../competitions";
+import type { Competition, Participant } from "../competitions";
 
 const TODAY = "2026-11-15";
 const LIST: Competition[] = [
@@ -49,6 +49,33 @@ describe("balance", () => {
     ]);
     expect(totals(list)).toEqual({ due: 45, paid: 35, remaining: 10 });
     expect(balances(LIST, "2025-2026", TODAY).map((b) => [b.nom, b.remaining])).toEqual([["MARTIN", 8]]);
+  });
+
+  it("charges each competitor the current price of their category, in the totals and the CSV too", () => {
+    const entry = (nom: string, change: Partial<Participant>): Participant => ({ nom, prenom: "X", selectionne: true, ...change });
+    const openAt = (seniorPrice: number): Competition => ({
+      id: 1,
+      nom: "Open",
+      date_competition: "2026-10-04",
+      prix: 15,
+      prix_categories: { SENIOR: seniorPrice },
+      participants: [
+        entry("Adulte", { categorie: "SENIOR", statut_paiement: "paye", montant_paye: 25 }),
+        entry("Benjamin", { categorie: "U13" }),
+        entry("Sans", { categorie: "" }),
+      ],
+    });
+    const list = balances([openAt(25)], "2026-2027", TODAY);
+    expect(list.map((b) => [b.nom, b.due, b.remaining])).toEqual([
+      ["ADULTE", 25, 0],
+      ["BENJAMIN", 15, 15],
+      ["SANS", 15, 15],
+    ]);
+    expect(totals(list)).toEqual({ due: 55, paid: 25, remaining: 30 });
+    expect(balanceCsv(list).map((row) => row[4])).toEqual(["Total dû (€)", "25.00", "15.00", "15.00"]);
+    // A price change also applies to those who have already paid
+    expect(balances([openAt(30)], "2026-2027", TODAY)[0]!.remaining).toBe(5);
+    expect(balances([openAt(20)], "2026-2027", TODAY)[0]!.remaining).toBe(-5);
   });
 
   it("flags a paid competition missed, and labels the balance", () => {

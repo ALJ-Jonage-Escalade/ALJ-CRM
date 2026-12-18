@@ -233,3 +233,63 @@ describe("CompetitionForm", () => {
     });
   });
 });
+
+describe("CompetitionForm prices", () => {
+  const render = (competition?: Competition) => {
+    const wrapper = mount(CompetitionForm, { props: { competition, coaches: [], judges: [], busy: false } });
+    const rows = () => wrapper.findAll('[data-testid="cf-custom-price"]');
+    return {
+      wrapper,
+      rows,
+      add: () => wrapper.get('[data-testid="cf-add-custom-price"]').trigger("click"),
+      save: () => wrapper.get('[data-testid="comp-form"]').trigger("submit"),
+      categories: (row: number) =>
+        rows()
+          [row]!.findAll("label")
+          .map((label) => label.text()),
+      tick: (row: number, category: string) =>
+        rows()
+          [row]!.findAll("label")
+          .find((label) => label.text() === category)!
+          .get("input")
+          .setValue(true),
+      price: (row: number, price: string) => rows()[row]!.get('[data-testid="cf-custom-price-amount"]').setValue(price),
+      saved: () => wrapper.emitted("save")?.at(-1)?.[0],
+    };
+  };
+
+  it("saves a default price and a custom one for several categories", async () => {
+    const form = render();
+    await form.wrapper.get('[data-testid="cf-nom"]').setValue("Open");
+    expect(form.rows()).toHaveLength(0);
+    await form.wrapper.get('[data-testid="cf-prix"]').setValue("15");
+    await form.add();
+    await form.tick(0, "Sénior");
+    await form.tick(0, "Vétéran 1");
+    await form.price(0, "25");
+    await form.save();
+    expect(form.saved()).toMatchObject({ prix: 15, prix_categories: { SENIOR: 25, VETERAN_1: 25 } });
+  });
+
+  it("does not offer a category twice, nor another row once all are used", async () => {
+    const form = render({ id: 1, nom: "Open", prix: 15, prix_categories: { U11: 12, SENIOR: 25 } });
+    expect(form.categories(0)).toEqual(["U11", "U13", "U15", "U17", "U19", "Vétéran 1", "Vétéran 2"]);
+    expect(form.categories(1)).toEqual(["U13", "U15", "U17", "U19", "Sénior", "Vétéran 1", "Vétéran 2"]);
+    for (const category of ["U13", "U15", "U17", "U19", "Vétéran 1", "Vétéran 2"]) {
+      await form.tick(0, category);
+    }
+    expect(form.categories(1)).toEqual(["Sénior"]);
+    expect(form.wrapper.find('[data-testid="cf-add-custom-price"]').exists()).toBe(false);
+  });
+
+  it("refuses an incomplete row, then saves without it once removed", async () => {
+    const form = render({ id: 1, nom: "Open", prix: 15, prix_categories: { U11: 12, SENIOR: 25 } });
+    await form.price(0, "");
+    await form.save();
+    expect(form.rows()[0]!.get('[data-testid="cf-custom-price-error"]').text()).toBe("Indiquez un prix.");
+    expect(form.saved()).toBeUndefined();
+    await form.rows()[0]!.get('[data-testid="cf-remove-custom-price"]').trigger("click");
+    await form.save();
+    expect(form.saved()).toMatchObject({ prix: 15, prix_categories: { SENIOR: 25 } });
+  });
+});

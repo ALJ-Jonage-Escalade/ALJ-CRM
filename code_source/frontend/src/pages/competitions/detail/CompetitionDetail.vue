@@ -11,7 +11,6 @@ import UiDialog from "../../../components/ui/UiDialog.vue";
 import { useMediaQuery, useWideLayout, XL_LAYOUT_QUERY } from "../../../composables/media";
 import { CLIENT_KEY } from "../../../lib/client";
 import { createCompetitionsApi } from "../../../services/competitions";
-import { formatEuros } from "../../../lib/format";
 import {
   countLine,
   counts,
@@ -33,6 +32,7 @@ import {
   type Participant,
   type Row,
 } from "../competitions";
+import { hasCustomPrices, priceOf, pricesText, sectionPriceText } from "../prices";
 import { personName, type Judge } from "../../adherents/judges";
 import CompetitionActions from "./CompetitionActions.vue";
 import EmailForm from "./EmailForm.vue";
@@ -317,7 +317,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
         <p class="mt-0.5 text-xs text-slate-500 lg:mt-1 lg:text-[12.5px]" data-testid="detail-meta">
           🪪 {{ c.id_ffme || "—" }} · 📅 {{ periodText(c) }}
           <template v-if="deadlineOf(c)">· ⏳ Date limite : {{ formatDayText(deadlineOf(c)) }}</template>
-          · 💶 {{ formatEuros(c.prix) }}
+          {{ hasCustomPrices(c) ? "" : `· 💶 ${pricesText(c)}` }}
           <template v-if="c.lieu">· 📍 {{ c.lieu }}</template>
           <template v-if="isArchived(c)">· 📦 Archivée</template>
           <UiBadge
@@ -329,6 +329,9 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
           >
             {{ shownDiscipline(c) }}
           </UiBadge>
+        </p>
+        <p v-if="hasCustomPrices(c)" class="mt-0.5 text-xs text-slate-500 lg:mt-1 lg:text-[12.5px]" data-testid="detail-prices">
+          💶 {{ pricesText(c) }}
         </p>
         <p class="mt-0.5 text-xs text-slate-500 lg:mt-2 lg:flex lg:flex-wrap lg:items-center lg:gap-1.5" data-testid="detail-coaches">
           <template v-if="wide">
@@ -518,13 +521,14 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
           <tbody v-for="[section, list] in sections" :key="section" data-testid="participant-group">
             <tr class="border-t border-slate-200 bg-slate-100/70">
               <th :colspan="canWrite ? 6 : 5" class="px-2.5 py-1.5 text-xs font-bold text-slate-600 uppercase">
-                {{ section }} · {{ list.length }} compétiteur{{ plural(list.length) }}
+                {{ section }} · {{ list.length }} compétiteur{{ plural(list.length) }}{{ sectionPriceText(c, list) }}
               </th>
             </tr>
             <ParticipantRow
               v-for="r in list"
               :key="r.adherent_id ?? `${r.nom}-${r.prenom}`"
               :row="r"
+              :price="priceOf(c, r.categorie)"
               :contact="competitorContact(logView, r)"
               :online="online"
               :can-write="canWrite"
@@ -547,13 +551,14 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
       <template v-else>
         <div v-for="[section, list] in sections" :key="section" class="mb-3" data-testid="participant-group">
           <h3 class="mb-1.5 text-xs font-bold text-slate-600 uppercase">
-            {{ section }} · {{ list.length }} compétiteur{{ plural(list.length) }}
+            {{ section }} · {{ list.length }} compétiteur{{ plural(list.length) }}{{ sectionPriceText(c, list) }}
           </h3>
           <ul class="grid gap-2 xl:grid-cols-2">
             <ParticipantCard
               v-for="r in list"
               :key="r.adherent_id ?? `${r.nom}-${r.prenom}`"
               :row="r"
+              :price="priceOf(c, r.categorie)"
               :contact="competitorContact(logView, r)"
               :online="online"
               :can-write="canWrite"
@@ -588,7 +593,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
       <PaymentForm
         v-if="paying"
         :participant="paying"
-        :price="Number(c.prix ?? 0)"
+        :price="priceOf(c, paying.categorie)"
         :busy="writer.busy.value"
         @confirm="pay"
         @cancel="paying = null"

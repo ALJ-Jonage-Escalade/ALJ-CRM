@@ -20,7 +20,7 @@ from services.competitions.store import cached_competitions, competition_not_fou
 
 # Fields stored as given, outside the domain model (plan appendix B)
 PASS_THROUGH_FIELDS = ("lieu", "type")
-COMPETITION_FIELDS = ("nom", "id_ffme", "date_competition", "date_fin", "deadline", "prix", "statut",
+COMPETITION_FIELDS = ("nom", "id_ffme", "date_competition", "date_fin", "deadline", "prix", "prix_categories", "statut",
                       "url_resultats", "whatsapp_link")
 
 

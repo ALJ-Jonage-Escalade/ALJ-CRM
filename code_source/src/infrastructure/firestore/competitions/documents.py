@@ -92,6 +92,7 @@ class CompetitionDoc(TypedDict, total=False):
     date_fin: str
     deadline: str
     prix: float
+    prix_categories: dict[str, float]  # category code -> price, for the categories that do not pay `prix`
     statut: str
     lieu: Optional[str]  # pass-through fields of the office page, stored as given
     type: Optional[str]
@@ -203,6 +204,7 @@ def api_doc(doc: dict[str, Any], coaches: dict[int, str]) -> CompetitionDoc:
     # The stored fields as they are (no conversion): a Firestore document, shaped as CompetitionDoc by the writers
     out = cast(CompetitionDoc, {k: v for k, v in clean_doc(doc).items() if k not in LEGACY_COACH_SLOTS})
     out["deadline"] = str(doc.get("deadline") or "").strip() or default_deadline(str(doc.get("date_competition") or ""))
+    out["prix_categories"] = dict(doc.get("prix_categories") or {})
     out["coach_ids"] = coach_ids_of(doc)
     out["coaches"] = _coach_names(out["coach_ids"], coaches)
     out["judges"] = list(doc.get("judges") or [])
@@ -218,6 +220,7 @@ def comp_from_doc(doc: dict[str, Any]) -> Competition:
         "date_fin": doc.get("date_fin"),
         "deadline": doc.get("deadline"),
         "prix": doc.get("prix"),
+        "prix_categories": doc.get("prix_categories"),
         "statut": doc.get("statut"),
         "url_resultats": doc.get("url_resultats"),
         "resultats_synced_at": doc.get("resultats_synced_at"),
@@ -243,6 +246,7 @@ def build_comp_doc(doc: dict[str, Any] | None, comp: Competition) -> dict[str, A
         "date_fin": comp.date_fin or "",
         "deadline": (comp.deadline or "").strip(),
         "prix": float(comp.prix or 0.0),
+        "prix_categories": dict(comp.prix_categories),
         "statut": comp.statut,
         "url_resultats": comp.url_resultats or "",
         "resultats_synced_at": comp.resultats_synced_at or "",

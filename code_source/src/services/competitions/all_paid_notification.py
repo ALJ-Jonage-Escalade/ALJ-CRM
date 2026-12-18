@@ -13,6 +13,7 @@ from typing import List
 from domain.communications.club_emails import DEFAULT_SENDER_EMAIL
 from domain.communications.email_log import SYSTEM_AUTHOR
 from domain.competitions.models import Competition, Participant, PaymentStatus
+from domain.members.ffme_category import Category, category_label
 from infrastructure.firestore.app_settings import AppSettingsRepository
 from infrastructure.firestore.competitions import competitions, participants
 from infrastructure.mail.sender import EmailSender, MailError
@@ -73,31 +74,72 @@ def check_and_notify_all_paid(competition_id: int) -> bool:
     return True
 
 
+def _custom_prices_text(competition: Competition) -> str:
+    """Every price of the competition, categories of the same price together, youngest first:
+    "Défaut : 15.00 € · U11 : 12.00 € · Sénior, Vétéran 1 : 25.00 €"; "" when everyone pays the default price."""
+    labels_by_price: dict[float, list[str]] = {}
+    for category in Category:
+        if category in competition.prix_categories:
+            labels_by_price.setdefault(competition.prix_categories[category], []).append(category_label(category))
+    if not labels_by_price:
+        return ""
+    custom_prices = [f"{', '.join(labels)} : {price:.2f} €" for price, labels in labels_by_price.items()]
+    return " · ".join([f"Défaut : {competition.prix:.2f} €", *custom_prices])
+
+
+def _is_mismatch(competition: Competition, participant: Participant) -> bool:
+    """Whether a competitor who paid gave another amount than their price; never for a price of 0 €, which can mean
+    that none was entered. The Vue app has the same rule (frontend/src/pages/competitions/prices.ts isPaymentMismatch)."""
+    expected = competition.price_of(participant.categorie)
+    return expected > 0 and round(participant.montant_paye, 2) != round(expected, 2)
+
+
+def _amount_text(competition: Competition, participant: Participant) -> str:
+    """"25.00 €", or the paid and expected amounts when they differ: "15.00 € sur 25.00 €"."""
+    paid = f"{participant.montant_paye:.2f} €"
+    return f"{paid} sur {competition.price_of(participant.categorie):.2f} €" if _is_mismatch(competition, participant) else paid
+
+
+def _mismatch_warning(mismatch_count: int) -> str:
+    """Replaces "Tous les paiements sont complets" when some amounts differ."""
+    return f"{mismatch_count} paiement(s) d'un montant différent du tarif"
+
+
 def build_all_paid_email_html(competition: Competition, participants: List[Participant]) -> str:
     """HTML body of the 'all payments received' summary e-mail."""
     competition_name = html.escape(competition.nom or "Compétition")
     date_text = str(competition.date_competition or "")
     date_parts = date_text.split("-")
     date_display = "/".join(reversed(date_parts)) if len(date_parts) == 3 else date_text
-    price = float(competition.prix or 0.0)
+    custom_prices = _custom_prices_text(competition)
+    price_label = "Tarifs" if custom_prices else "Tarif inscription unitaire"
+    price_text = custom_prices or f"{competition.prix:.2f} €"
 
     rows_html = []
     total_collected = 0.0
     for p in participants:
-        amount = float(p.montant_paye or 0.0)
-        total_collected += amount
+        total_collected += p.montant_paye
+        amount_color = "#EA580C" if _is_mismatch(competition, p) else "#16A34A"
         rows_html.append(f"""
               <tr style="border-bottom:1px solid #E2E8F0;">
                 <td style="padding:10px 12px; font-weight:600; color:#1E293B;">{html.escape(str(p.nom or ""))} {html.escape(str(p.prenom or ""))}</td>
                 <td style="padding:10px 12px; font-family:monospace; color:#475569;">{html.escape(str(p.num_licence or "") or '—')}</td>
                 <td style="padding:10px 12px; color:#475569; font-size:12px;">{html.escape(str(p.date_synchro_helloasso or "") or '—')}</td>
                 <td style="padding:10px 12px; font-family:monospace; font-size:12px; color:#64748B;">{html.escape(str(p.commande_helloasso or "") or '—')}</td>
-                <td style="padding:10px 12px; text-align:right; font-weight:700; color:#16A34A;">{amount:.2f} €</td>
+                <td style="padding:10px 12px; text-align:right; font-weight:700; color:{amount_color};">{_amount_text(competition, p)}</td>
               </tr>
             """)
 
     table_rows = "".join(rows_html)
     participant_count = len(participants)
+    mismatch_count = sum(_is_mismatch(competition, p) for p in participants)
+    if mismatch_count:
+        conclusion_style = "background:#FFF7ED; border:1px solid #FED7AA; color:#9A3412;"
+        conclusion = f"⚠️ <b>{_mismatch_warning(mismatch_count)}</b>, en orange ci-dessus : à vérifier avant l'inscription définitive auprès de la FFME."
+    else:
+        conclusion_style = "background:#ECFDF5; border:1px solid #A7F3D0; color:#065F46;"
+        conclusion = ("✅ <b>Tous les paiements sont complets.</b> L'inscription définitive du groupe auprès de la FFME "
+                      "peut être effectuée en toute sérénité.")
 
     return f"""<!DOCTYPE html>
 <html lang="fr">
@@ -136,8 +178,8 @@ def build_all_paid_email_html(competition: Competition, participants: List[Parti
             <td style="padding:4px 0; text-align:right; font-weight:700; color:#16A34A;">{participant_count} athlète(s)</td>
           </tr>
           <tr>
-            <td style="padding:4px 0; color:#64748B;">💶 Tarif inscription unitaire :</td>
-            <td style="padding:4px 0; text-align:right; font-weight:600; color:#1E293B;">{price:.2f} €</td>
+            <td style="padding:4px 0; color:#64748B;">💶 {price_label} :</td>
+            <td style="padding:4px 0; text-align:right; font-weight:600; color:#1E293B;">{price_text}</td>
           </tr>
           <tr style="border-top:1px solid #E2E8F0;">
             <td style="padding:8px 0 4px; font-weight:700; color:#1E293B;">💰 Montant total perçu :</td>
@@ -165,8 +207,8 @@ def build_all_paid_email_html(competition: Competition, participants: List[Parti
         </table>
       </div>
 
-      <div style="margin-top:20px; padding:12px 16px; background:#ECFDF5; border:1px solid #A7F3D0; border-radius:8px; font-size:12.5px; color:#065F46;">
-        ✅ <b>Tous les paiements sont complets.</b> L'inscription définitive du groupe auprès de la FFME peut être effectuée en toute sérénité.
+      <div style="margin-top:20px; padding:12px 16px; border-radius:8px; font-size:12.5px; {conclusion_style}">
+        {conclusion}
       </div>
     </div>
 
@@ -193,15 +235,20 @@ def build_all_paid_email_text(competition: Competition, participants: List[Parti
         f"Date de l'épreuve : {competition.date_competition or 'Non renseignée'}",
         f"Nombre de compétiteurs : {len(participants)}",
         f"Total collecté : {total_collected:.2f} €",
-        "",
-        "Liste des compétiteurs :",
     ]
+    custom_prices = _custom_prices_text(competition)
+    if custom_prices:
+        lines.append(f"Tarifs : {custom_prices}")
+    lines.extend(["", "Liste des compétiteurs :"])
     for p in participants:
         licence = str(p.num_licence or "") or "—"
         order = str(p.commande_helloasso or "") or "—"
-        lines.append(f" - {p.nom or ''} {p.prenom or ''} (Licence : {licence}) : {float(p.montant_paye or 0.0):.2f} € [Commande : {order}]")
-    lines.extend([
-        "",
-        "Tous les paiements sont complets. L'inscription définitive auprès de la FFME peut être effectuée.",
-    ])
+        lines.append(f" - {p.nom or ''} {p.prenom or ''} (Licence : {licence}) : {_amount_text(competition, p)} [Commande : {order}]"
+                     f"{' ⚠️' if _is_mismatch(competition, p) else ''}")
+    mismatch_count = sum(_is_mismatch(competition, p) for p in participants)
+    if mismatch_count:
+        conclusion = f"⚠️ {_mismatch_warning(mismatch_count)} : à vérifier avant l'inscription définitive auprès de la FFME."
+    else:
+        conclusion = "Tous les paiements sont complets. L'inscription définitive auprès de la FFME peut être effectuée."
+    lines.extend(["", conclusion])
     return "\n".join(lines)

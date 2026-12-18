@@ -2160,9 +2160,17 @@ export interface components {
             deadline?: string;
             /**
              * Prix
+             * @description Price in euros of the categories without one of their own
              * @default 0
              */
             prix?: number;
+            /**
+             * Prix Categories
+             * @description Price in euros of some categories, instead of prix
+             */
+            prix_categories?: {
+                [key: string]: number;
+            };
             /**
              * Statut
              * @description en_preparation, en_cours or close (archived)
@@ -2234,6 +2242,10 @@ export interface components {
              * @default 0
              */
             prix?: number;
+            /** Prix Categories */
+            prix_categories?: {
+                [key: string]: number;
+            };
             /**
              * Statut
              * @default en_preparation
@@ -2502,6 +2514,13 @@ export interface components {
             deadline?: string | null;
             /** Prix */
             prix?: number | null;
+            /**
+             * Prix Categories
+             * @description Replaces all the category prices; {} removes them
+             */
+            prix_categories?: {
+                [key: string]: number;
+            } | null;
             /** Statut */
             statut?: string | null;
             /** Coach Ids */
