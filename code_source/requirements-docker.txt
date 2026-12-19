@@ -37,7 +37,7 @@ email-validator==2.4.0
     # via alj-escalade-manager
 et-xmlfile==2.0.0
     # via openpyxl
-fastapi==0.168.0
+fastapi==0.168.1
     # via alj-escalade-manager
 fonttools==4.69.1
     # via weasyprint
@@ -100,9 +100,9 @@ typing-inspection==0.4.5
     # via
     #   fastapi
     #   pydantic
-urllib3==2.8.0
+urllib3==2.8.1
     # via requests
-uvicorn==0.56.0
+uvicorn==0.58.0
     # via alj-escalade-manager
 weasyprint==70.0
     # via alj-escalade-manager
