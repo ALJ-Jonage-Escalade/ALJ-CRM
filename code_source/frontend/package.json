@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@firebase/app": "0.16.8",
-    "@firebase/auth": "1.13.12",
+    "@firebase/auth": "1.13.13",
     "@tanstack/vue-table": "9.3.1",
     "chart.js": "4.6.3",
     "leaflet": "1.9.4",
@@ -49,15 +49,15 @@
     "eslint": "10.17.0",
     "eslint-plugin-vue": "10.13.0",
     "fake-indexeddb": "6.2.9",
-    "jsdom": "31.2.0",
+    "jsdom": "31.3.0",
     "openapi-typescript": "7.13.0",
-    "prettier": "3.10.2",
+    "prettier": "3.10.3",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
-    "vite": "8.4.2",
+    "vite": "8.4.4",
     "vite-plugin-pwa": "2.0.0",
     "vitest": "5.1.2",
-    "vue-tsc": "3.4.1"
+    "vue-tsc": "3.4.2"
   },
   "allowScripts": {
     "@firebase/util": false
