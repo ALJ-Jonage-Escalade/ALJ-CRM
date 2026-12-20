@@ -18,13 +18,7 @@ function select(judge: Judge): void {
 
 <template>
   <div>
-    <button
-      v-if="judges.length"
-      type="button"
-      data-testid="judges-to-check"
-      class="cursor-pointer text-xs text-accent underline"
-      @click="open = true"
-    >
+    <button type="button" data-testid="judges-to-check" class="cursor-pointer text-xs text-accent underline" @click="open = true">
       {{ judges.length }} juge{{ plural(judges.length) }} {{ plural(judges.length, "ont", "a") }} des enfants possibles à vérifier
     </button>
     <UiDialog v-model:open="open" title="⚖️ Enfants possibles à vérifier" data-testid="judges-to-check-dialog">

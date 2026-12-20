@@ -1202,26 +1202,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/judges/{judge_id}/reference-child": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set Reference Child
-         * @description Chooses which linked child gives a parent judge their address. 404 for a member judge, 409 for a child not linked.
-         */
-        put: operations["set_reference_child_api_judges__judge_id__reference_child_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/competitions/{competition_id}/judges": {
         parameters: {
             query?: never;
@@ -5447,11 +5427,6 @@ export interface components {
              */
             truncated: boolean;
         };
-        /** ReferenceChildIn */
-        ReferenceChildIn: {
-            /** User Id */
-            user_id: number;
-        };
         /**
          * ResultsFetchRequest
          * @description url: MyCompet results page or number given by the coach ("": the stored one, else a search); club: name
@@ -9140,59 +9115,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiErrorBody"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorBody"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    set_reference_child_api_judges__judge_id__reference_child_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                judge_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReferenceChildIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JudgeDone"];
                 };
             };
             /** @description Not Found */

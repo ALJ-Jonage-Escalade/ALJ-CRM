@@ -136,10 +136,6 @@ class ChildStatusIn(RequestBody):
     status: Literal["linked", "dismissed"] = Field(description="dismissed: not their child, or not linked any more")
 
 
-class ReferenceChildIn(RequestBody):
-    user_id: int
-
-
 class ParentIdentityIn(RequestBody):
     """A parent being added, "" for what is not typed yet. In a body, never in the URL: personal details."""
     last_name: str

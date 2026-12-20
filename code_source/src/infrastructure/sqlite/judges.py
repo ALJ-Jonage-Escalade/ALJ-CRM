@@ -170,14 +170,6 @@ class JudgeRepository:
             _set_child(conn, judge_id, user_id, status)
 
     @classmethod
-    def set_reference_child(cls, judge_id: int, former_child_id: int, child_id: int) -> None:
-        """Swaps the reference child of a parent judge; the former one stays linked."""
-        now = datetime.datetime.now().isoformat(timespec="seconds")
-        with SqliteDatabase.transaction() as conn:
-            _set_child(conn, judge_id, former_child_id, "linked")
-            conn.execute("UPDATE judges SET user_id = ?, updated_at = ? WHERE id = ?", (child_id, now, judge_id))
-
-    @classmethod
     def add_member(cls, user_id: int) -> None:
         """Conflict when this member is already a judge."""
         with SqliteDatabase.transaction() as conn:

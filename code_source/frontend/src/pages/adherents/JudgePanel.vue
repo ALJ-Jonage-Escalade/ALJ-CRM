@@ -31,7 +31,6 @@ const emit = defineEmits<{
   unlinkChild: [child: JudgeChild];
   linkPossible: [child: SuggestedChild];
   dismissPossible: [child: SuggestedChild];
-  chooseReference: [child: JudgeChild];
 }>();
 
 const open = ref(true);
@@ -106,22 +105,16 @@ const term = "text-[11.5px] font-semibold text-slate-500 uppercase";
         <dd v-for="child in judge.children" :key="child.user_id" class="flex flex-wrap items-center gap-x-2" data-testid="judge-child">
           <RouterLink :to="recordLink(child)" class="text-accent" title="Ouvrir la fiche de l'enfant">{{ personName(child) }}</RouterLink>
           <span v-if="child.is_reference" class="text-xs text-slate-500" title="L'adresse du juge est celle de cet enfant">adresse</span>
-          <template v-else-if="admin">
-            <button
-              v-if="judge.type === 'PARENT'"
-              type="button"
-              data-testid="child-reference"
-              title="Prendre l'adresse de cet enfant pour le juge"
-              :disabled="saving"
-              :class="childAction"
-              @click="emit('chooseReference', child)"
-            >
-              Utiliser son adresse
-            </button>
-            <button type="button" data-testid="child-unlink" :disabled="saving" :class="childAction" @click="emit('unlinkChild', child)">
-              Délier
-            </button>
-          </template>
+          <button
+            v-else-if="admin"
+            type="button"
+            data-testid="child-unlink"
+            :disabled="saving"
+            :class="childAction"
+            @click="emit('unlinkChild', child)"
+          >
+            Délier
+          </button>
         </dd>
         <dd v-if="!judge.children.length" class="text-slate-500">Aucun enfant lié</dd>
         <dd

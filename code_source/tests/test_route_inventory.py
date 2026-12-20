@@ -84,7 +84,6 @@ EXPECTED_ROUTES: dict[tuple[str, str], Optional[Role]] = {
     ("PATCH", "/api/judges/{judge_id}"): Role.ADMIN,
     ("PUT", "/api/judges/{judge_id}/diplomas"): Role.ADMIN,
     ("PUT", "/api/judges/{judge_id}/children/{user_id}"): Role.ADMIN,
-    ("PUT", "/api/judges/{judge_id}/reference-child"): Role.ADMIN,
     ("DELETE", "/api/judges/{judge_id}"): Role.ADMIN,
     ("GET", "/api/keys"): Role.COACH,
     ("POST", "/api/keys"): Role.ADMIN,

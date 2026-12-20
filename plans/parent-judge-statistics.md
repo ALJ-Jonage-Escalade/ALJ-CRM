@@ -10,7 +10,7 @@ judge to none, so the links between judges and children come first.
 ## User stories
 
 1. As an admin, I link a judge (member or parent) to several children, and unlink them.
-2. As an admin, I choose which linked child gives a parent judge's address.
+2. *(Dropped after review: little use.)* As an admin, I choose which linked child gives a parent judge's address.
 3. As a coach, I compare, for this season, the competitions a judge judged and those their children entered.
 4. As a coach, I see when another judge shares the same children.
 5. As a coach, I see the detail behind the figures, past seasons included.
@@ -32,7 +32,7 @@ judge to none, so the links between judges and children come first.
 | D8 | **Counted per judge**, never by family. « avec DUPONT Paul » is shown when another judge is linked to one of the same children |
 | D9 | **A link is always confirmed by an admin**: contacts are free text and can be a grandparent or a neighbour |
 | D10 | **A dismissed suggestion is remembered**, else the « à vérifier » count never reaches zero. Unlinking a child dismisses the pair. A dismissed child can still be linked by hand |
-| D11 | **A parent judge keeps a reference child** (`judges.user_id`): address, season, link to the record. Always linked, can't be unlinked; choosing another linked child swaps the two |
+| D11 | **A parent judge keeps a reference child** (`judges.user_id`): address, season, link to the record. Always linked, can't be unlinked. It is the child chosen when the judge is added, and does not change |
 
 ## Architectural decisions
 
@@ -58,7 +58,6 @@ Durable decisions that apply across all phases:
 - **Routes** (Pydantic `response_model`, regenerated API contract, route inventory):
   - `GET /api/judges` (coach): each judge also has their children, the judges sharing them, and the children's competitions by season
   - `PUT /api/judges/{judge_id}/children/{user_id}` (admin), body `{status}`: links or dismisses a child
-  - `PUT /api/judges/{judge_id}/reference-child` (admin), body `{user_id}`: one of the linked children of a parent judge
   - `GET /api/judges/child-suggestions` (admin, **reads included**: to declare as such, the reads of `/api/judges` being open
     to coaches): suggestions for every judge
   - `POST /api/judges/child-suggestions` (admin), body: the name, phone and e-mail of a parent being added (personal
@@ -79,7 +78,7 @@ count, a judging quota, links created without confirmation.
 ### What to build
 
 The panel of any judge gets an « Enfants » section: the linked children, each opening their record. An admin adds a child by
-searching the members, unlinks one, and for a parent chooses the reference child (marked « adresse »).
+searching the members, and unlinks one. A parent's reference child is marked « adresse ».
 
 Under the list of judges, the « Statistiques des juges parents » table:
 
@@ -105,8 +104,8 @@ The development seed gets siblings, a couple of judges and a member judge with c
 - [ ] A judge whose children entered nothing shows 0; the largest shortfall comes first
 - [ ] Two judges sharing a child each show « avec … » and their own count
 - [ ] The panel shows past seasons, and the children entered in each competition
-- [ ] Unlinking the reference child is refused; choosing another one keeps both linked and changes the address
-- [ ] Unknown judge or child → 404; a member can't be their own child; a reference child who isn't linked is refused
+- [ ] Unlinking the reference child is refused
+- [ ] Unknown judge or child → 404; a member can't be their own child
 - [ ] Deleting a judge deletes their links; the links survive a cache rebuild from Firestore
 - [ ] A coach reads but gets 403 on writes; readonly gets 403
 - [ ] Competitions unreadable → 503
@@ -131,8 +130,8 @@ Adding a parent judge lists the children found once the parent's details are kno
 Saving creates the judge and the ticked links together.
 
 Later, an admin sees « 1 enfant possible » on the judge's row, and in the panel « Enfant possible : Tom DUPONT (même
-téléphone) » with « Lier » and « Ignorer ». Under the statistics table, « 3 juges ont des enfants possibles à vérifier » opens the list
-of these judges: a member judge without any link is not in the table, so they would go unnoticed.
+téléphone) » with « Lier » and « Ignorer ». Above the judges table, « 3 juges ont des enfants possibles à vérifier » opens the list
+of these judges: a member judge without any link is not in the statistics table, so they would go unnoticed.
 
 ### Acceptance criteria
 

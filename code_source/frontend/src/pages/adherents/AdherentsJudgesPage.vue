@@ -154,9 +154,6 @@ const dismissPossible = (judge: Judge, child: SuggestedChild): Promise<void> =>
   );
 const unlinkChild = (judge: Judge, child: JudgeChild): Promise<void> =>
   save(() => judgesApi.setChild(judge.id, child.user_id, "dismissed"), `Enfant délié de ${personName(judge)} : ${personName(child)}.`);
-const chooseReference = (judge: Judge, child: JudgeChild): Promise<void> =>
-  save(() => judgesApi.setReferenceChild(judge.id, child.user_id), `Adresse de ${personName(judge)} : celle de ${personName(child)}.`);
-
 async function remove(judge: Judge): Promise<void> {
   const ok = await dialogs.confirm({
     title: "Retirer ce juge ?",
@@ -221,6 +218,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs
 
     <div class="flex flex-col gap-3 lg:flex-row lg:items-start">
       <div class="min-w-0 flex-1">
+        <JudgesToCheck v-if="toCheck.length" class="mb-2" :judges="toCheck" @select="(judgeId) => (selectedId = judgeId)" />
         <DataTable
           :selected-key="selectedId === null ? undefined : String(selectedId)"
           :on-row-click="(j: Judge) => (selectedId = j.id)"
@@ -262,7 +260,6 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs
           :selected-id="selectedId"
           @select="(judgeId) => (selectedId = judgeId)"
         />
-        <JudgesToCheck class="mt-2" :judges="toCheck" @select="(judgeId) => (selectedId = judgeId)" />
       </div>
       <JudgePanel
         v-if="selected"
@@ -277,7 +274,6 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs
         @remove="remove(selected)"
         @add-child="addingChild = true"
         @unlink-child="(child) => selected && unlinkChild(selected, child)"
-        @choose-reference="(child) => selected && chooseReference(selected, child)"
         @link-possible="(child) => selected && linkChild(selected, child.user_id, personName(child))"
         @dismiss-possible="(child) => selected && dismissPossible(selected, child)"
       />

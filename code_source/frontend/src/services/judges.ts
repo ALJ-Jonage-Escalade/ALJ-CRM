@@ -28,9 +28,6 @@ export function createJudgesApi(client: ApiClient) {
           body: { status },
         }),
       ),
-    /** The linked child who gives a parent judge their address. */
-    setReferenceChild: (judgeId: number, childId: number) =>
-      unwrap(client.PUT("/api/judges/{judge_id}/reference-child", { params: { path: { judge_id: judgeId } }, body: { user_id: childId } })),
     remove: (judgeId: number) => unwrap(client.DELETE("/api/judges/{judge_id}", { params: { path: { judge_id: judgeId } } })),
   };
 }

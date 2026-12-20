@@ -176,33 +176,6 @@ class TestLinkedChildren(JudgeChildrenTestCase):
         self.assertEqual((r.status_code, r.json()["code"]), (409, "reference_child"))
         self.assertEqual(self.children(marie), [lea])
 
-    def set_reference(self, judge_id: int, user_id: int) -> Any:  # Any: the test client's response
-        return self.client.put(f"/api/judges/{judge_id}/reference-child", json={"user_id": user_id})
-
-    def test_choosing_another_reference_child_keeps_both_and_changes_the_address(self) -> None:
-        lea, tom = self.member("Léa"), self.member("Tom")
-        MemberRepository.update_member_fields(user_id=tom, fields={"address": "12 rue des Lilas"})
-        marie = self.parent_judge(lea)
-        self.set_child(marie, tom)
-        r = self.set_reference(marie, tom)
-        self.assertEqual(r.status_code, 200, r.text)
-        judge = self.judge(marie)
-        self.assertEqual([(child["user_id"], child["is_reference"]) for child in judge["children"]], [(lea, False), (tom, True)])
-        self.assertEqual((judge["user_id"], judge["child_name"]), (tom, "DUPONT Tom"))
-        self.assertIn("12 rue des Lilas", judge["address"])
-        self.assertEqual(self.set_child(marie, lea, "dismissed").status_code, 200)  # the former reference can now be unlinked
-        self.assertEqual(self.children(marie), [tom])
-
-    def test_the_reference_is_a_linked_child_of_a_parent_judge(self) -> None:
-        lea, tom, paul = self.member("Léa"), self.member("Tom"), self.member("Paul")
-        marie, member_judge = self.parent_judge(lea), self.member_judge(paul, "Paul")
-        r = self.set_reference(marie, tom)
-        self.assertEqual((r.status_code, r.json()["code"]), (409, "child_not_linked"))
-        self.set_child(member_judge, tom)
-        self.assertEqual(self.set_reference(member_judge, tom).status_code, 404)
-        self.assertEqual(self.set_reference(999, tom).status_code, 404)
-        self.assertEqual(self.judge(marie)["user_id"], lea)
-
     def test_deleting_a_judge_deletes_their_links(self) -> None:
         paul, lea = self.member("Paul"), self.member("Léa")
         self.set_child(self.member_judge(paul, "Paul"), lea)

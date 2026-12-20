@@ -8,7 +8,7 @@ from fastapi import APIRouter
 
 from api.judges.schemas import (
     ChildStatusIn, ChildSuggestions, JudgeDone, JudgeIn, JudgeList, MemberDiplomasIn, MemberJudgeIn, ParentFields,
-    ParentIdentityIn, ParentSuggestions, ReferenceChildIn,
+    ParentIdentityIn, ParentSuggestions,
 )
 from api.responses import STORAGE_ERRORS, SUCCESS, error_responses
 from domain.judges.qualifications import ParentQualification, Qualification
@@ -73,13 +73,6 @@ def set_member_diplomas(judge_id: int, body: MemberDiplomasIn) -> Dict[str, str]
 def set_judge_child(judge_id: int, user_id: int, body: ChildStatusIn) -> Dict[str, str]:
     """Links a member as a child of the judge, or dismisses them. 409 to dismiss the reference child of a parent judge."""
     JudgeService.set_child(judge_id, user_id, body.status)
-    return SUCCESS
-
-
-@router.put("/api/judges/{judge_id}/reference-child", response_model=JudgeDone, responses=error_responses(404, 409))
-def set_reference_child(judge_id: int, body: ReferenceChildIn) -> Dict[str, str]:
-    """Chooses which linked child gives a parent judge their address. 404 for a member judge, 409 for a child not linked."""
-    JudgeService.set_reference_child(judge_id, body.user_id)
     return SUCCESS
 
 

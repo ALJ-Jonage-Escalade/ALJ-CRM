@@ -4363,76 +4363,6 @@
         }
       }
     },
-    "/api/judges/{judge_id}/reference-child": {
-      "put": {
-        "summary": "Set Reference Child",
-        "description": "Chooses which linked child gives a parent judge their address. 404 for a member judge, 409 for a child not linked.",
-        "operationId": "set_reference_child_api_judges__judge_id__reference_child_put",
-        "parameters": [
-          {
-            "name": "judge_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Judge Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReferenceChildIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JudgeDone"
-                }
-              }
-            }
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorBody"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorBody"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/competitions/{competition_id}/judges": {
       "put": {
         "summary": "Set Competition Judges",
@@ -13592,20 +13522,6 @@
         ],
         "title": "RecentEmailLog",
         "description": "The latest sends of the whole app, newest first (Communications › Historique des envois)."
-      },
-      "ReferenceChildIn": {
-        "properties": {
-          "user_id": {
-            "type": "integer",
-            "title": "User Id"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "user_id"
-        ],
-        "title": "ReferenceChildIn"
       },
       "ResultsFetchRequest": {
         "properties": {

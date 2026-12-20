@@ -422,7 +422,7 @@ describe("AdherentsJudgesPage", () => {
         "date inconnue · Open de Lyon Fred · non jugée",
         "07/03/2026 · Coupe du Rhône · Bloc Ginny · non jugée",
       ]);
-      expect([byId("child-add"), byId("child-unlink"), byId("child-reference")]).toEqual([null, null, null]); // a coach only reads
+      expect([byId("child-add"), byId("child-unlink")]).toEqual([null, null]); // a coach only reads
     });
   });
 
@@ -440,26 +440,15 @@ describe("AdherentsJudgesPage", () => {
       expect(byId("judge-panel")).not.toBeNull();
     });
 
-    it("unlinks a child and changes the one who gives a parent's address", async () => {
+    it("unlinks a child, except the one who gives a parent's address", async () => {
       const amos: Judge = { ...PARENT, children: [...PARENT.children, child(201, "Ginny")] };
       const { byId, all, click, writes } = await render("admin", [amos]);
       await click(all("data-row")[0]);
-      const [cedric, ginny] = all("judge-child");
+      const [cedric] = all("judge-child");
       expect(cedric!.textContent).toContain("adresse");
       expect(cedric!.querySelector("button")).toBeNull(); // the reference child can't be unlinked
-      await click(ginny!.querySelector<HTMLElement>('[data-testid="child-reference"]'));
       await click(byId("child-unlink"));
-      expect(writes()).toEqual([
-        { method: "PUT", path: "/api/judges/4/reference-child", body: { user_id: 201 } },
-        { method: "PUT", path: "/api/judges/4/children/201", body: { status: "dismissed" } },
-      ]);
-    });
-
-    it("has no address to choose for a member judge", async () => {
-      const { byId, all, click } = await render("admin", [MOLLY]);
-      await click(all("data-row")[0]);
-      expect(all("child-unlink")).toHaveLength(2);
-      expect(byId("child-reference")).toBeNull();
+      expect(writes()).toEqual([{ method: "PUT", path: "/api/judges/4/children/201", body: { status: "dismissed" } }]);
     });
   });
 
@@ -486,9 +475,11 @@ describe("AdherentsJudgesPage", () => {
       ]);
     });
 
-    it("are all reached from the line under the statistics, judges without any link included", async () => {
+    it("are all reached from the line above the judges table, judges without any link included", async () => {
       const { byId, all, click } = await render("admin", [...JUDGES, MOLLY], { stored });
       expect(text(byId("judges-to-check"))).toBe("2 juges ont des enfants possibles à vérifier");
+      const table = byId("pane-juges")!.querySelector("table")!;
+      expect(byId("judges-to-check")!.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       await click(byId("judges-to-check"));
       expect(all("judge-to-check").map(text)).toEqual(["POTTER Harry · 2 enfants possibles", "WEASLEY Molly · 1 enfant possible"]);
       await click(all("judge-to-check")[0]);

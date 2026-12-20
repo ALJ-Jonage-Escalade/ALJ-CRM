@@ -149,18 +149,8 @@ class JudgeService:
             if judge["type"] == "MEMBER":
                 raise InvalidRequest("Un juge ne peut pas être son propre enfant.")
             if status == "dismissed":
-                raise Conflict("Cet enfant donne l'adresse du juge : choisissez d'abord un autre enfant pour l'adresse.", "reference_child")
+                raise Conflict("Cet enfant donne l'adresse du juge : il ne peut pas être délié.", "reference_child")
         JudgeRepository.set_child(judge_id, user_id, status)
-
-    @staticmethod
-    def set_reference_child(judge_id: int, user_id: int) -> None:
-        """The linked child who gives a parent judge their address."""
-        judge = JudgeRepository.get_link(judge_id)
-        if judge is None or judge["type"] != "PARENT":
-            raise NotFound("Parent juge introuvable.")
-        if not any((child["judge_id"], child["user_id"]) == (judge_id, user_id) for child in JudgeRepository.list_children()):
-            raise Conflict("Cet enfant n'est pas lié au juge : liez-le d'abord.", "child_not_linked")
-        JudgeRepository.set_reference_child(judge_id, judge["user_id"], user_id)
 
     @staticmethod
     def remove(judge_id: int) -> None:
