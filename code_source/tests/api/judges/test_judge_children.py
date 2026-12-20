@@ -25,10 +25,13 @@ class JudgeChildrenTestCase(MemberDbTestCase, ApiTestCase):
         return next(row["user_id"] for row in MemberRepository.list_member_rows("2026-2027")
                     if (row["first_name"], row["last_name"]) == (first_name, last_name))
 
-    def parent_judge(self, child_id: int, first_name: str = "Marie") -> int:
-        r = self.client.post("/api/judges", json={
+    def add_parent(self, child_id: int, first_name: str = "Marie", **fields: Any) -> Any:  # Any: JSON values, the test client's response
+        return self.client.post("/api/judges", json={
             "type": "PARENT", "user_id": child_id, "last_name": "DUPONT", "first_name": first_name,
-            "email": "parent@test.com", "phone": "", "licence": "", "qualifications": []})
+            "email": "parent@test.com", "phone": "", "licence": "", "qualifications": [], **fields})
+
+    def parent_judge(self, child_id: int, first_name: str = "Marie") -> int:
+        r = self.add_parent(child_id, first_name)
         self.assertEqual(r.status_code, 201, r.text)
         return self.judge_named(first_name)["id"]
 
@@ -206,3 +209,96 @@ class TestLinkedChildren(JudgeChildrenTestCase):
         self.client.delete(f"/api/judges/{self.judge_named('Paul')['id']}")
         with SqliteDatabase.connect() as conn:  # the links of a deleted judge show nowhere in the API
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM judge_children").fetchone()[0], 0)
+
+
+class TestChildSuggestions(JudgeChildrenTestCase):
+    """Members who may be children of a judge, from their emergency contacts and payers."""
+
+    def set_contacts(self, user_id: int, *contacts: tuple[str, str]) -> None:
+        """The emergency contacts of a member: name and phone of each."""
+        MemberRepository.update_member_fields(user_id=user_id, fields={
+            "emergency_contacts": [{"name": name, "phone": phone} for name, phone in contacts]})
+
+    def suggested(self, judge_id: int) -> list[tuple[int, str]]:
+        """User id and match of the children suggested for a stored judge."""
+        r = self.client.get("/api/judges/child-suggestions")
+        self.assertEqual(r.status_code, 200, r.text)
+        return [(child["user_id"], child["match"]) for judge in r.json()["judges"] if judge["judge_id"] == judge_id
+                for child in judge["children"]]
+
+    def test_a_member_with_the_judge_s_phone_as_a_contact_is_suggested(self) -> None:
+        paul, tom = self.member("Paul"), self.member("Tom")
+        MemberRepository.update_member_fields(user_id=paul, fields={"phone": "06 12 34 56 78"})
+        self.set_contacts(tom, ("Papa", "+33612345678"))
+        judge_id = self.member_judge(paul, "Paul")
+        self.assertEqual(self.client.get("/api/judges/child-suggestions").json(), {"judges": [{"judge_id": judge_id, "children": [
+            {"user_id": tom, "last_name": "DUPONT", "first_name": "Tom", "season": "2026-2027", "match": "phone"}]}]})
+
+    def test_a_payer_s_email_and_a_name_in_any_order_match_too(self) -> None:
+        paul, lea, tom = self.member("Paul"), self.member("Léa"), self.member("Tom")
+        self.set_contacts(tom, ("dupont PÀUL", "06 99 99 99 99"))
+        judge_id = self.member_judge(paul, "Paul")
+        # Léa's payer is dupont-léa@test.com (seed): the address of the judge, whatever the case
+        MemberRepository.update_member_fields(user_id=paul, fields={"email_primary": "DUPONT-LÉA@test.com"})
+        self.assertEqual(self.suggested(judge_id), [(lea, "email"), (tom, "name")])
+
+    def test_nothing_known_never_matches(self) -> None:
+        paul, tom = self.member("Paul"), self.member("Tom")
+        MemberRepository.update_member_fields(user_id=paul, fields={"phone": "", "email_primary": ""})
+        self.set_contacts(tom, ("", "06 99 99 99 99"), ("Mamie", ""))
+        self.member_judge(paul, "Paul")
+        self.assertEqual(self.client.get("/api/judges/child-suggestions").json(), {"judges": []})
+
+    def test_a_child_is_suggested_once_with_the_strongest_match_strong_matches_first(self) -> None:
+        paul, lea, tom = self.member("Paul"), self.member("Léa"), self.member("Tom")
+        self.seed("last-season", "Tom", "DUPONT", "Loisir", season="2025-2026")
+        MemberRepository.update_member_fields(user_id=paul, fields={"phone": "0612345678"})
+        self.set_contacts(lea, ("Paul Dupont", ""))
+        self.set_contacts(tom, ("Paul Dupont", ""), ("Papa", "0033 6 12 34 56 78"))
+        self.assertEqual(self.suggested(self.member_judge(paul, "Paul")), [(tom, "phone"), (lea, "name")])
+
+    def test_the_judge_and_the_children_linked_or_dismissed_are_not_suggested(self) -> None:
+        paul, lea, tom, hugo = self.member("Paul"), self.member("Léa"), self.member("Tom"), self.member("Hugo")
+        for user_id in (paul, lea, tom, hugo):  # Paul too: their own contact
+            self.set_contacts(user_id, ("Paul Dupont", ""))
+        judge_id = self.member_judge(paul, "Paul")
+        self.assertEqual(self.suggested(judge_id), [(hugo, "name"), (lea, "name"), (tom, "name")])
+        self.set_child(judge_id, lea)
+        self.set_child(judge_id, tom, "dismissed")
+        self.assertEqual(self.suggested(judge_id), [(hugo, "name")])
+        self.set_child(judge_id, lea, "dismissed")  # unlinked: not suggested again
+        self.assertEqual(self.suggested(judge_id), [(hugo, "name")])
+
+    def test_a_sibling_who_joins_later_is_suggested_to_a_parent_judge(self) -> None:
+        lea = self.member("Léa")
+        self.set_contacts(lea, ("DUPONT Marie", ""))
+        marie = self.parent_judge(lea)
+        self.assertEqual(self.suggested(marie), [])  # Léa is linked: their reference child
+        tom = self.member("Tom")
+        self.set_contacts(tom, ("Marie Dupont", ""))
+        self.assertEqual(self.suggested(marie), [(tom, "name")])
+
+    def test_the_children_of_a_parent_being_added_are_suggested(self) -> None:
+        lea, tom = self.member("Léa"), self.member("Tom")
+        self.set_contacts(lea, ("DUPONT Marie", ""))
+        self.set_contacts(tom, ("Maman", "+33 6 12 34 56 78"))
+        r = self.client.post("/api/judges/child-suggestions", json={
+            "last_name": "Dupont", "first_name": "Marie", "phone": "0612345678", "email": ""})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([(child["user_id"], child["match"]) for child in r.json()["children"]], [(tom, "phone"), (lea, "name")])
+
+
+class TestAddingAParentWithChildren(JudgeChildrenTestCase):
+
+    def test_the_chosen_children_are_linked_with_the_judge(self) -> None:
+        lea, tom, hugo = self.member("Léa"), self.member("Tom"), self.member("Hugo")
+        r = self.add_parent(lea, other_child_ids=[hugo, tom])
+        self.assertEqual(r.status_code, 201, r.text)
+        judge = self.judge_named("Marie")
+        self.assertEqual([(child["user_id"], child["is_reference"]) for child in judge["children"]],
+                         [(hugo, False), (lea, True), (tom, False)])
+
+    def test_nothing_is_created_when_a_child_is_unknown(self) -> None:
+        lea, tom = self.member("Léa"), self.member("Tom")
+        self.assertEqual(self.add_parent(lea, other_child_ids=[tom, 999]).status_code, 404)
+        self.assertEqual(self.judges(), [])

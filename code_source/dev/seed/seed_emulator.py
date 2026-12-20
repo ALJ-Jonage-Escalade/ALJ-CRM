@@ -311,6 +311,12 @@ JUDGE_CHILDREN = {
     ("Anjali", "Patil"): [("Padma", "Patil")],
 }
 
+# Possible children of the judges: member, their emergency contact (a judge's phone in another format, or only a judge's name)
+JUDGES_AS_CONTACTS = {
+    ("Hannah", "Abbott"): {"name": "ANJALI", "phone": "+33 6 98 76 54 32"},
+    ("Colin", "Creevey"): {"name": "Rolanda HOOCH", "phone": "07 00 00 00 03"},
+}
+
 # Position of the competition in seed_competitions: children selected for it, judges assigned to it
 FAMILY_COMPETITIONS = {
     0: ([("Ginny", "Weasley"), ("Ron", "Weasley")], [("Molly", "Weasley")]),
@@ -337,6 +343,7 @@ def judge_ids_by_name() -> dict[tuple[str, str], int]:
 def seed_judges() -> None:
     from infrastructure.sqlite.connection import SqliteDatabase
     from infrastructure.sqlite.judges import JudgeRepository
+    from infrastructure.sqlite.members import MemberRepository
 
     user_ids = season_user_ids()
     for (first, last), diplomas in JUDGES.items():
@@ -345,11 +352,13 @@ def seed_judges() -> None:
             conn.execute("UPDATE users SET raw_diplomas = ? WHERE id = ?", (diplomas, user_id))
         JudgeRepository.add_member(user_id)
     for (first, last), details in PARENT_JUDGES.items():
-        JudgeRepository.add_parent(user_ids[first.lower(), last.lower()], details)
+        JudgeRepository.add_parent(user_ids[first.lower(), last.lower()], details, ())
     judge_ids = judge_ids_by_name()
     for (first, last), children in JUDGE_CHILDREN.items():
         for child_first, child_last in children:
             JudgeRepository.set_child(judge_ids[first.lower(), last.lower()], user_ids[child_first.lower(), child_last.lower()], "linked")
+    for (first, last), contact in JUDGES_AS_CONTACTS.items():
+        MemberRepository.update_member_fields(user_id=user_ids[first.lower(), last.lower()], fields={"emergency_contacts": [contact]})
 
 
 def seed_family_competitions(competitions) -> None:

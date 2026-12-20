@@ -126,6 +126,7 @@ class ParentJudgeIn(ParentFields):
     """The parent of a member (user_id: the child), who has no record of their own."""
     type: Literal["PARENT"]
     user_id: int
+    other_child_ids: List[int] = Field(default_factory=list, description="Their other children, linked with the judge")
 
 
 JudgeIn = Annotated[Union[MemberJudgeIn, ParentJudgeIn], Field(discriminator="type")]
@@ -137,6 +138,37 @@ class ChildStatusIn(RequestBody):
 
 class ReferenceChildIn(RequestBody):
     user_id: int
+
+
+class ParentIdentityIn(RequestBody):
+    """A parent being added, "" for what is not typed yet. In a body, never in the URL: personal details."""
+    last_name: str
+    first_name: str
+    phone: str
+    email: str
+
+
+class SuggestedChild(BaseModel):
+    """A member who may be a child of the judge."""
+    user_id: int
+    last_name: str
+    first_name: str
+    season: str = Field(description="Season of their record, for the link to it")
+    match: Literal["phone", "email", "name"] = Field(
+        description="What the judge has in common with an emergency contact or a payer of the member, the strongest one: "
+                    "phone and email are strong matches, name a weak one")
+
+
+class ParentSuggestions(BaseModel):
+    children: List[SuggestedChild] = Field(description="Strongest match first, then by name")
+
+
+class JudgeSuggestions(ParentSuggestions):
+    judge_id: int
+
+
+class ChildSuggestions(BaseModel):
+    judges: List[JudgeSuggestions] = Field(description="Only the judges with at least one suggestion")
 
 
 class JudgeDone(BaseModel):

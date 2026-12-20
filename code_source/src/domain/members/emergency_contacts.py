@@ -44,16 +44,17 @@ def keep_stored_values(submitted: Iterable[EmergencyContact], stored: Iterable[E
     return kept
 
 
-def _phone_digits(phone: str) -> str:
+def phone_digits(phone: str) -> str:
+    """The digits to compare two numbers, +33 and 0033 read as 0."""
     return re.sub(r"[^0-9]", "", fmt_phone(phone))
 
 
 def same_contact(known: EmergencyContact, candidate: EmergencyContact) -> bool:
     """Whether `candidate` adds nothing to `known`: same phone digits (+33 and 0033 read as 0), or, when
     `candidate` has no phone, same name. A new number under a known name is a new contact, or it would be lost."""
-    candidate_digits = _phone_digits(candidate.phone)
+    candidate_digits = phone_digits(candidate.phone)
     if candidate_digits:
-        return _phone_digits(known.phone) == candidate_digits
+        return phone_digits(known.phone) == candidate_digits
     return normalize_name(known.name) == normalize_name(candidate.name)
 
 

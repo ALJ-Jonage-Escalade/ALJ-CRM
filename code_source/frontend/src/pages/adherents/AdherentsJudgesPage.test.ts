@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { dialogs } from "../../composables/dialogs";
 import type { ApiFetch } from "../../lib/api";
+import type { Schemas } from "../../lib/client";
 import type { Role } from "../../lib/roles";
 import { routes } from "../../router";
 import { fakeAuth, json, provided } from "../../test/harness";
@@ -87,12 +88,34 @@ const CEDRIC_FAMILY = {
   emergency_contacts: [{ name: "DIGGORY Amos", phone: "06 12 34 56 78" }],
 };
 
-async function render(role: Role, judges: Judge[] = JUDGES) {
+type SuggestedChild = Schemas["SuggestedChild"];
+const possible = (user_id: number, first_name: string, match: SuggestedChild["match"]): SuggestedChild => ({
+  user_id,
+  last_name: "WEASLEY",
+  first_name,
+  season: "2026-2027",
+  match,
+});
+interface Suggestions {
+  /** Possible children of the stored judges; null: unreadable. */
+  stored?: Schemas["JudgeSuggestions"][] | null;
+  /** Possible children of a parent being added, from the details typed. */
+  ofParent?: (details: Schemas["ParentIdentityIn"]) => SuggestedChild[];
+}
+
+async function render(role: Role, judges: Judge[] = JUDGES, { stored = [], ofParent = () => [] }: Suggestions = {}) {
   const calls: { method: string; path: string; body?: unknown }[] = [];
   const api: ApiFetch = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     const path = new URL(url, "http://alj.test").pathname;
-    calls.push({ method, path, body: init?.body ? JSON.parse(init.body as string) : undefined });
+    const body = init?.body ? JSON.parse(init.body as string) : undefined;
+    calls.push({ method, path, body });
+    if (path === "/api/judges/child-suggestions") {
+      if (method === "POST") {
+        return json({ children: ofParent(body) });
+      }
+      return stored ? json({ judges: stored }) : json({ status: "error", message: "Illisible" }, 500);
+    }
     if (method !== "GET") {
       return json({ status: "success" });
     }
@@ -139,8 +162,9 @@ async function render(role: Role, judges: Judge[] = JUDGES) {
     input.dispatchEvent(new Event("input"));
     await flushPromises();
   };
-  const writes = () => calls.filter((c) => c.method !== "GET");
-  return { byId, all, names, click, choose, type, writes };
+  // The suggestions for a parent are a POST that writes nothing
+  const writes = () => calls.filter((c) => c.method !== "GET" && c.path !== "/api/judges/child-suggestions");
+  return { byId, all, names, click, choose, type, writes, calls };
 }
 
 afterEach(() => {
@@ -298,6 +322,7 @@ describe("AdherentsJudgesPage", () => {
           phone: "06 12 34 56 78",
           licence: "",
           qualifications: [{ discipline: "bloc", level: "N1", date: "2026-03-14" }],
+          other_child_ids: [],
         },
       },
     ]);
@@ -435,6 +460,107 @@ describe("AdherentsJudgesPage", () => {
       await click(all("data-row")[0]);
       expect(all("child-unlink")).toHaveLength(2);
       expect(byId("child-reference")).toBeNull();
+    });
+  });
+
+  describe("possible children of the judges", () => {
+    const text = (element: Element | null | undefined) => element?.textContent.replace(/\s+/g, " ").trim();
+    const stored = [
+      { judge_id: 1, children: [possible(301, "Percy", "phone"), possible(302, "Bill", "name")] },
+      { judge_id: 5, children: [possible(303, "Charlie", "email")] },
+    ];
+
+    it("are shown on the judge's row, then linked or dismissed from the panel", async () => {
+      const { byId, all, click, writes } = await render("admin", [...JUDGES, MOLLY], { stored });
+      expect(all("judge-possible-children").map(text)).toEqual(["2 enfants possibles", "1 enfant possible"]);
+      await click(all("data-row").find((row) => row.textContent.includes("POTTER Harry")));
+      expect(all("possible-child").map((row) => [text(row.querySelector("a")), text(row.querySelector("[data-match]"))])).toEqual([
+        ["WEASLEY Percy", "(même téléphone)"],
+        ["WEASLEY Bill", "(même nom)"],
+      ]);
+      await click(byId("possible-child-link"));
+      await click(all("possible-child-dismiss")[1]);
+      expect(writes()).toEqual([
+        { method: "PUT", path: "/api/judges/1/children/301", body: { status: "linked" } },
+        { method: "PUT", path: "/api/judges/1/children/302", body: { status: "dismissed" } },
+      ]);
+    });
+
+    it("are all reached from the line under the statistics, judges without any link included", async () => {
+      const { byId, all, click } = await render("admin", [...JUDGES, MOLLY], { stored });
+      expect(text(byId("judges-to-check"))).toBe("2 juges ont des enfants possibles à vérifier");
+      await click(byId("judges-to-check"));
+      expect(all("judge-to-check").map(text)).toEqual(["POTTER Harry · 2 enfants possibles", "WEASLEY Molly · 1 enfant possible"]);
+      await click(all("judge-to-check")[0]);
+      expect(byId("judges-to-check-dialog")).toBeNull();
+      expect(text(byId("judge-record"))).toBe("POTTER Harry");
+    });
+
+    it("leave no line once there is nothing to check", async () => {
+      const { byId, all } = await render("admin", [...JUDGES, MOLLY]);
+      expect(byId("judges-to-check")).toBeNull();
+      expect(all("judge-possible-children")).toEqual([]);
+    });
+
+    it("are never asked for by a coach", async () => {
+      const { byId, calls } = await render("coach", [...JUDGES, MOLLY], { stored });
+      expect(byId("judges-to-check")).toBeNull();
+      expect(calls.map((call) => call.path)).not.toContain("/api/judges/child-suggestions");
+    });
+
+    it("leave both tables shown when they can't be read", async () => {
+      const { names, all } = await render("admin", [...JUDGES, MOLLY], { stored: null });
+      expect(names()).toHaveLength(4);
+      expect(all("parent-judge-row")).toHaveLength(1);
+    });
+  });
+
+  describe("children of a parent being added", () => {
+    /** Opens the form of Cedric's father, prefilled from the registration. */
+    async function addAmos(ofParent: Suggestions["ofParent"]) {
+      const page = await render("admin", JUDGES, { ofParent });
+      await page.click(page.byId("judge-add"));
+      await page.click(page.byId("judge-kind-parent"));
+      await page.click(page.all("judge-member").find((m) => m.textContent.includes("Cedric")));
+      await page.click(page.all("judge-person")[0]);
+      const ticks = () =>
+        page.all("parent-child").map((row) => [row.textContent.replace(/\s+/g, " ").trim(), row.querySelector("input")!.checked]);
+      return { ...page, ticks };
+    }
+
+    it("are ticked when the match is strong, and linked with the judge", async () => {
+      const cedric = { ...possible(105, "Cedric", "phone"), last_name: "DIGGORY" };
+      const { byId, all, click, ticks, writes, calls } = await addAmos(() => [
+        cedric, // the child chosen first: already the judge's
+        possible(301, "Percy", "phone"),
+        possible(302, "Bill", "name"),
+        possible(303, "Charlie", "name"),
+      ]);
+      expect(calls.at(-1)!.body).toEqual({ last_name: "DIGGORY", first_name: "Amos", phone: "06 12 34 56 78", email: "amos@test.com" });
+      expect(ticks()).toEqual([
+        ["WEASLEY Percy (même téléphone)", true],
+        ["WEASLEY Bill (même nom)", false],
+        ["WEASLEY Charlie (même nom)", false],
+      ]);
+      await click(all("parent-child")[2]!.querySelector("input"));
+      await click(byId("parent-save"));
+      expect(writes()[0]!.body).toMatchObject({ type: "PARENT", user_id: 105, other_child_ids: [301, 303] });
+    });
+
+    it("follow the details typed, the choices already made being kept", async () => {
+      const { all, click, type, ticks } = await addAmos(({ phone }) => [
+        possible(301, "Percy", "phone"),
+        ...(phone === "0700000000" ? [possible(302, "Bill", "phone")] : []),
+      ]);
+      await click(all("parent-child")[0]!.querySelector("input"));
+      expect(ticks()).toEqual([["WEASLEY Percy (même téléphone)", false]]);
+      await type("parent-phone", "0700000000");
+      await vi.waitFor(() =>
+        expect(ticks()).toEqual([
+          ["WEASLEY Percy (même téléphone)", false],
+          ["WEASLEY Bill (même téléphone)", true],
+        ]),
+      );
     });
   });
 });

@@ -1117,6 +1117,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/judges/child-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Child Suggestions
+         * @description Members who may be a child of a judge and are neither linked nor dismissed. Admins only, unlike the list of judges.
+         */
+        get: operations["list_child_suggestions_api_judges_child_suggestions_get"];
+        put?: never;
+        /**
+         * Suggest Parent Children
+         * @description Members who may be a child of a parent being added. Reads only: POST keeps the personal details out of the URL.
+         */
+        post: operations["suggest_parent_children_api_judges_child_suggestions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/judges/{judge_id}": {
         parameters: {
             query?: never;
@@ -2119,6 +2143,14 @@ export interface components {
              * @enum {string}
              */
             status: "linked" | "dismissed";
+        };
+        /** ChildSuggestions */
+        ChildSuggestions: {
+            /**
+             * Judges
+             * @description Only the judges with at least one suggestion
+             */
+            judges: components["schemas"]["JudgeSuggestions"][];
         };
         /**
          * ChildrenCompetition
@@ -3969,6 +4001,16 @@ export interface components {
             /** Expired */
             expired: boolean;
         };
+        /** JudgeSuggestions */
+        JudgeSuggestions: {
+            /**
+             * Children
+             * @description Strongest match first, then by name
+             */
+            children: components["schemas"]["SuggestedChild"][];
+            /** Judge Id */
+            judge_id: number;
+        };
         /**
          * JudgedCompetition
          * @description A competition the judge is assigned to.
@@ -5037,6 +5079,20 @@ export interface components {
             qualifications: components["schemas"]["ParentQualificationIn"][];
         };
         /**
+         * ParentIdentityIn
+         * @description A parent being added, "" for what is not typed yet. In a body, never in the URL: personal details.
+         */
+        ParentIdentityIn: {
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+            /** Phone */
+            phone: string;
+            /** Email */
+            email: string;
+        };
+        /**
          * ParentJudgeIn
          * @description The parent of a member (user_id: the child), who has no record of their own.
          */
@@ -5069,6 +5125,11 @@ export interface components {
             type: "PARENT";
             /** User Id */
             user_id: number;
+            /**
+             * Other Child Ids
+             * @description Their other children, linked with the judge
+             */
+            other_child_ids?: number[];
         };
         /** ParentQualificationIn */
         ParentQualificationIn: {
@@ -5088,6 +5149,14 @@ export interface components {
              * @description Diploma obtained, or last renewed by continuing training
              */
             date: string;
+        };
+        /** ParentSuggestions */
+        ParentSuggestions: {
+            /**
+             * Children
+             * @description Strongest match first, then by name
+             */
+            children: components["schemas"]["SuggestedChild"][];
         };
         /** ParticipantAdd */
         ParticipantAdd: {
@@ -5495,6 +5564,29 @@ export interface components {
          * @enum {string}
          */
         Sex: "F" | "H";
+        /**
+         * SuggestedChild
+         * @description A member who may be a child of the judge.
+         */
+        SuggestedChild: {
+            /** User Id */
+            user_id: number;
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+            /**
+             * Season
+             * @description Season of their record, for the link to it
+             */
+            season: string;
+            /**
+             * Match
+             * @description What the judge has in common with an emergency contact or a payer of the member, the strongest one: phone and email are strong matches, name a weak one
+             * @enum {string}
+             */
+            match: "phone" | "email" | "name";
+        };
         /** SyncCounters */
         SyncCounters: {
             /** Pulled */
@@ -8822,6 +8914,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_child_suggestions_api_judges_child_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildSuggestions"];
+                };
+            };
+        };
+    };
+    suggest_parent_children_api_judges_child_suggestions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParentIdentityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParentSuggestions"];
                 };
             };
             /** @description Validation Error */

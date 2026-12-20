@@ -4051,6 +4051,62 @@
         }
       }
     },
+    "/api/judges/child-suggestions": {
+      "get": {
+        "summary": "List Child Suggestions",
+        "description": "Members who may be a child of a judge and are neither linked nor dismissed. Admins only, unlike the list of judges.",
+        "operationId": "list_child_suggestions_api_judges_child_suggestions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChildSuggestions"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Suggest Parent Children",
+        "description": "Members who may be a child of a parent being added. Reads only: POST keeps the personal details out of the URL.",
+        "operationId": "suggest_parent_children_api_judges_child_suggestions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParentIdentityIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParentSuggestions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/judges/{judge_id}": {
       "patch": {
         "summary": "Edit Parent Judge",
@@ -6745,6 +6801,23 @@
           "status"
         ],
         "title": "ChildStatusIn"
+      },
+      "ChildSuggestions": {
+        "properties": {
+          "judges": {
+            "items": {
+              "$ref": "#/components/schemas/JudgeSuggestions"
+            },
+            "type": "array",
+            "title": "Judges",
+            "description": "Only the judges with at least one suggestion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "judges"
+        ],
+        "title": "ChildSuggestions"
       },
       "ChildrenCompetition": {
         "properties": {
@@ -10233,6 +10306,28 @@
         "title": "JudgeQualification",
         "description": "The highest level held in a discipline."
       },
+      "JudgeSuggestions": {
+        "properties": {
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedChild"
+            },
+            "type": "array",
+            "title": "Children",
+            "description": "Strongest match first, then by name"
+          },
+          "judge_id": {
+            "type": "integer",
+            "title": "Judge Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "children",
+          "judge_id"
+        ],
+        "title": "JudgeSuggestions"
+      },
       "JudgedCompetition": {
         "properties": {
           "id": {
@@ -12826,6 +12921,36 @@
         "title": "ParentFields",
         "description": "What is typed for a parent judge."
       },
+      "ParentIdentityIn": {
+        "properties": {
+          "last_name": {
+            "type": "string",
+            "title": "Last Name"
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "last_name",
+          "first_name",
+          "phone",
+          "email"
+        ],
+        "title": "ParentIdentityIn",
+        "description": "A parent being added, \"\" for what is not typed yet. In a body, never in the URL: personal details."
+      },
       "ParentJudgeIn": {
         "properties": {
           "last_name": {
@@ -12869,6 +12994,14 @@
           "user_id": {
             "type": "integer",
             "title": "User Id"
+          },
+          "other_child_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Other Child Ids",
+            "description": "Their other children, linked with the judge"
           }
         },
         "additionalProperties": false,
@@ -12921,6 +13054,23 @@
           "date"
         ],
         "title": "ParentQualificationIn"
+      },
+      "ParentSuggestions": {
+        "properties": {
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedChild"
+            },
+            "type": "array",
+            "title": "Children",
+            "description": "Strongest match first, then by name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "children"
+        ],
+        "title": "ParentSuggestions"
       },
       "ParticipantAdd": {
         "properties": {
@@ -13667,6 +13817,47 @@
         ],
         "title": "Sex",
         "description": "FFME codes (column \"sexe\" of the FFME CSV)."
+      },
+      "SuggestedChild": {
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name"
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          },
+          "season": {
+            "type": "string",
+            "title": "Season",
+            "description": "Season of their record, for the link to it"
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "phone",
+              "email",
+              "name"
+            ],
+            "title": "Match",
+            "description": "What the judge has in common with an emergency contact or a payer of the member, the strongest one: phone and email are strong matches, name a weak one"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "last_name",
+          "first_name",
+          "season",
+          "match"
+        ],
+        "title": "SuggestedChild",
+        "description": "A member who may be a child of the judge."
       },
       "SyncCounters": {
         "properties": {

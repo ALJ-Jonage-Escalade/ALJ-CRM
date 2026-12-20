@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /* Adhérents › Juges: the details of one judge. A member's are edited on their record, except the judge diplomas; a
    parent's are their own, with their child's address. The member's name opens their record, as the child's does for a
-   parent. Then their children (plans/parent-judge-statistics.md), every competition they are assigned to, by season
+   parent. Then their children (plans/parent-judge-statistics.md), for an admin those not linked yet to link or dismiss, every competition they are assigned to, by season
    (plans/competition-judges.md), and every one their children entered. */
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
@@ -9,15 +9,28 @@ import UiButton from "../../components/ui/UiButton.vue";
 import UiSidePanel from "../../components/ui/UiSidePanel.vue";
 import { formatDayText } from "../../lib/format";
 import { shownDiscipline } from "../competitions/competitions";
-import { expiryLabel, noQualification, personName, qualificationLabel, recordLink, typeLabel, type Judge, type JudgeChild } from "./judges";
+import {
+  expiryLabel,
+  matchLabel,
+  noQualification,
+  personName,
+  qualificationLabel,
+  recordLink,
+  typeLabel,
+  type Judge,
+  type JudgeChild,
+  type SuggestedChild,
+} from "./judges";
 
-const props = defineProps<{ judge: Judge; admin: boolean; saving: boolean }>();
+const props = defineProps<{ judge: Judge; possibleChildren: readonly SuggestedChild[]; admin: boolean; saving: boolean }>();
 const emit = defineEmits<{
   edit: [];
   remove: [];
   close: [];
   addChild: [];
   unlinkChild: [child: JudgeChild];
+  linkPossible: [child: SuggestedChild];
+  dismissPossible: [child: SuggestedChild];
   chooseReference: [child: JudgeChild];
 }>();
 
@@ -111,6 +124,37 @@ const term = "text-[11.5px] font-semibold text-slate-500 uppercase";
           </template>
         </dd>
         <dd v-if="!judge.children.length" class="text-slate-500">Aucun enfant lié</dd>
+        <dd
+          v-for="child in possibleChildren"
+          :key="`possible-${child.user_id}`"
+          class="flex flex-wrap items-center gap-x-2"
+          data-testid="possible-child"
+        >
+          <span>
+            Enfant possible :
+            <RouterLink :to="recordLink(child)" class="text-accent" title="Ouvrir la fiche de l'enfant">{{ personName(child) }}</RouterLink>
+            <span class="text-slate-500" data-match>&nbsp;({{ matchLabel(child) }})</span>
+          </span>
+          <button
+            type="button"
+            data-testid="possible-child-link"
+            :disabled="saving"
+            :class="childAction"
+            @click="emit('linkPossible', child)"
+          >
+            Lier
+          </button>
+          <button
+            type="button"
+            data-testid="possible-child-dismiss"
+            title="Ne plus proposer cet enfant pour ce juge"
+            :disabled="saving"
+            :class="childAction"
+            @click="emit('dismissPossible', child)"
+          >
+            Ignorer
+          </button>
+        </dd>
         <dd v-if="admin" class="mt-1">
           <UiButton small variant="muted" data-testid="child-add" @click="emit('addChild')">+ Ajouter un enfant</UiButton>
         </dd>

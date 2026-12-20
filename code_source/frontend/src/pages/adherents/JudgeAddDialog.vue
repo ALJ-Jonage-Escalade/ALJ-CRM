@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /* Adhérents › Juges: adds a judge (admin), a member of the active season or the parent of one. For a parent: the child,
-   then a person known from their registration or someone else, then the details to check. */
+   then a person known from their registration or someone else, then the details to check and the other children found. */
 import { computed, inject, ref, watch } from "vue";
 import UiButton from "../../components/ui/UiButton.vue";
 import UiDialog from "../../components/ui/UiDialog.vue";
@@ -11,10 +11,15 @@ import { candidates, personName, type Candidate, type Judge } from "./judges";
 import MemberPicker from "./MemberPicker.vue";
 import type { Member } from "./members";
 import { newParentDraft, suggestedParents, type ParentDraft, type ParentFields, type SuggestedParent } from "./parentJudge";
+import ParentChildrenChoice from "./ParentChildrenChoice.vue";
 import ParentJudgeForm from "./ParentJudgeForm.vue";
 
 const props = defineProps<{ judges: readonly Judge[]; saving: boolean }>();
-const emit = defineEmits<{ add: [member: Candidate]; addParent: [childId: number, fields: ParentFields]; failed: [message: string] }>();
+const emit = defineEmits<{
+  add: [member: Candidate];
+  addParent: [childId: number, fields: ParentFields, otherChildIds: number[]];
+  failed: [message: string];
+}>();
 const open = defineModel<boolean>("open", { required: true });
 
 const membersApi = createMembersApi(inject(CLIENT_KEY)!);
@@ -24,6 +29,7 @@ const search = ref("");
 const withDiplomaOnly = ref(false);
 const child = ref<Candidate | null>(null);
 const draft = ref<ParentDraft | null>(null);
+const otherChildIds = ref<number[]>([]);
 
 // A child may be a judge, or have another parent who is one
 const people = computed(() => {
@@ -61,6 +67,7 @@ function choose(member: Candidate): void {
 }
 
 function choosePerson(person?: SuggestedParent): void {
+  otherChildIds.value = [];
   draft.value = newParentDraft(person);
 }
 
@@ -106,9 +113,16 @@ const choice = "w-full cursor-pointer px-2.5 py-1.5 text-left text-[13px] hover:
         v-if="draft"
         v-model="draft"
         :saving="saving"
-        @save="(fields) => child && emit('addParent', child.user_id, fields)"
+        @save="(fields) => child && emit('addParent', child.user_id, fields, otherChildIds)"
         @cancel="open = false"
-      />
+      >
+        <ParentChildrenChoice
+          v-model="otherChildIds"
+          :draft="draft"
+          :child-id="child.user_id"
+          @failed="(message) => emit('failed', message)"
+        />
+      </ParentJudgeForm>
       <ul v-else class="rounded-lg border border-slate-200">
         <li v-for="person in suggestions" :key="personName(person)">
           <button type="button" data-testid="judge-person" :class="choice" @click="choosePerson(person)">{{ personName(person) }}</button>

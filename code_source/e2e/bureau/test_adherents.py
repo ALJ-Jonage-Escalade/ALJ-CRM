@@ -390,3 +390,48 @@ def test_add_edit_then_remove_a_parent_judge(page, people):
     page.get_by_test_id("judge-remove").click()
     confirm_dialog(page)
     expect(row).to_have_count(0)
+
+
+def test_a_parent_is_added_with_the_children_found_from_their_phone(page, people):
+    """Adhérents › Juges: the seed has a member whose emergency contact has this phone, in another format."""
+    child = people[5]
+    open_members(page)
+    page.get_by_test_id("sub-side-juges").click()
+    page.get_by_test_id("judge-add").click()
+    page.get_by_test_id("judge-kind-parent").check()
+    page.get_by_test_id("judge-member-search").fill(f"{child['nom']} {child['prenom']}")
+    page.get_by_test_id("judge-member").first.click()
+    page.get_by_test_id("judge-person").filter(has_text="Autre personne").click()
+    page.get_by_test_id("parent-last_name").fill("Vector")
+    page.get_by_test_id("parent-first_name").fill("Septima")
+    page.get_by_test_id("parent-email").fill("septima.vector@hogwarts.example")
+    page.get_by_test_id("parent-phone").fill("0698765432")
+    found = page.get_by_test_id("parent-child").filter(has_text="ABBOTT Hannah")
+    expect(found).to_contain_text("même téléphone")
+    expect(found.get_by_role("checkbox")).to_be_checked()
+    page.get_by_test_id("parent-save").click()
+
+    statistics_row = page.get_by_test_id("parent-judge-statistics").get_by_test_id("data-row").filter(has_text="VECTOR Septima")
+    expect(statistics_row).to_contain_text("Hannah")
+    statistics_row.click()
+    expect(page.get_by_test_id("judge-child")).to_have_count(2)
+    page.get_by_test_id("judge-remove").click()
+    confirm_dialog(page)
+    expect(statistics_row).to_have_count(0)
+
+
+def test_a_possible_child_is_dismissed_for_good(page):
+    """Adhérents › Juges: a member judge without any child linked, found from the line under the statistics."""
+    open_members(page)
+    page.get_by_test_id("sub-side-juges").click()
+    page.get_by_test_id("judges-to-check").click()
+    page.get_by_test_id("judge-to-check").filter(has_text="HOOCH Rolanda").click()
+    expect(page.get_by_test_id("possible-child")).to_contain_text("CREEVEY Colin (même nom)")
+    page.get_by_test_id("possible-child-dismiss").click()
+    expect(page.get_by_test_id("possible-child")).to_have_count(0)
+
+    page.reload()
+    row = page.get_by_test_id("data-row").filter(has_text="HOOCH Rolanda")
+    expect(row).to_be_visible()
+    expect(page.get_by_test_id("judges-to-check")).to_be_visible()  # the suggestions are loaded: other judges have some
+    expect(row.get_by_test_id("judge-possible-children")).to_have_count(0)

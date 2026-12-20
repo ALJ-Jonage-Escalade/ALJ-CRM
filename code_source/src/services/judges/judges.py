@@ -9,7 +9,7 @@ from __future__ import annotations
 import datetime
 import json
 from collections import defaultdict
-from typing import Dict, List, Optional, TypedDict
+from typing import Dict, Iterable, List, Optional, TypedDict
 
 from domain.errors import Conflict, InvalidRequest, NotFound
 from domain.judges.qualifications import ParentQualification, Qualification, expiry_date, judge_qualifications
@@ -89,8 +89,8 @@ def _sharing_children(judge: Judge, judges: List[Judge], children: Dict[int, Lis
             if other["id"] != judge["id"] and any(child["user_id"] in child_ids for child in children[other["id"]])]
 
 
-def _check_member(user_id: int) -> None:
-    if user_id not in MemberRepository.get_users_by_ids([user_id]):
+def _check_members(*user_ids: int) -> None:
+    if set(user_ids) - set(MemberRepository.get_users_by_ids(list(user_ids))):
         raise NotFound("Adhérent introuvable.")
 
 
@@ -117,13 +117,15 @@ class JudgeService:
 
     @staticmethod
     def add_member(user_id: int) -> None:
-        _check_member(user_id)
+        _check_members(user_id)
         JudgeRepository.add_member(user_id)
 
     @staticmethod
-    def add_parent(child_id: int, details: ParentDetails) -> None:
-        _check_member(child_id)
-        JudgeRepository.add_parent(child_id, details)
+    def add_parent(child_id: int, details: ParentDetails, other_child_ids: Iterable[int]) -> None:
+        """A parent and their children: `child_id` gives the address. Nothing is created when a child is unknown."""
+        siblings = set(other_child_ids) - {child_id}
+        _check_members(child_id, *siblings)
+        JudgeRepository.add_parent(child_id, details, siblings)
 
     @staticmethod
     def edit_parent(judge_id: int, details: ParentDetails) -> None:
@@ -142,7 +144,7 @@ class JudgeService:
         judge = JudgeRepository.get_link(judge_id)
         if judge is None:
             raise NotFound("Juge introuvable.")
-        _check_member(user_id)
+        _check_members(user_id)
         if user_id == judge["user_id"]:
             if judge["type"] == "MEMBER":
                 raise InvalidRequest("Un juge ne peut pas être son propre enfant.")

@@ -1,11 +1,12 @@
 /* Adhérents › Juges: the club's competition judges (plans/judges.md), what the page shows of them. */
 import type { Schemas } from "../../lib/client";
 import { formatDayText } from "../../lib/format";
-import { normKey } from "../../lib/text";
+import { normKey, plural } from "../../lib/text";
 import { collator } from "./members";
 
 export type Judge = Schemas["Judge"];
 export type JudgeChild = Schemas["JudgeChild"];
+export type SuggestedChild = Schemas["SuggestedChild"];
 export type Qualification = Schemas["JudgeQualification"];
 export type Discipline = Qualification["discipline"];
 export type Level = Qualification["level"];
@@ -65,6 +66,14 @@ export function gapLabel(judge: Judge): string {
   const gap = competitionGap(judge);
   return gap < 0 ? `−${-gap}` : gap > 0 ? `+${gap}` : "0";
 }
+
+const MATCH_LABEL: Record<SuggestedChild["match"], string> = { phone: "même téléphone", email: "même e-mail", name: "même nom" };
+/** What the judge has in common with an emergency contact or a payer of the child. */
+export const matchLabel = (child: SuggestedChild): string => MATCH_LABEL[child.match];
+/** A name alone is a weak match: two people can have the same one. */
+export const isStrongMatch = (child: SuggestedChild): boolean => child.match !== "name";
+/** « 1 enfant possible », « 2 enfants possibles » */
+export const possibleChildrenLabel = (count: number): string => `${count} enfant${plural(count)} possible${plural(count)}`;
 
 /** The record of a member, in the season given. */
 export const recordLink = (member: { user_id: number; season: string }): string =>

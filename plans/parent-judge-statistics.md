@@ -1,7 +1,7 @@
 # Plan: Parent judge statistics (« Statistiques des juges parents »)
 
 > Source PRD: design interview (grilling) of 2026-12-20 (no separate document; the user stories and decisions are below).
-> Follows `plans/judges.md` and `plans/competition-judges.md`. **Status: phase 1 built (awaiting review), phase 2 not started.**
+> Follows `plans/judges.md` and `plans/competition-judges.md`. **Status: phases 1 and 2 built, phase 2 awaiting review.**
 
 A second table on Adhérents › Juges, under the list of judges: for each judge with children in the club, the competitions
 they judged against the competitions their children entered. Today a parent judge is linked to one child, and a member

@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 import json
 import sqlite3
-from typing import List, Literal, Optional, TypedDict
+from typing import Iterable, List, Literal, Optional, Set, Tuple, TypedDict
 
 from domain.errors import Conflict
 from domain.judges.qualifications import ParentQualification, Qualification, with_judge_diplomas
@@ -49,6 +49,17 @@ class ChildRow(TypedDict):
     first_name: str
     last_season: str  # as JudgeRow
     is_reference: bool  # the child of a parent judge who gives the address (judges.user_id)
+
+
+class RelativeRow(TypedDict):
+    """An emergency contact or a payer of a member."""
+    user_id: int  # the member
+    last_name: str
+    first_name: str
+    last_season: str  # as JudgeRow
+    relative_name: str
+    relative_phone: str  # "" for a payer
+    relative_email: str  # "" for an emergency contact
 
 
 class ParentDetails(TypedDict):
@@ -124,6 +135,29 @@ class JudgeRepository:
                              last_season=row["last_season"], is_reference=bool(row["is_reference"])) for row in rows]
 
     @classmethod
+    def list_relatives(cls) -> List[RelativeRow]:
+        """The emergency contacts and the payers of every member, all seasons, by member's name."""
+        with SqliteDatabase.connect() as conn:
+            rows = conn.execute(f"""
+                SELECT u.id AS user_id, u.last_name, u.first_name, {_LAST_SEASON} AS last_season,
+                       r.name AS relative_name, r.phone AS relative_phone, r.email AS relative_email
+                FROM (SELECT user_id, COALESCE(name, '') AS name, COALESCE(phone, '') AS phone, '' AS email FROM emergency_contacts
+                      UNION SELECT p.user_id, COALESCE(o.payer_first_name, '') || ' ' || COALESCE(o.payer_last_name, ''), '',
+                                   COALESCE(o.payer_email, '')
+                            FROM purchases p JOIN orders o ON o.id = p.order_id) r
+                JOIN users u ON u.id = r.user_id
+                ORDER BY u.last_name, u.first_name, u.id
+            """).fetchall()  # noqa: S608 - a constant of this module
+            return [RelativeRow(**dict(row)) for row in rows]  # type: ignore[typeddict-item]  # the SELECT names the fields
+
+    @classmethod
+    def list_settled_pairs(cls) -> Set[Tuple[int, int]]:
+        """Judge and member ids with nothing left to suggest: the judge themself or their reference child, a child linked or dismissed."""
+        with SqliteDatabase.connect() as conn:
+            return {(row["judge_id"], row["user_id"]) for row in conn.execute(
+                "SELECT id AS judge_id, user_id FROM judges UNION SELECT judge_id, user_id FROM judge_children")}
+
+    @classmethod
     def get_link(cls, judge_id: int) -> Optional[JudgeLink]:
         """None when there is no such judge."""
         with SqliteDatabase.connect() as conn:
@@ -151,12 +185,15 @@ class JudgeRepository:
                 raise Conflict("Cet adhérent est déjà dans la liste des juges.", "already_judge")
 
     @classmethod
-    def add_parent(cls, child_id: int, details: ParentDetails) -> None:
+    def add_parent(cls, child_id: int, details: ParentDetails, other_child_ids: Iterable[int]) -> None:
+        """The judge and the links to their children, together; `child_id` is the reference child."""
         now = datetime.datetime.now().isoformat(timespec="seconds")
         with SqliteDatabase.transaction() as conn:
-            conn.execute("""INSERT INTO judges (type, user_id, last_name, first_name, email, phone, licence_ffme, qualifications,
-                                                created_at, updated_at) VALUES ('PARENT', ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                         (child_id, *_parent_columns(details), now, now))
+            judge_id = conn.execute("""INSERT INTO judges (type, user_id, last_name, first_name, email, phone, licence_ffme, qualifications,
+                                                created_at, updated_at) VALUES ('PARENT', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                       RETURNING id""", (child_id, *_parent_columns(details), now, now)).fetchone()["id"]
+            for other_child_id in other_child_ids:
+                _set_child(conn, judge_id, other_child_id, "linked")
 
     @classmethod
     def update_parent(cls, judge_id: int, details: ParentDetails) -> bool:
