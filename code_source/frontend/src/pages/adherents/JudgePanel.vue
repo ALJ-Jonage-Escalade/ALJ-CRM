@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /* Adhérents › Juges: the details of one judge. A member's are edited on their record, except the judge diplomas; a
    parent's are their own, with their child's address. The member's name opens their record, as the child's does for a
-   parent. Then their children (plans/parent-judge-statistics.md), for an admin those not linked yet to link or dismiss, every competition they are assigned to, by season
-   (plans/competition-judges.md), and every one their children entered. */
+   parent. Then their children (plans/parent-judge-statistics.md), with the possible ones an admin links or dismisses,
+   every competition they are assigned to, by season (plans/competition-judges.md), and every one their children entered. */
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import UiButton from "../../components/ui/UiButton.vue";

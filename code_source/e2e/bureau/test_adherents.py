@@ -419,7 +419,7 @@ def test_a_parent_is_added_with_the_children_found_from_their_phone(page, people
 
 
 def test_a_possible_child_is_dismissed_for_good(page):
-    """Adhérents › Juges: a member judge without any child linked, found from the line under the statistics."""
+    """Adhérents › Juges: a member judge without any child linked, found from the line above the judges table."""
     open_members(page)
     page.get_by_test_id("sub-side-juges").click()
     page.get_by_test_id("judges-to-check").click()
