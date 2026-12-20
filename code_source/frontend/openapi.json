@@ -12816,8 +12816,8 @@
           },
           "email": {
             "type": "string",
-            "minLength": 1,
-            "title": "Email"
+            "title": "Email",
+            "description": "\"\" when not given"
           },
           "phone": {
             "type": "string",
@@ -12895,8 +12895,8 @@
           },
           "email": {
             "type": "string",
-            "minLength": 1,
-            "title": "Email"
+            "title": "Email",
+            "description": "\"\" when not given"
           },
           "phone": {
             "type": "string",

@@ -30,7 +30,7 @@ async function submit(): Promise<void> {
 const TEXT_FIELDS = [
   { name: "last_name", label: "Nom de famille *", type: "text" },
   { name: "first_name", label: "Prénom *", type: "text" },
-  { name: "email", label: "✉️ E-mail *", type: "email" },
+  { name: "email", label: "✉️ E-mail", type: "email" },
   { name: "phone", label: "📞 Téléphone", type: "tel" },
   { name: "licence", label: "N° licence FFME", type: "text" },
 ] as const;

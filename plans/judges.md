@@ -17,7 +17,7 @@ who has no record of their own in the CRM.
 | D6 | **Expiry is computed, never stored**: `date` + 4 years for N1 to N3, end of the sporting season for `local`. An expired judge stays listed |
 | D7 | **A parent is linked to one child**, who gives the address. A child can have two parent judges; a member is a judge only once. Extended by `plans/parent-judge-statistics.md`: this child is the reference child, and any judge can be linked to several children |
 | D8 | **Parent details are copied once** from the child's emergency contacts or HelloAsso payer (or typed), then independent. No link to an emergency contact: those rows are reused by position |
-| D9 | **E-mail is required for a parent** (messages about competitions); phone and licence are optional |
+| D9 | **E-mail, phone and licence are optional for a parent** (the e-mail was required at first) |
 | D10 | **Removing a judge deletes the row**: no archive, no history. The Firestore tombstone keeps only the key |
 | D11 | **The FFME import adds a member to the judges with their first judge diploma** (none stored before, one in the file). So a judge removed by an admin is not added back by the next import, unless the diploma disappears then returns. The import never removes a judge |
 
@@ -35,7 +35,7 @@ converting a parent into a member (delete, then add again as a member), detectin
 | `type` | `MEMBER` | `PARENT` |
 | `user_id` → `users.id` | the judge | the child |
 | `last_name`, `first_name` | empty | required |
-| `email` | empty | required |
+| `email` | empty | optional |
 | `phone` | empty | optional |
 | `licence_ffme` | empty | optional |
 | `qualifications` (JSON, default `[]`) | `[]` | see below |
@@ -112,7 +112,7 @@ panel; automatic adding by the FFME import, and the one-shot script. The type co
 
 `POST` and `PATCH` for a parent; the prefilled form; qualifications with computed expiry.
 
-- [x] A parent without an e-mail, last name or first name → 422
+- [x] A parent without a last name or first name, or with an invalid e-mail → 422
 - [x] Two entries for the same discipline → 422
 - [x] Expiry: `date` + 4 years for N1 to N3, end of the season for `local`
 - [x] The address shown is the child's current one

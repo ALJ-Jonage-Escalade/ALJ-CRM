@@ -135,11 +135,17 @@ class TestParentJudges(JudgesTestCase):
         self.assertEqual([(judge["last_name"], judge["first_name"], judge["child_name"]) for judge in self.listed()["judges"]],
                          [("POTTER", "Harry-James", ""), ("POTTER", "Lily", "POTTER Harry-James")])
 
-    def test_a_parent_without_a_name_or_an_email_is_refused(self) -> None:
+    def test_a_parent_without_a_name_or_with_an_invalid_email_is_refused(self) -> None:
         harry = self.member("1", "Harry", "POTTER")
-        for changes in ({"last_name": " "}, {"first_name": ""}, {"email": ""}, {"email": "lily"}):
+        for changes in ({"last_name": " "}, {"first_name": ""}, {"email": "lily"}):
             with self.subTest(changes):
                 self.assertEqual(self.client.post("/api/judges", json=self.parent(harry, **changes)).status_code, 422)
+
+    def test_the_email_of_a_parent_is_optional(self) -> None:
+        harry = self.member("1", "Harry", "POTTER")
+        r = self.client.post("/api/judges", json=self.parent(harry, email=""))
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(self.listed()["judges"][0]["email"], "")
 
     def test_one_qualification_per_discipline(self) -> None:
         harry = self.member("1", "Harry", "POTTER")

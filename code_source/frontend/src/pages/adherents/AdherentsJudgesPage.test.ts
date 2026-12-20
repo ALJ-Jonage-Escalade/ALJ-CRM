@@ -300,13 +300,13 @@ describe("AdherentsJudgesPage", () => {
     await click(all("judge-member").find((m) => m.textContent.includes("Cedric")));
     expect(all("judge-person").map((p) => p.textContent.trim())).toEqual(["DIGGORY Amos", "Autre personne"]);
     await click(all("judge-person")[0]);
-    await type("parent-email", "");
+    await type("parent-email", "amos");
     await choose("parent-bloc-level", "N1");
     await click(byId("parent-save"));
     expect(byId("parent-email-error")).not.toBeNull();
     expect(byId("parent-bloc-date-error")).not.toBeNull();
     expect(writes()).toEqual([]);
-    await type("parent-email", "amos@test.com");
+    await type("parent-email", ""); // optional
     await type("parent-bloc-date", "2026-03-14");
     await click(byId("parent-save"));
     expect(writes()).toEqual([
@@ -318,7 +318,7 @@ describe("AdherentsJudgesPage", () => {
           user_id: 105,
           last_name: "DIGGORY",
           first_name: "Amos",
-          email: "amos@test.com",
+          email: "",
           phone: "06 12 34 56 78",
           licence: "",
           qualifications: [{ discipline: "bloc", level: "N1", date: "2026-03-14" }],

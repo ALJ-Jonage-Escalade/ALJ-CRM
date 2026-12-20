@@ -5040,7 +5040,10 @@ export interface components {
             last_name: string;
             /** First Name */
             first_name: string;
-            /** Email */
+            /**
+             * Email
+             * @description "" when not given
+             */
             email: string;
             /**
              * Phone
@@ -5081,7 +5084,10 @@ export interface components {
             last_name: string;
             /** First Name */
             first_name: string;
-            /** Email */
+            /**
+             * Email
+             * @description "" when not given
+             */
             email: string;
             /**
              * Phone

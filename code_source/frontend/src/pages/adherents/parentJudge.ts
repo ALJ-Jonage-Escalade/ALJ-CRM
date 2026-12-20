@@ -101,8 +101,8 @@ export function parentErrors(draft: ParentDraft): ParentErrors {
   if (!draft.first_name.trim()) {
     errors.first_name = "Le prénom est obligatoire.";
   }
-  if (!looksLikeEmail(draft.email.trim())) {
-    errors.email = draft.email.trim() ? "Adresse e-mail invalide." : "L'e-mail est obligatoire.";
+  if (draft.email.trim() && !looksLikeEmail(draft.email.trim())) {
+    errors.email = "Adresse e-mail invalide.";
   }
   for (const discipline of DISCIPLINES) {
     const { level, date } = draft.qualifications[discipline];

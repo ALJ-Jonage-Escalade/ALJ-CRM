@@ -115,7 +115,7 @@ class ParentFields(RequestBody):
     """What is typed for a parent judge."""
     last_name: str = Field(min_length=1)
     first_name: str = Field(min_length=1)
-    email: Annotated[str, Field(min_length=1), AfterValidator(validate_email)]
+    email: Annotated[str, AfterValidator(validate_email)] = Field(description="\"\" when not given")
     phone: str = Field(description="\"\" when not given")
     licence: str = Field(description="\"\" when not given")
     qualifications: Annotated[List[ParentQualificationIn], AfterValidator(_one_per_discipline)] = Field(
