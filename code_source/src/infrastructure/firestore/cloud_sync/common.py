@@ -14,6 +14,7 @@ TRACKED_TABLES = (
     "planning", "email_templates", "geocache",
     "keys", "key_assignments", "key_events",  # club keys, plans/club-keys.md
     "judges",  # competition judges, plans/judges.md
+    "judge_children",  # plans/parent-judge-statistics.md
 )
 COLLECTION_PREFIX = "crm_"
 
@@ -43,7 +44,8 @@ COMMIT_CHUNK = 400
 REFERENCES = {
     "seasons": [("orders", "season_id")],
     "users": [("purchases", "user_id"), ("emergency_contacts", "user_id"), ("key_assignments", "user_id"),
-              ("judges", "user_id")],
+              ("judges", "user_id"), ("judge_children", "user_id")],
+    "judges": [("judge_children", "judge_id")],
     "keys": [("key_assignments", "key_id"), ("key_events", "key_id")],
     "orders": [("purchases", "order_id")],
     "purchases": [("purchase_options", "purchase_id")],

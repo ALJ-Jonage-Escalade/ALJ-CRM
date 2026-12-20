@@ -15,13 +15,14 @@ who has no record of their own in the CRM.
 | D4 | **An empty « Diplômes » cell erases the stored diplomas** at the FFME import (today it keeps them). Diplomas only: licence, passports and health document keep the current rule. The preview shows the removal. A file without the « Diplômes » column changes nothing |
 | D5 | **Parent qualifications** are a JSON array on the row, one entry per discipline, highest level only. Can be empty |
 | D6 | **Expiry is computed, never stored**: `date` + 4 years for N1 to N3, end of the sporting season for `local`. An expired judge stays listed |
-| D7 | **A parent is linked to one child**, who gives the address. A child can have two parent judges; a member is a judge only once |
+| D7 | **A parent is linked to one child**, who gives the address. A child can have two parent judges; a member is a judge only once. Extended by `plans/parent-judge-statistics.md`: this child is the reference child, and any judge can be linked to several children |
 | D8 | **Parent details are copied once** from the child's emergency contacts or HelloAsso payer (or typed), then independent. No link to an emergency contact: those rows are reused by position |
 | D9 | **E-mail is required for a parent** (messages about competitions); phone and licence are optional |
 | D10 | **Removing a judge deletes the row**: no archive, no history. The Firestore tombstone keeps only the key |
 | D11 | **The FFME import adds a member to the judges with their first judge diploma** (none stored before, one in the file). So a judge removed by an admin is not added back by the next import, unless the diploma disappears then returns. The import never removes a judge |
 
-Left out on purpose: « Président de jury », a comment field, a flag for member judges who did not renew, siblings,
+Left out on purpose: « Président de jury », a comment field, a flag for member judges who did not renew, siblings
+(since added by `plans/parent-judge-statistics.md`),
 converting a parent into a member (delete, then add again as a member), detecting a parent who registers.
 
 ## Table

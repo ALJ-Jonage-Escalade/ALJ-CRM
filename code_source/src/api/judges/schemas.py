@@ -34,6 +34,26 @@ class JudgedSeason(BaseModel):
     competitions: List[JudgedCompetition] = Field(description="Most recent first")
 
 
+class ChildrenCompetition(JudgedCompetition):
+    """A competition at least one child of the judge is selected for."""
+    children: List[str] = Field(description="First names of the children selected")
+    judged: bool = Field(description="Whether this judge is assigned to it")
+
+
+class ChildrenSeason(BaseModel):
+    season: str = Field(description="AAAA-AAAA, September to August")
+    competitions: List[ChildrenCompetition] = Field(description="Most recent first")
+
+
+class JudgeChild(BaseModel):
+    """A child linked to a judge."""
+    user_id: int
+    last_name: str
+    first_name: str
+    season: str = Field(description="Season of their record, for the link to it")
+    is_reference: bool = Field(description="Gives the address of a parent judge; always false for a member judge")
+
+
 class Judge(BaseModel):
     """A member judge: name, contact details, licence and diplomas are the member's current ones. A parent judge has their
     own, with the child's address. season: the one of the member's (or the child's) record, for the link to it."""
@@ -52,6 +72,12 @@ class Judge(BaseModel):
     season_competition_count: int = Field(description="Competitions of the season of today, upcoming and undated ones included")
     last_competition_date: Optional[str] = Field(description="Latest competition, upcoming ones included; null without any dated one")
     competitions_by_season: List[JudgedSeason] = Field(description="Every competition, archived ones included; latest season first")
+    children: List[JudgeChild] = Field(description="Children linked to the judge, by name")
+    shares_children_with: List[str] = Field(description="Names of the judges linked to one of the same children")
+    season_children_competition_count: int = Field(
+        description="Competitions of the season of today with at least one child selected, upcoming and undated ones included")
+    children_competitions_by_season: List[ChildrenSeason] = Field(
+        description="Every competition with at least one child selected; latest season first")
 
 
 class JudgeList(BaseModel):
@@ -103,6 +129,14 @@ class ParentJudgeIn(ParentFields):
 
 
 JudgeIn = Annotated[Union[MemberJudgeIn, ParentJudgeIn], Field(discriminator="type")]
+
+
+class ChildStatusIn(RequestBody):
+    status: Literal["linked", "dismissed"] = Field(description="dismissed: not their child, or not linked any more")
+
+
+class ReferenceChildIn(RequestBody):
+    user_id: int
 
 
 class JudgeDone(BaseModel):

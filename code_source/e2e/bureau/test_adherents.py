@@ -364,7 +364,10 @@ def test_add_edit_then_remove_a_parent_judge(page, people):
     page.get_by_test_id("parent-bloc-date").fill("2020-03-14")
     page.get_by_test_id("parent-save").click()
 
-    row = page.get_by_test_id("data-row").filter(has_text="TRELAWNEY Sybill")
+    # Their child puts them in the statistics table too
+    statistics_row = page.get_by_test_id("parent-judge-statistics").get_by_test_id("data-row").filter(has_text="TRELAWNEY Sybill")
+    expect(statistics_row).to_contain_text(child["prenom"])
+    row = page.get_by_test_id("data-row").filter(has_text="TRELAWNEY Sybill").first
     expect(row).to_contain_text(f"Parent de {child['nom']} {child['prenom']}")
     expect(row).to_contain_text("expiré")
     row.click()
@@ -372,6 +375,18 @@ def test_add_edit_then_remove_a_parent_judge(page, people):
     page.get_by_test_id("parent-bloc-date").fill("2090-03-14")  # renewed by continuing training
     page.get_by_test_id("parent-save").click()
     expect(row).to_contain_text("jusqu'au 14/03/2094")
+
+    # A second child, who then gives the address: the first one can be unlinked
+    sibling = people[6]
+    page.get_by_test_id("child-add").click()
+    page.get_by_test_id("judge-member-search").fill(f"{sibling['nom']} {sibling['prenom']}")
+    page.get_by_test_id("judge-member").first.click()
+    expect(statistics_row).to_contain_text(sibling["prenom"])
+    page.get_by_test_id("child-reference").click()
+    expect(row).to_contain_text(f"Parent de {sibling['nom']} {sibling['prenom']}")
+    page.get_by_test_id("child-unlink").click()
+    expect(page.get_by_test_id("judge-child")).to_have_count(1)
+
     page.get_by_test_id("judge-remove").click()
     confirm_dialog(page)
     expect(row).to_have_count(0)

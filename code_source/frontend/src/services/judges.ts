@@ -16,6 +16,17 @@ export function createJudgesApi(client: ApiClient) {
     /** Replaces the judge diplomas of a member, until the next FFME import. */
     setDiplomas: (judgeId: number, qualifications: Schemas["QualificationIn"][]) =>
       unwrap(client.PUT("/api/judges/{judge_id}/diplomas", { params: { path: { judge_id: judgeId } }, body: { qualifications } })),
+    /** linked, or dismissed: not their child, or not linked any more. */
+    setChild: (judgeId: number, childId: number, status: Schemas["ChildStatusIn"]["status"]) =>
+      unwrap(
+        client.PUT("/api/judges/{judge_id}/children/{user_id}", {
+          params: { path: { judge_id: judgeId, user_id: childId } },
+          body: { status },
+        }),
+      ),
+    /** The linked child who gives a parent judge their address. */
+    setReferenceChild: (judgeId: number, childId: number) =>
+      unwrap(client.PUT("/api/judges/{judge_id}/reference-child", { params: { path: { judge_id: judgeId } }, body: { user_id: childId } })),
     remove: (judgeId: number) => unwrap(client.DELETE("/api/judges/{judge_id}", { params: { path: { judge_id: judgeId } } })),
   };
 }

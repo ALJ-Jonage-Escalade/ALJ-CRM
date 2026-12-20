@@ -13,7 +13,8 @@ from infrastructure.sqlite.members import MemberRepository
 
 
 # Without any competition (with some: tests/api/competitions/test_judges.py)
-NO_COMPETITION = {"season_competition_count": 0, "last_competition_date": None, "competitions_by_season": []}
+NO_COMPETITION = {"season_competition_count": 0, "last_competition_date": None, "competitions_by_season": [],
+                  "shares_children_with": [], "season_children_competition_count": 0, "children_competitions_by_season": []}
 
 
 class JudgesTestCase(MemberDbTestCase, ApiTestCase):
@@ -52,7 +53,8 @@ class TestMemberJudges(JudgesTestCase):
         self.assertEqual(judge, {
             "type": "MEMBER", "user_id": harry, "child_name": "", "last_name": "POTTER", "first_name": "Harry", "email": "harry@test.com",
             "phone": "06 12 34 56 78", "licence": "123456", "address": "4 Privet Drive, 69330 Jonage", "season": "2026-2027",
-            "qualifications": [{"discipline": "bloc", "level": "N1", "date": None, "expires_on": None, "expired": False}], **NO_COMPETITION})
+            "qualifications": [{"discipline": "bloc", "level": "N1", "date": None, "expires_on": None, "expired": False}],
+            "children": [], **NO_COMPETITION})
 
     def test_a_member_is_a_judge_only_once(self) -> None:
         harry = self.member("1", "Harry", "POTTER")
@@ -122,7 +124,9 @@ class TestParentJudges(JudgesTestCase):
             "email": "lily@test.com", "phone": "06 12 34 56 78", "licence": "654321",
             "address": "4 Privet Drive, 69330 Jonage", "season": "2026-2027",
             "qualifications": [{"discipline": "difficulte", "level": "N1", "date": "2020-03-16",
-                                "expires_on": "2024-03-16", "expired": True}], **NO_COMPETITION})
+                                "expires_on": "2024-03-16", "expired": True}],
+            "children": [{"user_id": harry, "last_name": "POTTER", "first_name": "Harry", "season": "2026-2027", "is_reference": True}],
+            **NO_COMPETITION})
 
     def test_names_are_written_as_in_the_member_list(self) -> None:
         harry = self.member("1", "HARRY-JAMES", "potter")

@@ -1158,6 +1158,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/judges/{judge_id}/children/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Judge Child
+         * @description Links a member as a child of the judge, or dismisses them. 409 to dismiss the reference child of a parent judge.
+         */
+        put: operations["set_judge_child_api_judges__judge_id__children__user_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/judges/{judge_id}/reference-child": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Reference Child
+         * @description Chooses which linked child gives a parent judge their address. 404 for a member judge, 409 for a child not linked.
+         */
+        put: operations["set_reference_child_api_judges__judge_id__reference_child_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/competitions/{competition_id}/judges": {
         parameters: {
             query?: never;
@@ -2071,6 +2111,58 @@ export interface components {
          * @enum {string}
          */
         Category: "U11" | "U13" | "U15" | "U17" | "U19" | "SENIOR" | "VETERAN_1" | "VETERAN_2";
+        /** ChildStatusIn */
+        ChildStatusIn: {
+            /**
+             * Status
+             * @description dismissed: not their child, or not linked any more
+             * @enum {string}
+             */
+            status: "linked" | "dismissed";
+        };
+        /**
+         * ChildrenCompetition
+         * @description A competition at least one child of the judge is selected for.
+         */
+        ChildrenCompetition: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Date
+             * @description First day, YYYY-MM-DD; "" when not dated
+             */
+            date: string;
+            /**
+             * Discipline
+             * @description "" when not given
+             */
+            discipline: string;
+            /**
+             * Children
+             * @description First names of the children selected
+             */
+            children: string[];
+            /**
+             * Judged
+             * @description Whether this judge is assigned to it
+             */
+            judged: boolean;
+        };
+        /** ChildrenSeason */
+        ChildrenSeason: {
+            /**
+             * Season
+             * @description AAAA-AAAA, September to August
+             */
+            season: string;
+            /**
+             * Competitions
+             * @description Most recent first
+             */
+            competitions: components["schemas"]["ChildrenCompetition"][];
+        };
         /** CloudDbStatus */
         CloudDbStatus: {
             /**
@@ -3790,6 +3882,48 @@ export interface components {
              * @description Every competition, archived ones included; latest season first
              */
             competitions_by_season: components["schemas"]["JudgedSeason"][];
+            /**
+             * Children
+             * @description Children linked to the judge, by name
+             */
+            children: components["schemas"]["JudgeChild"][];
+            /**
+             * Shares Children With
+             * @description Names of the judges linked to one of the same children
+             */
+            shares_children_with: string[];
+            /**
+             * Season Children Competition Count
+             * @description Competitions of the season of today with at least one child selected, upcoming and undated ones included
+             */
+            season_children_competition_count: number;
+            /**
+             * Children Competitions By Season
+             * @description Every competition with at least one child selected; latest season first
+             */
+            children_competitions_by_season: components["schemas"]["ChildrenSeason"][];
+        };
+        /**
+         * JudgeChild
+         * @description A child linked to a judge.
+         */
+        JudgeChild: {
+            /** User Id */
+            user_id: number;
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+            /**
+             * Season
+             * @description Season of their record, for the link to it
+             */
+            season: string;
+            /**
+             * Is Reference
+             * @description Gives the address of a parent judge; always false for a member judge
+             */
+            is_reference: boolean;
         };
         /**
          * JudgeDone
@@ -5243,6 +5377,11 @@ export interface components {
              * @description The cap was reached: older sends are not listed
              */
             truncated: boolean;
+        };
+        /** ReferenceChildIn */
+        ReferenceChildIn: {
+            /** User Id */
+            user_id: number;
         };
         /**
          * ResultsFetchRequest
@@ -8806,6 +8945,122 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_judge_child_api_judges__judge_id__children__user_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                judge_id: number;
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChildStatusIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeDone"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_reference_child_api_judges__judge_id__reference_child_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                judge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferenceChildIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeDone"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -4218,6 +4218,165 @@
         }
       }
     },
+    "/api/judges/{judge_id}/children/{user_id}": {
+      "put": {
+        "summary": "Set Judge Child",
+        "description": "Links a member as a child of the judge, or dismisses them. 409 to dismiss the reference child of a parent judge.",
+        "operationId": "set_judge_child_api_judges__judge_id__children__user_id__put",
+        "parameters": [
+          {
+            "name": "judge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Judge Id"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChildStatusIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeDone"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/judges/{judge_id}/reference-child": {
+      "put": {
+        "summary": "Set Reference Child",
+        "description": "Chooses which linked child gives a parent judge their address. 404 for a member judge, 409 for a child not linked.",
+        "operationId": "set_reference_child_api_judges__judge_id__reference_child_put",
+        "parameters": [
+          {
+            "name": "judge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Judge Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReferenceChildIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeDone"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/competitions/{competition_id}/judges": {
       "put": {
         "summary": "Set Competition Judges",
@@ -6567,6 +6726,94 @@
           "VETERAN_2"
         ],
         "title": "Category"
+      },
+      "ChildStatusIn": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "linked",
+              "dismissed"
+            ],
+            "title": "Status",
+            "description": "dismissed: not their child, or not linked any more"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ChildStatusIn"
+      },
+      "ChildrenCompetition": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date",
+            "description": "First day, YYYY-MM-DD; \"\" when not dated"
+          },
+          "discipline": {
+            "type": "string",
+            "title": "Discipline",
+            "description": "\"\" when not given"
+          },
+          "children": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Children",
+            "description": "First names of the children selected"
+          },
+          "judged": {
+            "type": "boolean",
+            "title": "Judged",
+            "description": "Whether this judge is assigned to it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "date",
+          "discipline",
+          "children",
+          "judged"
+        ],
+        "title": "ChildrenCompetition",
+        "description": "A competition at least one child of the judge is selected for."
+      },
+      "ChildrenSeason": {
+        "properties": {
+          "season": {
+            "type": "string",
+            "title": "Season",
+            "description": "AAAA-AAAA, September to August"
+          },
+          "competitions": {
+            "items": {
+              "$ref": "#/components/schemas/ChildrenCompetition"
+            },
+            "type": "array",
+            "title": "Competitions",
+            "description": "Most recent first"
+          }
+        },
+        "type": "object",
+        "required": [
+          "season",
+          "competitions"
+        ],
+        "title": "ChildrenSeason"
       },
       "CloudDbStatus": {
         "properties": {
@@ -9803,6 +10050,35 @@
             "type": "array",
             "title": "Competitions By Season",
             "description": "Every competition, archived ones included; latest season first"
+          },
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/JudgeChild"
+            },
+            "type": "array",
+            "title": "Children",
+            "description": "Children linked to the judge, by name"
+          },
+          "shares_children_with": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Shares Children With",
+            "description": "Names of the judges linked to one of the same children"
+          },
+          "season_children_competition_count": {
+            "type": "integer",
+            "title": "Season Children Competition Count",
+            "description": "Competitions of the season of today with at least one child selected, upcoming and undated ones included"
+          },
+          "children_competitions_by_season": {
+            "items": {
+              "$ref": "#/components/schemas/ChildrenSeason"
+            },
+            "type": "array",
+            "title": "Children Competitions By Season",
+            "description": "Every competition with at least one child selected; latest season first"
           }
         },
         "type": "object",
@@ -9821,10 +10097,50 @@
           "qualifications",
           "season_competition_count",
           "last_competition_date",
-          "competitions_by_season"
+          "competitions_by_season",
+          "children",
+          "shares_children_with",
+          "season_children_competition_count",
+          "children_competitions_by_season"
         ],
         "title": "Judge",
         "description": "A member judge: name, contact details, licence and diplomas are the member's current ones. A parent judge has their\nown, with the child's address. season: the one of the member's (or the child's) record, for the link to it."
+      },
+      "JudgeChild": {
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name"
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          },
+          "season": {
+            "type": "string",
+            "title": "Season",
+            "description": "Season of their record, for the link to it"
+          },
+          "is_reference": {
+            "type": "boolean",
+            "title": "Is Reference",
+            "description": "Gives the address of a parent judge; always false for a member judge"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "last_name",
+          "first_name",
+          "season",
+          "is_reference"
+        ],
+        "title": "JudgeChild",
+        "description": "A child linked to a judge."
       },
       "JudgeDone": {
         "properties": {
@@ -13126,6 +13442,20 @@
         ],
         "title": "RecentEmailLog",
         "description": "The latest sends of the whole app, newest first (Communications › Historique des envois)."
+      },
+      "ReferenceChildIn": {
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user_id"
+        ],
+        "title": "ReferenceChildIn"
       },
       "ResultsFetchRequest": {
         "properties": {

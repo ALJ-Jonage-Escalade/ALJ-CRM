@@ -6,9 +6,9 @@ import UiButton from "../../components/ui/UiButton.vue";
 import UiDialog from "../../components/ui/UiDialog.vue";
 import UiDialogActions from "../../components/ui/UiDialogActions.vue";
 import { CLIENT_KEY, errorText } from "../../lib/client";
-import { normKey } from "../../lib/text";
 import { createMembersApi } from "../../services/members";
 import { candidates, personName, type Candidate, type Judge } from "./judges";
+import MemberPicker from "./MemberPicker.vue";
 import type { Member } from "./members";
 import { newParentDraft, suggestedParents, type ParentDraft, type ParentFields, type SuggestedParent } from "./parentJudge";
 import ParentJudgeForm from "./ParentJudgeForm.vue";
@@ -26,11 +26,12 @@ const child = ref<Candidate | null>(null);
 const draft = ref<ParentDraft | null>(null);
 
 // A child may be a judge, or have another parent who is one
-const people = computed(() => candidates(members.value ?? [], kind.value === "MEMBER" ? props.judges : []));
-const shown = computed(() => {
-  const needle = normKey(search.value);
-  const diplomaOnly = kind.value === "MEMBER" && withDiplomaOnly.value;
-  return people.value.filter((m) => (!diplomaOnly || m.hasJudgeDiploma) && (!needle || normKey(m.name).includes(needle)));
+const people = computed(() => {
+  if (!members.value) {
+    return null;
+  }
+  const found = candidates(members.value, kind.value === "MEMBER" ? props.judges : []);
+  return kind.value === "MEMBER" && withDiplomaOnly.value ? found.filter((m) => m.hasJudgeDiploma) : found;
 });
 const suggestions = computed(() => suggestedParents((members.value ?? []).filter((m) => m.user_id === child.value?.user_id)));
 
@@ -79,28 +80,18 @@ const choice = "w-full cursor-pointer px-2.5 py-1.5 text-left text-[13px] hover:
           {{ k.label }}
         </label>
       </div>
-      <label for="judge-member-search" class="mb-1 block text-[11.5px] font-semibold text-slate-500 uppercase">
-        {{ kind === "MEMBER" ? "Adhérent de la saison" : "Enfant, adhérent de la saison" }}
-      </label>
-      <input
-        id="judge-member-search"
-        v-model="search"
-        type="search"
-        data-testid="judge-member-search"
-        placeholder="Rechercher un nom…"
-        class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-[13px]"
-      />
-      <label v-if="kind === 'MEMBER'" class="mt-2 flex cursor-pointer items-center gap-1.5 text-xs text-slate-600">
-        <input v-model="withDiplomaOnly" type="checkbox" data-testid="judge-diploma-only" class="accent-accent" />
-        Seulement avec un diplôme de juge
-      </label>
-      <ul class="mt-2 max-h-72 overflow-y-auto rounded-lg border border-slate-200">
-        <li v-if="!members" class="px-2.5 py-2 text-xs text-slate-500">Chargement des adhérents…</li>
-        <li v-else-if="!shown.length" class="px-2.5 py-2 text-xs text-slate-500">Aucun adhérent trouvé.</li>
-        <li v-for="m in shown" :key="m.user_id">
-          <button type="button" data-testid="judge-member" :disabled="saving" :class="choice" @click="choose(m)">{{ m.name }}</button>
-        </li>
-      </ul>
+      <MemberPicker
+        v-model:search="search"
+        :label="kind === 'MEMBER' ? 'Adhérent de la saison' : 'Enfant, adhérent de la saison'"
+        :people="people"
+        :disabled="saving"
+        @choose="choose"
+      >
+        <label v-if="kind === 'MEMBER'" class="mt-2 flex cursor-pointer items-center gap-1.5 text-xs text-slate-600">
+          <input v-model="withDiplomaOnly" type="checkbox" data-testid="judge-diploma-only" class="accent-accent" />
+          Seulement avec un diplôme de juge
+        </label>
+      </MemberPicker>
     </template>
 
     <template v-else>

@@ -6,7 +6,7 @@ from typing import Dict, List
 
 from fastapi import APIRouter
 
-from api.judges.schemas import JudgeDone, JudgeIn, JudgeList, MemberDiplomasIn, MemberJudgeIn, ParentFields
+from api.judges.schemas import ChildStatusIn, JudgeDone, JudgeIn, JudgeList, MemberDiplomasIn, MemberJudgeIn, ParentFields, ReferenceChildIn
 from api.responses import STORAGE_ERRORS, SUCCESS, error_responses
 from domain.judges.qualifications import ParentQualification, Qualification
 from infrastructure.sqlite.judges import ParentDetails
@@ -49,6 +49,20 @@ def set_member_diplomas(judge_id: int, body: MemberDiplomasIn) -> Dict[str, str]
     """Replaces the judge diplomas of a member, until the next FFME import. 404 for a parent judge."""
     JudgeService.set_member_diplomas(judge_id, [Qualification(discipline=held.discipline, level=held.level)
                                                 for held in body.qualifications])
+    return SUCCESS
+
+
+@router.put("/api/judges/{judge_id}/children/{user_id}", response_model=JudgeDone, responses=error_responses(400, 404, 409))
+def set_judge_child(judge_id: int, user_id: int, body: ChildStatusIn) -> Dict[str, str]:
+    """Links a member as a child of the judge, or dismisses them. 409 to dismiss the reference child of a parent judge."""
+    JudgeService.set_child(judge_id, user_id, body.status)
+    return SUCCESS
+
+
+@router.put("/api/judges/{judge_id}/reference-child", response_model=JudgeDone, responses=error_responses(404, 409))
+def set_reference_child(judge_id: int, body: ReferenceChildIn) -> Dict[str, str]:
+    """Chooses which linked child gives a parent judge their address. 404 for a member judge, 409 for a child not linked."""
+    JudgeService.set_reference_child(judge_id, body.user_id)
     return SUCCESS
 
 

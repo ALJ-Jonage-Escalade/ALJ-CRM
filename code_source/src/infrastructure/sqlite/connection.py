@@ -121,6 +121,16 @@ JUDGES_DDL = (
         created_at TEXT, updated_at TEXT
     )""",
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_judges_member ON judges(user_id) WHERE type = 'MEMBER'",
+    # Children of a judge (plans/parent-judge-statistics.md), status linked or dismissed (not their child, or unlinked).
+    # The child of a PARENT judge (judges.user_id) is linked without a row here: JudgeRepository.list_children.
+    """CREATE TABLE IF NOT EXISTS judge_children (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        judge_id INTEGER NOT NULL REFERENCES judges(id),
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        status TEXT NOT NULL,
+        created_at TEXT, updated_at TEXT
+    )""",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_judge_children_pair ON judge_children(judge_id, user_id)",
 )
 
 
