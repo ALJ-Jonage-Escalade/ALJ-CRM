@@ -57,6 +57,7 @@ class RelativeRow(TypedDict):
     last_name: str
     first_name: str
     last_season: str  # as JudgeRow
+    birth_date: Optional[str]  # of the member, ISO; None when unknown
     relative_name: str
     relative_phone: str  # "" for a payer
     relative_email: str  # "" for an emergency contact
@@ -139,7 +140,7 @@ class JudgeRepository:
         """The emergency contacts and the payers of every member, all seasons, by member's name."""
         with SqliteDatabase.connect() as conn:
             rows = conn.execute(f"""
-                SELECT u.id AS user_id, u.last_name, u.first_name, {_LAST_SEASON} AS last_season,
+                SELECT u.id AS user_id, u.last_name, u.first_name, {_LAST_SEASON} AS last_season, u.birth_date,
                        r.name AS relative_name, r.phone AS relative_phone, r.email AS relative_email
                 FROM (SELECT user_id, COALESCE(name, '') AS name, COALESCE(phone, '') AS phone, '' AS email FROM emergency_contacts
                       UNION SELECT p.user_id, COALESCE(o.payer_first_name, '') || ' ' || COALESCE(o.payer_last_name, ''), '',

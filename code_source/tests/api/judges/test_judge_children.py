@@ -242,6 +242,16 @@ class TestChildSuggestions(JudgeChildrenTestCase):
         self.set_child(judge_id, lea, "dismissed")  # unlinked: not suggested again
         self.assertEqual(self.suggested(judge_id), [(hugo, "name")])
 
+    def test_only_minors_are_suggested(self) -> None:
+        paul, lea, tom, hugo = self.member("Paul"), self.member("Léa"), self.member("Tom"), self.member("Hugo")
+        today = datetime.date.today()
+        with SqliteDatabase.transaction() as conn:  # Tom turns 18 today, Hugo's birth date is unknown
+            conn.execute("UPDATE users SET birth_date = ? WHERE id = ?", (today.replace(year=today.year - 18).isoformat(), tom))
+            conn.execute("UPDATE users SET birth_date = NULL WHERE id = ?", (hugo,))
+        for user_id in (lea, tom, hugo):
+            self.set_contacts(user_id, ("Paul Dupont", ""))
+        self.assertEqual(self.suggested(self.member_judge(paul, "Paul")), [(lea, "name")])
+
     def test_a_sibling_who_joins_later_is_suggested_to_a_parent_judge(self) -> None:
         lea = self.member("Léa")
         self.set_contacts(lea, ("DUPONT Marie", ""))

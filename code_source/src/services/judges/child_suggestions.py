@@ -1,11 +1,13 @@
 """Members who may be children of a judge (plans/parent-judge-statistics.md, phase 2): the judge is an emergency contact
-or a payer of the member, in any season. Only suggestions: an admin links or dismisses each one."""
+or a payer of the member, in any season, and the member is a minor today. Only suggestions: an admin links or dismisses each one."""
 
 from __future__ import annotations
 
+import datetime
 from typing import Dict, List, Tuple, TypedDict
 
 from domain.judges.child_matching import MATCHES_BY_STRENGTH, Match, PersonKeys, person_keys, strongest_match
+from domain.members.age_rules import ADULT_AGE, age_at, parse_birth_date
 from domain.members.view import fmt_first_name, fmt_last_name
 from infrastructure.sqlite.judges import JudgeRepository, RelativeRow
 from services.judges.judges import JudgeService
@@ -28,8 +30,17 @@ class JudgeSuggestions(TypedDict):
 _Relative = Tuple[RelativeRow, PersonKeys]
 
 
+def _is_minor(row: RelativeRow, today: datetime.date) -> bool:
+    """Under 18 today; an unknown birth date is not a minor."""
+    age = age_at(parse_birth_date(row["birth_date"]), today)
+    return age is not None and age < ADULT_AGE
+
+
 def _relatives() -> List[_Relative]:
-    return [(row, person_keys(row["relative_name"], row["relative_phone"], row["relative_email"])) for row in JudgeRepository.list_relatives()]
+    """The contacts and payers of the minor members: only a minor can be a judge's child."""
+    today = datetime.date.today()
+    return [(row, person_keys(row["relative_name"], row["relative_phone"], row["relative_email"]))
+            for row in JudgeRepository.list_relatives() if _is_minor(row, today)]
 
 
 def _strength(match: Match) -> int:
