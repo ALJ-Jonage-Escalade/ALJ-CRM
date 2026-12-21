@@ -18,7 +18,7 @@ from helpers.offline import resource_names
 def people(test_data):
     """Seeded members of the active season, one per test that sends or changes something."""
     found = sorted(test_data.members(), key=lambda m: (m["nom"], m["prenom"]))
-    assert len(found) >= 6
+    assert len(found) >= 8
     return found
 
 
@@ -392,7 +392,7 @@ def test_add_edit_then_remove_a_parent_judge(page, people):
 
 def test_a_parent_is_added_with_the_children_found_from_their_phone(page, people):
     """Adhérents › Juges: the seed has a member whose emergency contact has this phone, in another format."""
-    child = people[5]
+    child = people[7]
     open_members(page)
     page.get_by_test_id("sub-side-juges").click()
     page.get_by_test_id("judge-add").click()
