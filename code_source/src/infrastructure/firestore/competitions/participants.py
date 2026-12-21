@@ -47,7 +47,7 @@ def unchanged_since_guard(selectionne: bool, seen_updated_at: str | None) -> Row
         return None
 
     def guard(participant: ParticipantRow) -> bool:
-        if bool(participant.get("selectionne")) == bool(selectionne):
+        if bool(participant.get("selectionne")) == selectionne:
             return False
         if str(participant.get("updated_at") or "") != seen_updated_at:
             raise ParticipantChanged("selectionne")

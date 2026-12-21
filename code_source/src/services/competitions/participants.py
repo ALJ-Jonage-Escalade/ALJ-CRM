@@ -51,10 +51,9 @@ class ParticipantService:
         coach must then choose whether the money is lost or carried over (cancel_participant).
 
         `unchanged_since`: the participant's `updated_at` the client saw, sent with a change
-        queued on a phone while offline. The change is
-        refused when the participant changed meanwhile (Conflict `changed`), on an archived
-        competition (`competition_closed`), or when the member is no longer listed
-        (NotFound); a selection already at the new value is accepted without a write."""
+        queued on a phone while offline. The change is refused when the participant changed
+        meanwhile (Conflict `changed`), on an archived competition (`competition_closed`), or
+        when the member is no longer listed (NotFound); a selection already at the new value is accepted without a write."""
         queued = unchanged_since is not None
         if queued:
             _require_open(competition_id)
