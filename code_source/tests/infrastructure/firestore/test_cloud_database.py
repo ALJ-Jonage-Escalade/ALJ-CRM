@@ -218,6 +218,23 @@ class CloudDatabaseTest(unittest.TestCase):
         self.assertIsNone(self.row(self.b, "SELECT id FROM purchases WHERE id = 101"))
         self.assertEqual(self.row(self.b, "SELECT user_id FROM purchases WHERE id = 200")[0], 2)
 
+    def test_the_children_of_a_judge_survive_a_cache_rebuild(self):
+        self.write(self.a, "INSERT INTO judges (id, type, user_id) VALUES (1, 'MEMBER', 1)")
+        self.write(self.a, "INSERT INTO judge_children (id, judge_id, user_id, status) VALUES (1, 1, 2, 'linked')")
+        self.sync(self.a)
+        rebuilt = os.path.join(self.tmp, "c.db")
+        build_cache(rebuilt, self.store)
+        self.assertEqual(self.row(rebuilt, "SELECT judge_id, user_id, status FROM judge_children"), (1, 2, "linked"))
+
+    def test_a_renumbered_judge_keeps_their_children(self):
+        self.write(self.a, "INSERT INTO judges (id, type, user_id) VALUES (1, 'MEMBER', 1)")
+        self.sync(self.a)
+        # Another instance, not up to date, gives the same id to another judge
+        self.write(self.b, "INSERT INTO judges (id, type, user_id) VALUES (1, 'MEMBER', 2)")
+        self.write(self.b, "INSERT INTO judge_children (id, judge_id, user_id, status) VALUES (1, 1, 1, 'linked')")
+        self.sync(self.b)
+        self.assertEqual(self.row(self.b, "SELECT j.user_id, c.user_id FROM judge_children c JOIN judges j ON j.id = c.judge_id"), (2, 1))
+
     def test_emergency_contact_syncs_when_created_edited_and_deleted(self):
         self.write(self.a, "INSERT INTO emergency_contacts (id, user_id, name, phone, position) VALUES (1, 1, 'Marie', '0601020304', 0)")
         self.sync(self.a)

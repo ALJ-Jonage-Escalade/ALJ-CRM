@@ -178,6 +178,10 @@ describe("CompetitionForm", () => {
       season_competition_count: 0,
       last_competition_date: null,
       competitions_by_season: [],
+      children: [],
+      shares_children_with: [],
+      season_children_competition_count: 0,
+      children_competitions_by_season: [],
       qualifications: [{ discipline, level: "N1", date: null, expires_on: null, expired: false }],
     });
     const judges = [judge(1, "BLOC", "bloc"), judge(2, "DIFF", "difficulte")];

@@ -19,23 +19,30 @@ import { isAdmin } from "../../lib/roles";
 import { plural } from "../../lib/text";
 import { createJudgesApi } from "../../services/judges";
 import JudgeAddDialog from "./JudgeAddDialog.vue";
+import JudgeChildDialog from "./JudgeChildDialog.vue";
 import JudgePanel from "./JudgePanel.vue";
+import JudgesToCheck from "./JudgesToCheck.vue";
 import {
   DISCIPLINE_LABEL,
   LEVEL_LABEL,
   expiryLabel,
   noQualification,
+  parentJudges,
   personName,
+  possibleChildrenLabel,
   qualificationLabel,
   shownJudges,
   typeLabel,
   type Candidate,
   type Judge,
+  type JudgeChild,
   type JudgeFilters,
+  type SuggestedChild,
 } from "./judges";
 import MemberDiplomasForm from "./MemberDiplomasForm.vue";
 import { parentDraftOf, type ParentDraft, type ParentFields } from "./parentJudge";
 import ParentJudgeForm from "./ParentJudgeForm.vue";
+import ParentJudgeStatistics from "./ParentJudgeStatistics.vue";
 
 const judgesApi = createJudgesApi(inject(CLIENT_KEY)!);
 const auth = inject(AUTH_KEY)!;
@@ -46,7 +53,17 @@ const list = ref<Schemas["JudgeList"] | null>(null);
 const judges = computed(() => list.value?.judges ?? []);
 const filters = ref<JudgeFilters>({ search: "", discipline: "", level: "", validity: "" });
 const shown = computed(() => shownJudges(judges.value, filters.value));
+const shownParents = computed(() => parentJudges(judges.value, filters.value.search));
+// Possible children of each judge, by judge id (admin)
+const possibleChildren = ref<ReadonlyMap<number, SuggestedChild[]>>(new Map());
+const toCheck = computed(() =>
+  judges.value.flatMap((judge) => {
+    const children = possibleChildren.value.get(judge.id);
+    return children ? [{ judge, children }] : [];
+  }),
+);
 const adding = ref(false);
+const addingChild = ref(false);
 const saving = ref(false);
 // The judge whose panel is open: their id, so the panel follows the reloaded list
 const selectedId = ref<number | null>(null);
@@ -79,17 +96,27 @@ const COLUMNS: DataColumn<Judge>[] = [
     class: "whitespace-nowrap",
   },
 ];
-/** The member's record; a parent's child's one. */
-const recordLink = (j: Judge): string => `/bureau/adherents?${new URLSearchParams({ id: String(j.user_id), saison: j.season })}`;
 
 const failed = (message: string): void => toast.show(`❌ ${message}`, 8000);
 
-async function reload(): Promise<void> {
+async function loadJudges(): Promise<void> {
   try {
     list.value = await judgesApi.list();
   } catch (e) {
     failed(`Juges illisibles : ${errorText(e)}`);
   }
+}
+async function loadPossibleChildren(): Promise<void> {
+  try {
+    const suggestions = await judgesApi.childSuggestions();
+    possibleChildren.value = new Map(suggestions.judges.map(({ judge_id, children }) => [judge_id, children]));
+  } catch (e) {
+    failed(`Enfants possibles illisibles : ${errorText(e)}`);
+  }
+}
+/** Apart from each other: the tables show without the suggestions. */
+async function reload(): Promise<void> {
+  await Promise.all([loadJudges(), admin.value && loadPossibleChildren()]);
 }
 
 /** Sends an added or edited judge, then closes the dialog; kept open when refused. saving: one at a time (a second
@@ -100,6 +127,7 @@ async function save(send: () => Promise<unknown>, done: string): Promise<void> {
     await send();
     adding.value = false;
     editing.value = false;
+    addingChild.value = false;
     toast.show(`✅ ${done}`);
     await reload();
   } catch (e) {
@@ -110,13 +138,22 @@ async function save(send: () => Promise<unknown>, done: string): Promise<void> {
 }
 const addMember = (member: Candidate): Promise<void> =>
   save(() => judgesApi.addMember(member.user_id), `Juge ajouté à la liste : ${member.name}.`);
-const addParent = (childId: number, fields: ParentFields): Promise<void> =>
-  save(() => judgesApi.addParent(childId, fields), `Juge ajouté à la liste : ${personName(fields)}.`);
+const addParent = (childId: number, fields: ParentFields, otherChildIds: number[]): Promise<void> =>
+  save(() => judgesApi.addParent(childId, fields, otherChildIds), `Juge ajouté à la liste : ${personName(fields)}.`);
 const editParent = (judge: Judge, fields: ParentFields): Promise<void> =>
   save(() => judgesApi.editParent(judge.id, fields), `Juge modifié : ${personName(fields)}.`);
 const editDiplomas = (judge: Judge, qualifications: Schemas["QualificationIn"][]): Promise<void> =>
   save(() => judgesApi.setDiplomas(judge.id, qualifications), `Diplômes modifiés : ${personName(judge)}.`);
 
+const linkChild = (judge: Judge, childId: number, childName: string): Promise<void> =>
+  save(() => judgesApi.setChild(judge.id, childId, "linked"), `Enfant lié à ${personName(judge)} : ${childName}.`);
+const dismissPossible = (judge: Judge, child: SuggestedChild): Promise<void> =>
+  save(
+    () => judgesApi.setChild(judge.id, child.user_id, "dismissed"),
+    `${personName(child)} ne sera plus proposé pour ${personName(judge)}.`,
+  );
+const unlinkChild = (judge: Judge, child: JudgeChild): Promise<void> =>
+  save(() => judgesApi.setChild(judge.id, child.user_id, "dismissed"), `Enfant délié de ${personName(judge)} : ${personName(child)}.`);
 async function remove(judge: Judge): Promise<void> {
   const ok = await dialogs.confirm({
     title: "Retirer ce juge ?",
@@ -181,6 +218,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs
 
     <div class="flex flex-col gap-3 lg:flex-row lg:items-start">
       <div class="min-w-0 flex-1">
+        <JudgesToCheck v-if="toCheck.length" class="mb-2" :judges="toCheck" @select="(judgeId) => (selectedId = judgeId)" />
         <DataTable
           :selected-key="selectedId === null ? undefined : String(selectedId)"
           :on-row-click="(j: Judge) => (selectedId = j.id)"
@@ -194,6 +232,9 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs
         >
           <template #cell-name="{ row }">
             <span data-testid="judge-name" class="font-bold text-slate-800">{{ personName(row) }}</span>
+            <span v-if="possibleChildren.has(row.id)" data-testid="judge-possible-children" class="block text-xs text-slate-500">
+              {{ possibleChildrenLabel(possibleChildren.get(row.id)!.length) }}
+            </span>
           </template>
           <template #cell-qualifications="{ row }">
             <div v-for="q in row.qualifications" :key="q.discipline">
@@ -211,21 +252,42 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs
             </span>
           </template>
         </DataTable>
+        <ParentJudgeStatistics
+          class="mt-5"
+          :judges="shownParents"
+          :loading="!list"
+          :search="filters.search"
+          :selected-id="selectedId"
+          @select="(judgeId) => (selectedId = judgeId)"
+        />
       </div>
       <JudgePanel
         v-if="selected"
         :key="selected.id"
         class="order-first lg:order-none"
         :judge="selected"
+        :possible-children="possibleChildren.get(selected.id) ?? []"
         :admin="admin"
-        :record-link="recordLink(selected)"
+        :saving="saving"
         @close="selectedId = null"
         @edit="edit(selected)"
         @remove="remove(selected)"
+        @add-child="addingChild = true"
+        @unlink-child="(child) => selected && unlinkChild(selected, child)"
+        @link-possible="(child) => selected && linkChild(selected, child.user_id, personName(child))"
+        @dismiss-possible="(child) => selected && dismissPossible(selected, child)"
       />
     </div>
 
     <JudgeAddDialog v-model:open="adding" :judges="judges" :saving="saving" @add="addMember" @add-parent="addParent" @failed="failed" />
+    <JudgeChildDialog
+      v-if="selected"
+      v-model:open="addingChild"
+      :judge="selected"
+      :saving="saving"
+      @choose="(child) => selected && linkChild(selected, child.user_id, child.name)"
+      @failed="failed"
+    />
     <UiDialog v-model:open="editing" title="⚖️ Modifier un juge" :wide="!!parentDraft" data-testid="judge-edit-dialog">
       <ParentJudgeForm
         v-if="parentDraft && selected"

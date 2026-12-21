@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /* Adhérents › Juges: the details of a parent judge, to add or edit (admin). Checked when submitted: each problem is
-   shown under its field, the first one gets the focus, and save is emitted only when there is none. */
+   shown under its field, the first one gets the focus, and save is emitted only when there is none. The slot holds what
+   the page adds above the buttons. */
 import { computed, nextTick, ref } from "vue";
 import UiButton from "../../components/ui/UiButton.vue";
 import UiDialogActions from "../../components/ui/UiDialogActions.vue";
@@ -29,7 +30,7 @@ async function submit(): Promise<void> {
 const TEXT_FIELDS = [
   { name: "last_name", label: "Nom de famille *", type: "text" },
   { name: "first_name", label: "Prénom *", type: "text" },
-  { name: "email", label: "✉️ E-mail *", type: "email" },
+  { name: "email", label: "✉️ E-mail", type: "email" },
   { name: "phone", label: "📞 Téléphone", type: "tel" },
   { name: "licence", label: "N° licence FFME", type: "text" },
 ] as const;
@@ -87,6 +88,7 @@ const attrs = (name: string) => ({
       </div>
     </div>
     <p class="text-xs text-slate-500">L'adresse est celle de la fiche de l'enfant.</p>
+    <slot />
     <UiDialogActions>
       <UiButton variant="muted" data-testid="parent-cancel" @click="emit('cancel')">Annuler</UiButton>
       <UiButton type="submit" data-testid="parent-save" :busy="saving && 'Enregistrement…'">💾 Enregistrer</UiButton>

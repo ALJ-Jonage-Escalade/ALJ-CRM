@@ -195,6 +195,10 @@ describe("judgeChoices", () => {
     season_competition_count: 0,
     last_competition_date: null,
     competitions_by_season: [],
+    children: [],
+    shares_children_with: [],
+    season_children_competition_count: 0,
+    children_competitions_by_season: [],
     qualifications: held.map(([discipline, expired]) => ({
       discipline: discipline as "bloc" | "difficulte",
       level: "N1" as const,

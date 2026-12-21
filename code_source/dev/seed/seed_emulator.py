@@ -288,6 +288,8 @@ JUDGES = {
     ("Kingsley", "Shacklebolt"): "Juge de difficulté local",
     ("Horace", "Slughorn"): "Juge de difficulté 1",
     ("Nymphadora", "Tonks"): "Juge de bloc local, Juge de difficulté local",
+    ("Molly", "Weasley"): "Juge de bloc 1",
+    ("Arthur", "Weasley"): "Juge de difficulté local",
 }
 
 # Parents of a member who judge without a record of their own: child, details (one expired qualification)
@@ -297,26 +299,80 @@ PARENT_JUDGES = {
         "licence_ffme": "654321",
         "qualifications": [{"discipline": "bloc", "level": "N1", "date": "2026-03-14"},
                            {"discipline": "difficulte", "level": "N2", "date": "2021-05-22"}]},
+    ("Parvati", "Patil"): {
+        "last_name": "PATIL", "first_name": "Anjali", "email": f"anjali.patil@{EMAIL_DOMAIN}", "phone": "0698765432", "licence_ffme": "",
+        "qualifications": [{"discipline": "bloc", "level": "local", "date": "2026-02-07"}]},
+}
+
+# « Statistiques des juges parents »: judge, children linked to them (besides the child above of a parent)
+JUDGE_CHILDREN = {
+    ("Molly", "Weasley"): [("Ginny", "Weasley"), ("Ron", "Weasley"), ("Fred", "Weasley"), ("George", "Weasley")],
+    ("Arthur", "Weasley"): [("Ginny", "Weasley"), ("Ron", "Weasley")],
+    ("Anjali", "Patil"): [("Padma", "Patil")],
+}
+
+# Possible children of the judges: member, their emergency contact (a judge's phone in another format, or only a judge's name)
+JUDGES_AS_CONTACTS = {
+    ("Hannah", "Abbott"): {"name": "ANJALI", "phone": "+33 6 98 76 54 32"},
+    ("Colin", "Creevey"): {"name": "Rolanda HOOCH", "phone": "07 00 00 00 03"},
+}
+
+# Position of the competition in seed_competitions: children selected for it, judges assigned to it
+FAMILY_COMPETITIONS = {
+    0: ([("Ginny", "Weasley"), ("Ron", "Weasley")], [("Molly", "Weasley")]),
+    1: ([("Fred", "Weasley"), ("Parvati", "Patil"), ("Padma", "Patil")], [("Arthur", "Weasley"), ("Anjali", "Patil")]),
+    2: ([("Ginny", "Weasley")], []),
+    4: ([("Padma", "Patil"), ("Luna", "Lovegood")], [("Rolanda", "Hooch")]),
 }
 
 
 # --------------------------------------------------------------------------
 # Writing
 # --------------------------------------------------------------------------
+def season_user_ids() -> dict[tuple[str, str], int]:
+    """User id of each member of the season, by first and last name in lower case."""
+    from infrastructure.sqlite.members import MemberRepository
+    return {(row["first_name"].lower(), row["last_name"].lower()): row["user_id"] for row in MemberRepository.list_member_rows(SEASON)}
+
+
+def judge_ids_by_name() -> dict[tuple[str, str], int]:
+    from services.judges.judges import JudgeService
+    return {(judge["first_name"].lower(), judge["last_name"].lower()): judge["id"] for judge in JudgeService.list_judges()}
+
+
 def seed_judges() -> None:
     from infrastructure.sqlite.connection import SqliteDatabase
     from infrastructure.sqlite.judges import JudgeRepository
     from infrastructure.sqlite.members import MemberRepository
 
-    user_ids = {(row["first_name"].lower(), row["last_name"].lower()): row["user_id"]
-                for row in MemberRepository.list_member_rows(SEASON)}
+    user_ids = season_user_ids()
     for (first, last), diplomas in JUDGES.items():
         user_id = user_ids[first.lower(), last.lower()]
         with SqliteDatabase.transaction() as conn:
             conn.execute("UPDATE users SET raw_diplomas = ? WHERE id = ?", (diplomas, user_id))
         JudgeRepository.add_member(user_id)
     for (first, last), details in PARENT_JUDGES.items():
-        JudgeRepository.add_parent(user_ids[first.lower(), last.lower()], details)
+        JudgeRepository.add_parent(user_ids[first.lower(), last.lower()], details, ())
+    judge_ids = judge_ids_by_name()
+    for (first, last), children in JUDGE_CHILDREN.items():
+        for child_first, child_last in children:
+            JudgeRepository.set_child(judge_ids[first.lower(), last.lower()], user_ids[child_first.lower(), child_last.lower()], "linked")
+    for (first, last), contact in JUDGES_AS_CONTACTS.items():
+        MemberRepository.update_member_fields(user_id=user_ids[first.lower(), last.lower()], fields={"emergency_contacts": [contact]})
+
+
+def seed_family_competitions(competitions) -> None:
+    """The children of the judges selected for competitions, some judged by their parents."""
+    from infrastructure.firestore.competitions import participants
+    from services.competitions.judges import CompetitionJudgeService
+
+    user_ids, judge_ids = season_user_ids(), judge_ids_by_name()
+    for position, (children, judges) in FAMILY_COMPETITIONS.items():
+        competition_id = competitions[position].id
+        for first, last in children:
+            participants.add_participant(competition_id, user_ids[first.lower(), last.lower()])
+        if judges:
+            CompetitionJudgeService.set_judges(competition_id, [judge_ids[first.lower(), last.lower()] for first, last in judges])
 
 
 def build_sqlite(path, fake, rng, coach_names):
@@ -561,6 +617,7 @@ def main() -> int:
         print(f"⚠️  adherents projection: {report['errors']}")
 
     competitions, n_competitors = seed_competitions(coach_ids)
+    seed_family_competitions(competitions)
     print(f"🏆 {len(competitions)} competitions ({n_competitors} eligible competitors)")
     print(f"🧾 {seed_helloasso_items(competitions)} HelloAsso payments")
 

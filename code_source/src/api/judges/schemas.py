@@ -34,6 +34,26 @@ class JudgedSeason(BaseModel):
     competitions: List[JudgedCompetition] = Field(description="Most recent first")
 
 
+class ChildrenCompetition(JudgedCompetition):
+    """A competition at least one child of the judge is selected for."""
+    children: List[str] = Field(description="First names of the children selected")
+    judged: bool = Field(description="Whether this judge is assigned to it")
+
+
+class ChildrenSeason(BaseModel):
+    season: str = Field(description="AAAA-AAAA, September to August")
+    competitions: List[ChildrenCompetition] = Field(description="Most recent first")
+
+
+class JudgeChild(BaseModel):
+    """A child linked to a judge."""
+    user_id: int
+    last_name: str
+    first_name: str
+    season: str = Field(description="Season of their record, for the link to it")
+    is_reference: bool = Field(description="Gives the address of a parent judge; always false for a member judge")
+
+
 class Judge(BaseModel):
     """A member judge: name, contact details, licence and diplomas are the member's current ones. A parent judge has their
     own, with the child's address. season: the one of the member's (or the child's) record, for the link to it."""
@@ -52,6 +72,12 @@ class Judge(BaseModel):
     season_competition_count: int = Field(description="Competitions of the season of today, upcoming and undated ones included")
     last_competition_date: Optional[str] = Field(description="Latest competition, upcoming ones included; null without any dated one")
     competitions_by_season: List[JudgedSeason] = Field(description="Every competition, archived ones included; latest season first")
+    children: List[JudgeChild] = Field(description="Children linked to the judge, by name")
+    shares_children_with: List[str] = Field(description="Names of the judges linked to one of the same children")
+    season_children_competition_count: int = Field(
+        description="Competitions of the season of today with at least one child selected, upcoming and undated ones included")
+    children_competitions_by_season: List[ChildrenSeason] = Field(
+        description="Every competition with at least one child selected; latest season first")
 
 
 class JudgeList(BaseModel):
@@ -89,7 +115,7 @@ class ParentFields(RequestBody):
     """What is typed for a parent judge."""
     last_name: str = Field(min_length=1)
     first_name: str = Field(min_length=1)
-    email: Annotated[str, Field(min_length=1), AfterValidator(validate_email)]
+    email: Annotated[str, AfterValidator(validate_email)] = Field(description="\"\" when not given")
     phone: str = Field(description="\"\" when not given")
     licence: str = Field(description="\"\" when not given")
     qualifications: Annotated[List[ParentQualificationIn], AfterValidator(_one_per_discipline)] = Field(
@@ -100,9 +126,45 @@ class ParentJudgeIn(ParentFields):
     """The parent of a member (user_id: the child), who has no record of their own."""
     type: Literal["PARENT"]
     user_id: int
+    other_child_ids: List[int] = Field(default_factory=list, description="Their other children, linked with the judge")
 
 
 JudgeIn = Annotated[Union[MemberJudgeIn, ParentJudgeIn], Field(discriminator="type")]
+
+
+class ChildStatusIn(RequestBody):
+    status: Literal["linked", "dismissed"] = Field(description="dismissed: not their child, or not linked any more")
+
+
+class ParentIdentityIn(RequestBody):
+    """A parent being added, "" for what is not typed yet. In a body, never in the URL: personal details."""
+    last_name: str
+    first_name: str
+    phone: str
+    email: str
+
+
+class SuggestedChild(BaseModel):
+    """A member who may be a child of the judge."""
+    user_id: int
+    last_name: str
+    first_name: str
+    season: str = Field(description="Season of their record, for the link to it")
+    match: Literal["phone", "email", "name"] = Field(
+        description="What the judge has in common with an emergency contact or a payer of the member, the strongest one: "
+                    "phone and email are strong matches, name a weak one")
+
+
+class ParentSuggestions(BaseModel):
+    children: List[SuggestedChild] = Field(description="Strongest match first, then by name")
+
+
+class JudgeSuggestions(ParentSuggestions):
+    judge_id: int
+
+
+class ChildSuggestions(BaseModel):
+    judges: List[JudgeSuggestions] = Field(description="Only the judges with at least one suggestion")
 
 
 class JudgeDone(BaseModel):
