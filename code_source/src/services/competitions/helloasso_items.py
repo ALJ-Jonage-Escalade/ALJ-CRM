@@ -5,7 +5,7 @@ Knows nothing about HTTP: failures are raised as domain.errors.
 
 from __future__ import annotations
 
-from typing import List, Optional, TypedDict
+from typing import List, NamedTuple, Optional, TypedDict
 
 from domain.competitions import matching as competition_matching
 from domain.helloasso_campaigns import parse_campaign_identifier
@@ -13,6 +13,7 @@ from domain.errors import Conflict, InvalidRequest, NotFound, UpstreamUnavailabl
 from infrastructure.firestore.app_settings import HELLOASSO_COMPETITION_CAMPAIGN, AppSettingsRepository
 from infrastructure.firestore.competitions import competitions, helloasso_items, member_directory, participants
 from infrastructure.helloasso.api import HelloAssoApiError, fetch_form_items
+from services.competitions.eligibility import adding_problem, adding_problems
 from services.competitions.store import competition_not_found, storage, write
 from services.json_types import Doc
 
@@ -27,6 +28,18 @@ class CampaignSyncStats(TypedDict):
     nb_manual: int
     nb_applied: int
     nb_unlinked: int
+
+
+class LinkResult(NamedTuple):
+    linked: bool  # the item now pays for a participant
+    licence_problem: Optional[str]  # why the chosen member could not be added to the competition
+
+
+def _flag_unlicensed_links() -> None:
+    """Marks the paid items linked to a member who cannot be added to the competition, and unmarks the ones solved since."""
+    links = helloasso_items.paid_links()
+    problems = adding_problems(set(links.values()))
+    helloasso_items.replace_licence_problems({item_id: problems[entry] for item_id, entry in links.items() if entry in problems})
 
 
 class HelloAssoItemService:
@@ -59,6 +72,7 @@ class HelloAssoItemService:
         existing_links = helloasso_items.list_helloasso_links()
         links = competition_matching.auto_link_items(summarized, competition_refs, member_directory.list_members(), existing_links)
         helloasso_items.replace_auto_links(links)
+        _flag_unlicensed_links()
         applied_count = helloasso_items.apply_links_to_participants()
 
         return CampaignSyncStats(
@@ -77,28 +91,32 @@ class HelloAssoItemService:
     @staticmethod
     @write
     def link_item(id_item: int, competition_id: Optional[int], adherent_id: Optional[int],
-                  commentaire: str) -> bool:
+                  commentaire: str) -> LinkResult:
         """Saves the coach's link. When both a competition and a member are chosen, the member
         is (re)selected for the competition and their payment recomputed from all the paid
         items linked to them (a refunded or pending item adds nothing). The participant the
         item was linked to before has theirs recomputed too: the item no longer pays for them.
-        Returns whether the item is now linked to a participant."""
+        A member without a licence for the competition's season is not added: the link is kept, and the
+        item stays on the to-do list with the reason."""
         item = helloasso_items.get_item(id_item)
         if item is None:
             raise _item_not_found()
         if competition_id is not None and competitions.get_competition(competition_id) is None:
             raise competition_not_found()
         prev_comp, prev_adherent = item.get("competition_id"), item.get("adherent_id")
-        helloasso_items.save_manual_link(id_item, competition_id, adherent_id, commentaire)
-        linked = False
+        problem = None
         if competition_id is not None and adherent_id is not None:
+            problem = adding_problem(competition_id, adherent_id)
+        helloasso_items.save_manual_link(id_item, competition_id, adherent_id, commentaire, licence_problem=problem)
+        linked = False
+        if competition_id is not None and adherent_id is not None and problem is None:
             linked = True
             participants.add_participant(competition_id, adherent_id, selectionne=True)
             helloasso_items.refresh_helloasso_payment(competition_id, adherent_id)
         if (prev_comp is not None and prev_adherent is not None
                 and (prev_comp, prev_adherent) != (competition_id, adherent_id)):
             helloasso_items.refresh_helloasso_payment(prev_comp, prev_adherent)
-        return linked
+        return LinkResult(linked, problem)
 
     @staticmethod
     @write

@@ -53,30 +53,23 @@ class TestParticipants(FirestoreRepoTestCase):
     def test_new_participant_copies_the_member_s_category(self):
         self.seed_adherent(103, nom="PETIT", ffme_category="U15")
         participants.add_participant(self.comp_id, 103)
-        participants.load_competition_group_doc(self.comp_id)  # adds 101, without a category
+        participants.load_competition_group_doc(self.comp_id, {101})  # adds 101, without a category
         categories = {p.adherent_id: p.categorie for p in participants.list_participants(self.comp_id)}
         self.assertEqual(categories, {103: "U15", 101: ""})
 
-    def test_set_selection_creates_missing_participant(self):
-        self.assertIsNotNone(participants.set_selection_doc(self.comp_id, 102, True))
-        parts = participants.list_participants(self.comp_id)
-        self.assertEqual(len(parts), 1)
-        self.assertEqual(parts[0].adherent_id, 102)
+    def test_set_selection_never_adds_a_participant(self):
+        self.assertIsNone(participants.set_selection_doc(self.comp_id, 102, True))
+        self.assertEqual(participants.list_participants(self.comp_id), [])
 
-    def test_load_competition_group_only_competition_tarifs(self):
-        n = participants.load_competition_group_doc(self.comp_id)[0]
-        self.assertEqual(n, 1)  # seul MARTIN a un tarif « Compétition »
+    def test_load_competition_group_lists_the_given_members(self):
+        n = participants.load_competition_group_doc(self.comp_id, {101})[0]
+        self.assertEqual(n, 1)
         parts = participants.list_participants(self.comp_id)
         self.assertEqual(len(parts), 1)
         p = parts[0]
         self.assertEqual(p.adherent_id, 101)
         self.assertFalse(p.selectionne)
         self.assertEqual(p.statut_paiement, PaymentStatus.NON_INVITE)
-
-    def test_load_competition_group_with_statuses(self):
-        self.seed_adherent(103, nom="PETIT", tarif="Compétition U15", statut="En cours")
-        self.assertEqual(participants.load_competition_group_doc(self.comp_id, ["Terminé"])[0], 1)
-        self.assertEqual([p.adherent_id for p in participants.list_participants(self.comp_id)], [101])
 
     def test_list_participants_selected_only(self):
         participants.add_participant(self.comp_id, 101, selectionne=True)

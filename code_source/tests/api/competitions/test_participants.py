@@ -77,7 +77,8 @@ class TestParticipants(ApiTestCase):
         return r, comp_reads, coach_reads
 
     def test_each_write_reads_the_competition_once(self):
-        """The answer is the document the write produced: no existence check before, no read after."""
+        """The answer is the document the write produced: no existence check before, no read after. Adding a member
+        reads the competition before too, for the season of the licence check."""
         participants.add_participant(self.comp, 2)
         writes = [("POST", self.url(), {"adherent_id": 1}),
                   ("PATCH", self.url("/1"), {"selectionne": False}),
@@ -88,7 +89,7 @@ class TestParticipants(ApiTestCase):
             with self.subTest(method=method, url=url):
                 r, comp_reads, coach_reads = self.reads_during(method, url, body)
                 self.assertEqual(r.status_code, 200, r.text)
-                self.assertEqual((comp_reads, coach_reads), (1, 1))
+                self.assertEqual((comp_reads, coach_reads), (2 if method == "POST" and url == self.url() else 1, 1))
                 stored = competitions.get_competition_doc(self.comp)
                 for key in ("participants", "nb_participants", "nb_selectionnes", "nb_payes", "total_collecte", "updated_at"):
                     self.assertEqual(r.json()[key], stored[key], key)
@@ -97,9 +98,9 @@ class TestParticipants(ApiTestCase):
         """Loading the group when everyone is listed writes nothing: the competition is read."""
         url = f"/api/competitions/{self.comp}/load-group"
         r, comp_reads, _ = self.reads_during("POST", url)
-        self.assertEqual((r.status_code, r.json()["added"], comp_reads), (200, 1, 1))
+        self.assertEqual((r.status_code, r.json()["added"], comp_reads), (200, 1, 2))
         r, comp_reads, _ = self.reads_during("POST", url)
-        self.assertEqual((r.status_code, r.json()["added"], comp_reads), (200, 0, 2))
+        self.assertEqual((r.status_code, r.json()["added"], comp_reads), (200, 0, 3))
         self.assertEqual([p["adherent_id"] for p in r.json()["competition"]["participants"]], [1])
         self.assertEqual(self.client.post("/api/competitions/999/load-group").status_code, 404)
         self.assertEqual(self.client.patch("/api/competitions/999/participants/1", json={"selectionne": False}).status_code, 404)
@@ -162,12 +163,50 @@ class TestParticipants(ApiTestCase):
         self.assertEqual(self.participant(self.comp, 1)["statut_paiement"], "non_invite")
         self.assertEqual(self.client.post(f"/api/competitions/{self.comp}/load-group").json()["added"], 0)
 
-    def test_load_group_with_status_filter(self):
-        self.seed_adherent(3, nom="PETIT", prenom="Max", tarif="Compétition U15", statut="Validé")
-        r = self.client.post(f"/api/competitions/{self.comp}/load-group", params={"status": ["Terminé"]})
-        self.assertEqual((r.status_code, r.json()["added"]), (200, 1))
+    def refused_reason(self, competition_id, adherent_id):
+        r = self.client.post(f"/api/competitions/{competition_id}/participants", json={"adherent_id": adherent_id})
+        self.assertEqual((r.status_code, r.json().get("code")), (409, "not_licensed"), r.text)
+        self.assertEqual(competitions.get_competition_doc(competition_id)["participants"], [])
+        return r.json()["message"]
+
+    def test_add_needs_a_licence_for_the_season_of_the_competition(self):
+        september = self.create(date_competition="2026-09-12")["id"]
+        self.seed_adherent(3, seasons=["2025-2026"])  # not renewed yet
+        self.assertIn("2026-2027", self.refused_reason(september, 3))
+        self.seed_adherent(4, statut="Validé")
+        self.assertIn("non terminée", self.refused_reason(september, 4))
+        self.seed_adherent(5, licence=" ")
+        self.assertIn("Numéro de licence", self.refused_reason(september, 5))
+        self.refused_reason(september, 999)  # unknown member
+
+        august = self.create(date_competition="2026-08-31")["id"]
+        self.assertEqual(self.client.post(f"/api/competitions/{august}/participants", json={"adherent_id": 3}).status_code, 200)
+
+    def test_a_deleted_membership_does_not_count(self):
+        self.seed_adherent(3)
+        for purchase in self.fake.list_equal("crm_purchases", "user_id", 3):
+            self.fake.update_fields("crm_purchases", purchase["_doc_id"], {"_deleted": True})
+        self.refused_reason(self.comp, 3)
+
+    def test_a_listed_participant_without_licence_stays_editable(self):
+        participants.add_participant(self.comp, 1)
+        self.seed_memberships(1, [])
+        self.client.post(self.url("/1/manual-payment"), json={"montant": 12})
+        self.client.post(self.url("/1/cancel"), json={"mode": "reporte", "note": "blessure"})
+        r = self.client.post(self.url(), json={"adherent_id": 1})  # restored
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(self.participant(self.comp, 1)["selectionne"])
+
+    def test_selection_change_never_adds_a_member(self):
+        r = self.client.patch(self.url("/1"), json={"selectionne": True})
+        self.assertEqual((r.status_code, r.json()["message"]), (404, "Compétiteur absent de cette compétition."))
+        self.assertEqual(competitions.get_competition_doc(self.comp)["participants"], [])
+
+    def test_load_group_only_adds_licensed_members_whatever_the_statuses_sent(self):
+        september = self.create(date_competition="2026-09-12")["id"]
+        self.seed_adherent(3, statut="Validé")
+        self.seed_adherent(4, licence="")
+        self.seed_adherent(5, seasons=["2025-2026"])
+        r = self.client.post(f"/api/competitions/{september}/load-group", params={"status": ["Terminé", "Validé"]})
+        self.assertEqual((r.status_code, r.json()["added"]), (200, 1), r.text)
         self.assertEqual([p["adherent_id"] for p in r.json()["competition"]["participants"]], [1])
-        r = self.client.post(f"/api/competitions/{self.comp}/load-group", params={"status": ["Terminé", "Validé"]})
-        self.assertEqual(r.json()["added"], 1)  # PETIT
-        r = self.client.post(f"/api/competitions/{self.comp}/load-group", params={"status": "Fini"})
-        self.assertEqual(r.status_code, 422)

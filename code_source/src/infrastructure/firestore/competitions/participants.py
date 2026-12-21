@@ -5,7 +5,7 @@ The *_doc writes return the competition document as written (None: unknown compe
 member not listed where that applies, or nothing to change); see competitions.competition_api_doc."""
 from __future__ import annotations
 
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Collection
 
 from domain.competitions.models import PAIEMENT_STATUTS_ANNULES, CancelledStatus, Participant, PaymentStatus, payment_status_after_toggle
 from infrastructure.firestore.client import FirestoreClient
@@ -228,8 +228,8 @@ def set_selection_doc(competition_id: int, adherent_id: int, selectionne: bool,
                       unchanged_since: str | None = None) -> dict[str, Any] | None:
     """`refuse_unselect_paid`: raise ParticipantAlreadyPaid instead of unselecting a
     participant who paid (checked on the fresh document, so a payment recorded
-    meanwhile by the webhook is seen). `unchanged_since`: see unchanged_since_guard; the
-    member must then be listed already."""
+    meanwhile by the webhook is seen). `unchanged_since`: see unchanged_since_guard.
+    A member not listed is not added."""
     def change(participant: ParticipantRow) -> None:
         if (refuse_unselect_paid and not selectionne
                 and (participant.get("statut_paiement") or "") == PaymentStatus.PAYE):
@@ -239,8 +239,7 @@ def set_selection_doc(competition_id: int, adherent_id: int, selectionne: bool,
         if new_status:
             participant["statut_paiement"] = new_status
     guard = unchanged_since_guard(selectionne, unchanged_since)
-    return update_participant(competition_id, adherent_id, change,
-                              add_missing=selectionne if guard is None else None, guard=guard)
+    return update_participant(competition_id, adherent_id, change, guard=guard)
 
 
 def record_manual_payment_doc(competition_id: int, adherent_id: int, montant: float) -> dict[str, Any] | None:
@@ -285,12 +284,10 @@ def apply_helloasso_payment(competition_id: int, adherent_id: int, montant_paye:
     return update_participant(competition_id, adherent_id, change) is not None
 
 
-def load_competition_group_doc(competition_id: int,
-                               statuses: Sequence[str] | None = None) -> tuple[int, dict[str, Any] | None]:
-    """Lists every member of a « Compétition » tariff not listed yet, unselected: (number added, document
-    written); the document is None when nobody was added.
-    `statuses`: only the members at one of these membership statuses; None: every status."""
-    group = member_directory.list_members(competition_only=True, statuses=statuses)
+def load_competition_group_doc(competition_id: int, adherent_ids: Collection[int]) -> tuple[int, dict[str, Any] | None]:
+    """Lists the members of `adherent_ids` not listed yet, unselected: (number added, document
+    written); the document is None when nobody was added."""
+    group = [member for member in member_directory.list_members() if member["id"] in adherent_ids]
     added = {"count": 0}
 
     def mutate(rows: list[ParticipantRow]) -> list[ParticipantRow] | None:

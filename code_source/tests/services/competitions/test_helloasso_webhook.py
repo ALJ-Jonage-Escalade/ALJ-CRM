@@ -62,6 +62,7 @@ class TestHelloAssoWebhookService(unittest.TestCase):
     @patch("infrastructure.firestore.competitions.helloasso_items.known_helloasso_item_ids", new=lambda: set())
     @patch("infrastructure.firestore.competitions.helloasso_items.list_helloasso_links", return_value={})
     @patch("infrastructure.firestore.competitions.member_directory.list_members")
+    @patch("services.competitions.helloasso_webhook.adding_problem", new=lambda competition_id, adherent_id: None)
     @patch("infrastructure.firestore.competitions.competitions.list_competitions")
     def test_process_webhook_match_successful(
         self,

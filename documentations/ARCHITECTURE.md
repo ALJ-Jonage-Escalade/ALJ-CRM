@@ -166,6 +166,11 @@ auth, garde du serveur local, en-têtes de sécurité) puis inclut les routeurs 
   `email_log`, `me`, `access` et `helloasso_campaigns` ne lisent que Firestore et sautent le rafraîchissement du cache
   (`FIRESTORE_ONLY_PATHS`). Une route qui lit ou écrit le cache va dans un autre routeur, même si son adresse commence
   par `/api/competitions`.
+- **Qui peut être ajouté à une compétition** : seulement un adhérent à l'inscription « Terminé » avec un n° de licence, pour la
+  saison de la compétition (`domain/competitions/eligibility.py`, appliqué par `services/competitions/eligibility.py` à l'ajout,
+  au chargement du groupe, aux liens HelloAsso et au webhook). Les adhésions sont lues dans `crm_*`, pas dans l'annuaire
+  `adherents` (saison active seulement). Un paiement HelloAsso refusé par cette règle garde son lien et reste « En attente »
+  avec la raison (`licence_problem` de l'article) ; la synchro suivante ajoute le compétiteur si sa licence est arrivée.
 - **URL appelées de l'extérieur, à ne pas changer** : Cloud Scheduler (job `batch-resultats-competitions`,
   `POST /api/competitions/cron/fetch-results` chaque jour à 07h00, jeton OIDC — à déclarer avant `/{id}/fetch-results`), webhook
   HelloAsso, retours OAuth Google (console Google Cloud), `/health` (déploiement). `tests/test_route_inventory.py`
