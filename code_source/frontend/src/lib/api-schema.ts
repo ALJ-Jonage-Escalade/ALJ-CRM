@@ -2466,12 +2466,6 @@ export interface components {
              */
             email?: string;
             /**
-             * Present
-             * @description Checked in on the day of the competition
-             * @default false
-             */
-            present?: boolean;
-            /**
              * Classement
              * @default
              */
@@ -4981,9 +4975,7 @@ export interface components {
         /** ParticipantUpdate */
         ParticipantUpdate: {
             /** Selectionne */
-            selectionne?: boolean | null;
-            /** Present */
-            present?: boolean | null;
+            selectionne: boolean;
             /** Unchanged Since */
             unchanged_since?: string | null;
         };

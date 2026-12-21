@@ -17,9 +17,9 @@ const competition = (id: number, date: string | undefined, participants: Partici
 });
 
 const LIST = [
-  competition(1, "2026-10-04", [entrant(1, { classement: "1", present: true }), entrant(2, { classement: "4", present: true })]),
-  competition(2, "2027-03-14", [entrant(1, { classement: "3" }), entrant(3, { classement: "2", present: true })]),
-  competition(3, "2025-11-20", [entrant(1, { classement: "1", present: true }), entrant(4, { selectionne: false, classement: "2" })]),
+  competition(1, "2026-10-04", [entrant(1, { classement: "1" }), entrant(2, { classement: "4" })]),
+  competition(2, "2027-03-14", [entrant(1, { classement: "3" }), entrant(3, { classement: "2" })]),
+  competition(3, "2025-11-20", [entrant(1, { classement: "1" }), entrant(4, { selectionne: false, classement: "2" })]),
   competition(4, undefined, [entrant(9, { classement: "1" })]),
 ];
 

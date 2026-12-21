@@ -1,7 +1,7 @@
 {
   "name": "ALJ Escalade — Compétitions",
   "short_name": "ALJ Escalade",
-  "description": "Application mobile de gestion des compétitions, pointage et communication de l'Amicale Laïque de Jonage Escalade",
+  "description": "Application mobile de gestion des compétitions et communication de l'Amicale Laïque de Jonage Escalade",
   "start_url": "/competitions",
   "scope": "/",
   "display": "standalone",

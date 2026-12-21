@@ -54,11 +54,6 @@ class TestQueuedFlagChanges(ApiTestCase):
         self.assertEqual((r.status_code, r.json()["code"]), (409, "changed"))
         self.assertTrue(self.participant(self.comp, 1)["selectionne"])
 
-        self.other_device_changes(present=False)
-        r = self.queued(present=True)
-        self.assertEqual((r.status_code, r.json()["code"]), (409, "changed"))
-        self.assertFalse(self.participant(self.comp, 1)["present"])
-
     def test_k3_changed_within_the_same_second_is_refused(self):
         """The office unselects and selects again in the second the phone read the participant (stamps of real
         writes, no forced date): to the second, the row looked unchanged and the phone's older change won."""
@@ -86,7 +81,7 @@ class TestQueuedFlagChanges(ApiTestCase):
 
     def test_k5_removed_participant_or_deleted_competition(self):
         participants.remove_participant_doc(self.comp, 1)
-        for flag in ({"selectionne": False}, {"selectionne": True}, {"present": True}):
+        for flag in ({"selectionne": False}, {"selectionne": True}):
             self.assertEqual(self.queued(**flag).status_code, 404, flag)
         self.assertEqual(competitions.get_competition_doc(self.comp)["participants"], [])  # never re-added
         self.assertEqual(self.queued(comp=999, selectionne=False).status_code, 404)
@@ -110,8 +105,7 @@ class TestQueuedFlagChanges(ApiTestCase):
         self.assertEqual(self.client.patch(self.url(), json={"selectionne": False}).status_code, 200)
         self.assertFalse(self.participant(self.comp, 1)["selectionne"])
 
-    def test_one_flag_per_queued_request(self):
+    def test_invalid_queued_request(self):
         for body in ({"unchanged_since": self.seen},
-                     {"selectionne": False, "present": True, "unchanged_since": self.seen},
                      {"selectionne": False, "unchanged_since": "x" * 65}):
             self.assertEqual(self.client.patch(self.url(), json=body).status_code, 422, body)

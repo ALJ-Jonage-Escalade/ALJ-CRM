@@ -210,7 +210,6 @@ class Participant:
     tarif: str = ""
     categorie: str = ""              # FFME category of the member when added (Category code, "" when none), never refreshed
     selectionne: bool = False
-    present: bool = False            # pointage sur place le jour de la compétition
     statut_paiement: PaymentStatus = PaymentStatus.NON_INVITE
     date_synchro_helloasso: str = ""
     montant_paye: float = 0.0
@@ -234,7 +233,6 @@ class Participant:
             "tarif": self.tarif,
             "categorie": self.categorie,
             "selectionne": bool(self.selectionne),
-            "present": bool(self.present),
             "statut_paiement": self.statut_paiement,
             "date_synchro_helloasso": self.date_synchro_helloasso,
             "montant_paye": self.montant_paye,
@@ -261,7 +259,6 @@ class Participant:
             tarif=str(row.get("tarif") or ""),
             categorie=str(row.get("categorie") or ""),
             selectionne=bool(sel) and str(sel) not in ("0", "Non", "non"),
-            present=bool(row.get("present")),
             statut_paiement=_stored_status(PaymentStatus, row.get("statut_paiement"), PaymentStatus.NON_INVITE),
             date_synchro_helloasso=str(row.get("date_synchro_helloasso") or ""),
             montant_paye=float(row.get("montant_paye") or 0.0),

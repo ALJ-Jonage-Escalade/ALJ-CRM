@@ -6,9 +6,10 @@ import type { Competition, Participant } from "./competitions";
 import { createOutbox, outboxKey, pendingLine, refusalText, replayMessage, type SendChange } from "./outbox";
 
 const UID = "u1";
-const LEO: Participant = { adherent_id: 1, nom: "MARTIN", prenom: "Léo", selectionne: true, present: false, updated_at: "t1" };
+const LEO: Participant = { adherent_id: 1, nom: "MARTIN", prenom: "Léo", selectionne: true, updated_at: "t1" };
 const ZOE: Participant = { adherent_id: 2, nom: "DURAND", prenom: "Zoé", selectionne: false, updated_at: "t2" };
-const COMP: Competition = { id: 10, nom: "Coupe", participants: [LEO, ZOE] };
+const MAX: Participant = { adherent_id: 3, nom: "ABEL", prenom: "Max", selectionne: false, updated_at: "t3" };
+const COMP: Competition = { id: 10, nom: "Coupe", participants: [LEO, ZOE, MAX] };
 
 /** The server: answers the competition with the participant's new updated_at. */
 function server(answers: Record<string, (body: object) => unknown> = {}) {
@@ -38,28 +39,28 @@ const clock = () => now++;
 describe("outbox", () => {
   it("queues a change, replaces it by key, and cancels it when back to the server's value", async () => {
     const outbox = createOutbox(store, server().send, clock);
-    await outbox.queue(UID, COMP, LEO, "selectionne", false);
-    expect(outbox.pending(10, 1, "selectionne")).toMatchObject({
+    await outbox.queue(UID, COMP, LEO, false);
+    expect(outbox.pending(10, 1)).toMatchObject({
       value: false,
       unchanged_since: "t1",
       label: "MARTIN Léo (Coupe)",
       queuedAt: 1000,
     });
-    await outbox.queue(UID, COMP, LEO, "present", true);
-    await outbox.queue(UID, COMP, LEO, "present", false); // back to the server's value
-    expect([...outbox.changes.value.keys()]).toEqual([outboxKey(10, 1, "selectionne")]);
+    await outbox.queue(UID, COMP, ZOE, true);
+    await outbox.queue(UID, COMP, ZOE, false); // back to the server's value
+    expect([...outbox.changes.value.keys()]).toEqual([outboxKey(10, 1)]);
     expect((await store.queued(UID)).map((e) => e.key)).toEqual(["10:1:selectionne"]);
 
-    await outbox.queue(UID, COMP, ZOE, "selectionne", true);
-    await outbox.queue(UID, COMP, LEO, "selectionne", false); // again: keeps its place in the queue
-    expect(outbox.pending(10, 1, "selectionne")!.queuedAt).toBe(1000);
+    await outbox.queue(UID, COMP, ZOE, true);
+    await outbox.queue(UID, COMP, LEO, false); // again: keeps its place in the queue
+    expect(outbox.pending(10, 1)!.queuedAt).toBe(1000);
   });
 
   it("cancels a waiting change", async () => {
     const outbox = createOutbox(store, server().send, clock);
-    await outbox.queue(UID, COMP, LEO, "selectionne", false);
-    await outbox.cancel(10, 1, "selectionne");
-    expect(outbox.pending(10, 1, "selectionne")).toBeUndefined();
+    await outbox.queue(UID, COMP, LEO, false);
+    await outbox.cancel(10, 1);
+    expect(outbox.pending(10, 1)).toBeUndefined();
     expect(await store.queued(UID)).toEqual([]);
   });
 
@@ -100,26 +101,14 @@ describe("outbox", () => {
     expect(await outbox.replay(UID)).toBeNull(); // nothing left
   });
 
-  it("sends a second change of the same competitor with the updated_at the first produced", async () => {
-    const { send, sent } = server();
-    const outbox = createOutbox(store, send, clock);
-    await outbox.queue(UID, COMP, LEO, "selectionne", false);
-    await outbox.queue(UID, COMP, LEO, "present", true);
-    await outbox.replay(UID);
-    expect(sent.map((s) => s.body)).toEqual([
-      { selectionne: false, unchanged_since: "t1" },
-      { present: true, unchanged_since: "t100" },
-    ]);
-  });
-
   it("drops a refused change with the server's reason and goes on", async () => {
     const { send } = server({
       "/api/competitions/10/participants/1": () => new ApiError(409, "changed", "Modifié entre-temps"),
       "/api/competitions/10/participants/2": () => new ApiError(409, "already_paid", "x"),
     });
     const outbox = createOutbox(store, send, clock);
-    await outbox.queue(UID, COMP, LEO, "selectionne", false);
-    await outbox.queue(UID, COMP, ZOE, "selectionne", true);
+    await outbox.queue(UID, COMP, LEO, false);
+    await outbox.queue(UID, COMP, ZOE, true);
     const result = await outbox.replay(UID);
     expect(result).toEqual({
       done: 2,
@@ -143,12 +132,12 @@ describe("outbox", () => {
   ])("keeps what is left for later (%s, %s)", async (error) => {
     const { send, sent } = server({ "/api/competitions/10/participants/2": () => error });
     const outbox = createOutbox(store, send, clock);
-    await outbox.queue(UID, COMP, LEO, "selectionne", false);
-    await outbox.queue(UID, COMP, ZOE, "selectionne", true);
-    await outbox.queue(UID, COMP, LEO, "present", true);
+    await outbox.queue(UID, COMP, LEO, false);
+    await outbox.queue(UID, COMP, ZOE, true);
+    await outbox.queue(UID, COMP, MAX, true);
     expect(await outbox.replay(UID)).toEqual({ done: 1, refused: [], denied: false });
     expect(sent).toHaveLength(2); // stopped at the failure
-    expect([...outbox.changes.value.keys()]).toEqual(["10:2:selectionne", "10:1:present"]);
+    expect([...outbox.changes.value.keys()]).toEqual(["10:2:selectionne", "10:3:selectionne"]);
     expect((await store.queued(UID)).length).toBe(2);
   });
 
@@ -156,8 +145,8 @@ describe("outbox", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { send } = server({ "/api/competitions/10/participants/1": () => new RangeError("bug") });
     const outbox = createOutbox(store, send, clock);
-    await outbox.queue(UID, COMP, LEO, "selectionne", false);
-    await outbox.queue(UID, COMP, ZOE, "selectionne", true);
+    await outbox.queue(UID, COMP, LEO, false);
+    await outbox.queue(UID, COMP, ZOE, true);
     expect(await outbox.replay(UID)).toEqual({ done: 2, refused: ["MARTIN Léo (Coupe) : erreur inattendue"], denied: false });
     expect(await store.queued(UID)).toEqual([]);
     expect(error).toHaveBeenCalled();
@@ -167,8 +156,8 @@ describe("outbox", () => {
   it("stops on a lost role (401/403) and says so", async () => {
     const { send } = server({ "/api/competitions/10/participants/1": () => new ApiError(403, null, "x") });
     const outbox = createOutbox(store, send, clock);
-    await outbox.queue(UID, COMP, LEO, "selectionne", false);
-    await outbox.queue(UID, COMP, ZOE, "selectionne", true);
+    await outbox.queue(UID, COMP, LEO, false);
+    await outbox.queue(UID, COMP, ZOE, true);
     expect(await outbox.replay(UID)).toEqual({ done: 0, refused: [], denied: true });
   });
 
@@ -204,23 +193,23 @@ describe("outbox", () => {
     let release!: () => void;
     const send: SendChange = vi.fn(() => new Promise<Competition>((resolve) => (release = () => resolve({ id: 10, participants: [] }))));
     const outbox = createOutbox(store, send, clock);
-    await outbox.queue(UID, COMP, LEO, "present", true);
+    await outbox.queue(UID, COMP, LEO, false);
     const replay = outbox.replay(UID);
     await vi.waitFor(() => expect(send).toHaveBeenCalled());
-    await outbox.queue(UID, COMP, LEO, "present", true); // changed again (same value, new entry)
+    await outbox.queue(UID, COMP, LEO, false); // changed again (same value, new entry)
     expect(await outbox.replay(UID)).toBeNull(); // already sending
     release();
     await replay;
-    expect(outbox.pending(10, 1, "present")).toBeDefined();
-    expect((await store.queued(UID)).map((e) => e.key)).toEqual(["10:1:present"]);
+    expect(outbox.pending(10, 1)).toBeDefined();
+    expect((await store.queued(UID)).map((e) => e.key)).toEqual(["10:1:selectionne"]);
   });
 
   it("forgets everything on clear, and a replay running then stops", async () => {
     let release!: () => void;
     const send: SendChange = vi.fn(() => new Promise<Competition>((resolve) => (release = () => resolve({ id: 10, participants: [] }))));
     const outbox = createOutbox(store, send, clock);
-    await outbox.queue(UID, COMP, LEO, "selectionne", false);
-    await outbox.queue(UID, COMP, ZOE, "selectionne", true);
+    await outbox.queue(UID, COMP, LEO, false);
+    await outbox.queue(UID, COMP, ZOE, true);
     const replay = outbox.replay(UID);
     await vi.waitFor(() => expect(send).toHaveBeenCalled());
     outbox.forget();
@@ -234,7 +223,7 @@ describe("outbox", () => {
 
   it("only reads this user's changes", async () => {
     const outbox = createOutbox(store, server().send, clock);
-    await outbox.queue(UID, COMP, LEO, "selectionne", false);
+    await outbox.queue(UID, COMP, LEO, false);
     await outbox.load("other");
     expect(outbox.changes.value.size).toBe(0);
     await outbox.load(null);

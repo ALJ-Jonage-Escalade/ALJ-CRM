@@ -34,7 +34,6 @@ class CompetitionParticipant(BaseModel):
     urgence_nom: str = Field("", description="Emergency contact copied when the member was added")
     urgence_tel: str = ""
     email: str = Field("", description="Copied when the member was added")
-    present: bool = Field(False, description="Checked in on the day of the competition")
     classement: str = ""
     total_categorie: Union[int, str] = 0
     resultat_ffme: str = ""

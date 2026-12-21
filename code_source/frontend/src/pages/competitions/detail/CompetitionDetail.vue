@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /* One competition: its details, counters and competitors by category and sex (a table on wide screens, cards elsewhere). Coaches and admins change it here (plan phase
    11): the competition itself, its results and exports (CompetitionActions), its list (add a member, load the
-   competition group, remove the ones never invited), each competitor (ParticipantCard) and an e-mail to its competitors. « Participe » and « Présent » also change offline (the outbox, sent when the network comes back). */
+   competition group, remove the ones never invited), each competitor (ParticipantCard) and an e-mail to its competitors. « Participe » also changes offline (the outbox, sent when the network comes back). */
 import { computed, inject, ref } from "vue";
 import { RouterLink } from "vue-router";
 import UiBadge from "../../../components/ui/UiBadge.vue";
@@ -40,7 +40,6 @@ import EmailHistory from "../../../components/EmailHistory.vue";
 import { competitorContact, entriesFor } from "./emailHistory";
 import { useCompetitionEmailLog } from "./emailLog";
 import { COMPETITIONS_KEY } from "../context";
-import type { QueuedFlag } from "../outbox";
 import AthleteContactDialog from "./AthleteContactDialog.vue";
 import ParticipantCard from "./ParticipantCard.vue";
 import ParticipantRow from "./ParticipantRow.vue";
@@ -155,30 +154,30 @@ async function removeNotInvited(): Promise<void> {
 const withdrawing = ref<Participant | null>(null);
 const paying = ref<Participant | null>(null);
 
-/* « Participe » / « Présent ». Unselecting a competitor who paid needs a decision on the money (withdrawal). Offline,
+/* « Participe ». Unselecting a competitor who paid needs a decision on the money (withdrawal). Offline,
    or when the network drops during the request, the change waits in the outbox. */
-async function toggle(r: Row, flag: QueuedFlag, value: boolean): Promise<void> {
+async function toggle(r: Row, value: boolean): Promise<void> {
   const p = server(r);
   const owner = uid.value;
   if (!p || p.adherent_id == null || !owner) {
     return;
   }
-  if (flag === "selectionne" && !value && p.statut_paiement === "paye") {
+  if (!value && p.statut_paiement === "paye") {
     withdrawing.value = p;
     return;
   }
   const queue = async () => {
-    await outbox.queue(owner, c.value, p, flag, value);
+    await outbox.queue(owner, c.value, p, value);
     writer.toast("⏳ Hors ligne : modification gardée sur l'appareil, envoyée au retour du réseau.", 6000);
   };
   if (!writer.online()) {
     return queue();
   }
-  if (outbox.pending(c.value.id, p.adherent_id, flag)) {
-    await outbox.cancel(c.value.id, p.adherent_id, flag); // superseded by the change sent now
+  if (outbox.pending(c.value.id, p.adherent_id)) {
+    await outbox.cancel(c.value.id, p.adherent_id); // superseded by the change sent now
   }
   let lost = false;
-  await writer.run(() => competitionsApi.updateParticipant(c.value.id, p.adherent_id!, { [flag]: value }), {
+  await writer.run(() => competitionsApi.updateParticipant(c.value.id, p.adherent_id!, { selectionne: value }), {
     competition: competitionItself,
     refused: (e) => {
       if (e.code === "already_paid") {
@@ -455,7 +454,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
         <summary class="cursor-pointer px-3.5 py-2 font-bold text-slate-800 select-none">
           ℹ️ Guide des actions sur les compétiteurs (quand les utiliser et conséquences)
         </summary>
-        <div class="grid gap-2.5 px-3.5 pb-3 lg:grid-cols-3">
+        <div class="grid gap-2.5 px-3.5 pb-3 lg:grid-cols-2">
           <div class="rounded-md border border-l-[3px] border-blue-200 border-l-blue-600 bg-white px-2.5 py-2">
             <b class="text-blue-700">1. ☑️ Participe (sélection, convocation)</b>
             <div class="mt-0.5 text-slate-600">
@@ -469,22 +468,8 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
               financière.
             </div>
           </div>
-          <div class="rounded-md border border-l-[3px] border-green-200 border-l-green-600 bg-white px-2.5 py-2">
-            <b class="text-green-700">2. ☑️ Présent (pointage le jour J)</b>
-            <div class="mt-0.5 text-slate-600">
-              <b>Quand :</b>
-              sur place, le jour de la compétition, à l'arrivée de l'athlète.
-              <br />
-              <b>Conséquences :</b>
-              valide sa présence.
-              <b>Une fois pointé présent, le retrait et le désistement sont verrouillés</b>
-              (badge
-              <i>✓ Sur place</i>
-              ) ; décochez la case après une erreur de pointage pour les retrouver.
-            </div>
-          </div>
           <div class="rounded-md border border-l-[3px] border-red-200 border-l-red-600 bg-white px-2.5 py-2">
-            <b class="text-red-700">3. ✕ Retirer de l'épreuve</b>
+            <b class="text-red-700">2. ✕ Retirer de l'épreuve</b>
             <div class="mt-0.5 text-slate-600">
               <b>Quand :</b>
               athlète ajouté par erreur, ou nettoyage des non-invités.
@@ -535,7 +520,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
               :staff="staff || canWrite"
               :contacts-shown="contactsShown"
               @history="historyOf = r"
-              @toggle="(flag, value) => toggle(r, flag, value)"
+              @toggle="(value) => toggle(r, value)"
               @remove="removeOne(r)"
               @pay="paying = server(r) ?? null"
               @withdraw="withdrawing = server(r) ?? null"
@@ -565,7 +550,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
               :staff="staff || canWrite"
               :contacts-shown="contactsShown"
               @history="historyOf = r"
-              @toggle="(flag, value) => toggle(r, flag, value)"
+              @toggle="(value) => toggle(r, value)"
               @remove="removeOne(r)"
               @pay="paying = server(r) ?? null"
               @withdraw="withdrawing = server(r) ?? null"

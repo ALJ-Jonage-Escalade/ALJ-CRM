@@ -1,6 +1,6 @@
 """Competitions screen without network (plan D2, phase 11): the last data received is kept in IndexedDB
 (frontend/src/lib/store.ts). Competitors' emergency contacts are kept for coaches only, and the store is wiped on
-logout. Offline, only « Participe » and « Présent » change: kept in the outbox (pages/competitions/outbox.ts) and
+logout. Offline, only « Participe » changes: kept in the outbox (pages/competitions/outbox.ts) and
 sent when the network comes back, refused if the participant changed meanwhile. What the former phone page queued
 is sent too. Logging out with changes not sent asks first.
 
@@ -71,7 +71,7 @@ def test_competitors_shown_offline_other_changes_refused(mobile_page, competitio
         expect(emergency_links(page, member)).to_have_count(1)
         page.get_by_test_id("detail-more").click()
         page.get_by_test_id("load-group").click()  # any other change needs the network
-        expect(toast(page)).to_contain_text("Hors ligne : seules les cases « Participe » et « Présent »")
+        expect(toast(page)).to_contain_text("Hors ligne : seule la case « Participe »")
     finally:
         mobile_page.context.set_offline(False)
 

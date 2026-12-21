@@ -515,7 +515,7 @@ describe("CompetitionsPage", () => {
     await openMore(byId);
     inBody("load-group")!.click();
     await flushPromises();
-    expect(document.querySelector("#toast")!.textContent).toContain("Hors ligne : seules les cases « Participe » et « Présent »");
+    expect(document.querySelector("#toast")!.textContent).toContain("Hors ligne : seule la case « Participe »");
     expect(server.writes()).toEqual([]);
   });
 
