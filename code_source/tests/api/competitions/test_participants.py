@@ -81,7 +81,6 @@ class TestParticipants(ApiTestCase):
         participants.add_participant(self.comp, 2)
         writes = [("POST", self.url(), {"adherent_id": 1}),
                   ("PATCH", self.url("/1"), {"selectionne": False}),
-                  ("PATCH", self.url("/1"), {"present": True}),
                   ("POST", self.url("/1/manual-payment"), {"montant": 15}),
                   ("POST", self.url("/1/cancel"), {"mode": "reporte", "note": "blessure"}),
                   ("DELETE", self.url("/2"), None)]
@@ -104,9 +103,10 @@ class TestParticipants(ApiTestCase):
         self.assertEqual([p["adherent_id"] for p in r.json()["competition"]["participants"]], [1])
         self.assertEqual(self.client.post("/api/competitions/999/load-group").status_code, 404)
         self.assertEqual(self.client.patch("/api/competitions/999/participants/1", json={"selectionne": False}).status_code, 404)
-        r = self.client.patch("/api/competitions/999/participants/1", json={"present": True})
+        queued = {"selectionne": False, "unchanged_since": "x"}
+        r = self.client.patch("/api/competitions/999/participants/1", json=queued)
         self.assertEqual((r.status_code, r.json()["message"]), (404, "Compétition introuvable."))
-        r = self.client.patch(self.url("/2"), json={"present": True})
+        r = self.client.patch(self.url("/2"), json=queued)
         self.assertEqual((r.status_code, r.json()["message"]), (404, "Compétiteur absent de cette compétition."))
 
     def test_unselect_paid_participant_needs_cancellation(self):
@@ -132,12 +132,8 @@ class TestParticipants(ApiTestCase):
         self.assertEqual(self.client.post(self.url("/2/cancel"),
                                           json={"mode": "perdu", "note": "x"}).status_code, 404)
 
-    def test_present_flag_and_remove(self):
+    def test_remove(self):
         participants.add_participant(self.comp, 1)
-        self.assertEqual(self.client.patch(self.url("/1"), json={"present": True}).status_code, 200)
-        self.assertTrue(self.participant(self.comp, 1)["present"])
-        self.assertEqual(self.client.patch(self.url("/2"), json={"present": True}).status_code, 404)
-
         self.assertEqual(self.client.delete(self.url("/1")).status_code, 200)
         self.assertEqual(competitions.get_competition_doc(self.comp)["participants"], [])
         self.assertEqual(self.client.delete(self.url("/1")).status_code, 404)

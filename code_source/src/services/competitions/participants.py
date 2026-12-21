@@ -45,29 +45,22 @@ class ParticipantService:
     @staticmethod
     @write
     def update_participant(competition_id: int, adherent_id: int,
-                           selectionne: Optional[bool] = None,
-                           present: Optional[bool] = None,
+                           selectionne: bool,
                            unchanged_since: Optional[str] = None) -> CompetitionDoc:
         """Unselecting a participant who paid is refused (Conflict `already_paid`): the
         coach must then choose whether the money is lost or carried over (cancel_participant).
 
         `unchanged_since`: the participant's `updated_at` the client saw, sent with a change
-        queued on a phone while offline, one flag at a time. The change is
+        queued on a phone while offline. The change is
         refused when the participant changed meanwhile (Conflict `changed`), on an archived
         competition (`competition_closed`), or when the member is no longer listed
-        (NotFound); a flag already at the new value is accepted without a write."""
+        (NotFound); a selection already at the new value is accepted without a write."""
         queued = unchanged_since is not None
         if queued:
             _require_open(competition_id)
-        doc = None
         try:
-            if selectionne is not None:
-                doc = participants.set_selection_doc(competition_id, adherent_id, selectionne, refuse_unselect_paid=True,
-                                             unchanged_since=unchanged_since)
-            if present is not None:
-                doc = participants.set_present_doc(competition_id, adherent_id, present, unchanged_since=unchanged_since)
-                if doc is None and not queued:
-                    raise _participant_not_found(competition_id)
+            doc = participants.set_selection_doc(competition_id, adherent_id, selectionne, refuse_unselect_paid=True,
+                                                 unchanged_since=unchanged_since)
         except participants.ParticipantAlreadyPaid as e:
             raise Conflict("Ce compétiteur a déjà payé : choisissez le sort de son paiement.",
                            "already_paid") from e

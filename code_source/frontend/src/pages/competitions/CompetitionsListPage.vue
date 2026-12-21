@@ -77,7 +77,7 @@ const rows = computed(() =>
         selected.value,
         members.data.value ?? [],
         contactsShown.value ? (competitors.data.value ?? []) : [],
-        (id, flag) => outbox.pending(selected.value!.id, id, flag)?.value,
+        (id) => outbox.pending(selected.value!.id, id)?.value,
       )
     : [],
 );

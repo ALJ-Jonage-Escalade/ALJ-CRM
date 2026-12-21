@@ -1,5 +1,5 @@
 """Competitions screen, coaches and admins: the competitors of a competition. Counters and filters, « Participe »,
-withdrawal of a competitor who paid (money carried over or lost), manual payment, check-in, removal, adding members
+withdrawal of a competitor who paid (money carried over or lost), manual payment, removal, adding members
 (frontend/src/pages/competitions/detail/CompetitionDetail.vue, plan phase 11)."""
 import datetime
 
@@ -151,7 +151,7 @@ def test_load_competition_group(page, test_data):
 
 
 # ---------------------------------------------------------------------------
-# Competitors workflow on desktop: manual payment, withdrawal (credit kept or lost), check-in, removal
+# Competitors workflow on desktop: manual payment, withdrawal (credit kept or lost), removal
 # ---------------------------------------------------------------------------
 @pytest.fixture
 def workflow(test_data, members):

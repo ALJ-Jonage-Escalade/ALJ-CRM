@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/* A competitor of the competition (no « Présent » switch, as in the table: ParticipantRow). */
+/* A competitor of the competition (as a table row on wide screens: ParticipantRow). */
 import UiBadge from "../../../components/ui/UiBadge.vue";
 import { categoryAndSexLabel } from "../../../lib/category";
 import { telHref } from "../../../lib/text";
@@ -20,7 +20,7 @@ const props = defineProps<{
   online?: boolean;
 }>();
 const emit = defineEmits<{
-  toggle: [flag: "selectionne" | "present", value: boolean];
+  toggle: [value: boolean];
   remove: [];
   pay: [];
   withdraw: [];
@@ -30,11 +30,11 @@ const emit = defineEmits<{
 }>();
 
 /* The box shows the data, not the click: it changes once the change is made (or queued), and stays put when refused. */
-function onToggle(flag: "selectionne" | "present", e: Event): void {
+function onToggle(e: Event): void {
   const box = e.target as HTMLInputElement;
   const value = box.checked;
-  box.checked = !!props.row[flag];
-  emit("toggle", flag, value);
+  box.checked = !!props.row.selectionne;
+  emit("toggle", value);
 }
 
 const telButton = "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11.5px] font-semibold no-underline";
@@ -84,7 +84,7 @@ const action = "cursor-pointer rounded-md border bg-white px-2 py-0.5 text-[11.5
           data-testid="participe-switch"
           class="size-4 accent-blue-600"
           :checked="row.selectionne"
-          @change="onToggle('selectionne', $event)"
+          @change="onToggle"
         />
         Participe
       </label>
@@ -92,7 +92,7 @@ const action = "cursor-pointer rounded-md border bg-white px-2 py-0.5 text-[11.5
         {{ row.selectionne ? "✅ Participe" : "— Ne participe pas" }}
       </UiBadge>
       <span
-        v-if="row.queued.selectionne || row.queued.present"
+        v-if="row.queued"
         data-testid="queued"
         title="Modifié hors ligne : sera envoyé au retour du réseau"
         class="text-[11px] font-bold text-amber-700"
@@ -121,17 +121,8 @@ const action = "cursor-pointer rounded-md border bg-white px-2 py-0.5 text-[11.5
     </div>
 
     <div v-if="canWrite" class="mt-1.5 flex flex-wrap gap-1.5" data-testid="participant-actions">
-      <UiBadge
-        v-if="row.present"
-        color="green"
-        variant="soft"
-        data-testid="on-site"
-        title="Pointé présent : décochez « Présent » après une erreur pour retrouver les actions"
-      >
-        ✓ Sur place
-      </UiBadge>
       <button
-        v-else-if="hasPaid(row)"
+        v-if="hasPaid(row)"
         type="button"
         data-testid="withdraw"
         :class="[action, 'border-violet-200 text-violet-700 hover:bg-violet-50']"

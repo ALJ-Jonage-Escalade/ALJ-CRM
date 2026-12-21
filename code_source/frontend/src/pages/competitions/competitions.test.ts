@@ -269,7 +269,7 @@ describe("participants", () => {
         urgence_tel: "0611",
         email: "copie@x.fr",
       },
-      { adherent_id: 3, nom: "ABEL", prenom: "Max", selectionne: false, statut_paiement: "non_invite", present: true },
+      { adherent_id: 3, nom: "ABEL", prenom: "Max", selectionne: false, statut_paiement: "non_invite" },
     ],
   });
   const members: MemberSlot[] = [{ id: 1, tarif: "Compétition U18", creneau_groupe: "Compét. U18", email: "leo@x.fr" }];
@@ -302,14 +302,14 @@ describe("participants", () => {
   });
 
   it("shows the changes waiting in the outbox", () => {
-    const rows = participantRows(c, members, contacts, (id, flag) => (id === 1 && flag === "selectionne" ? false : undefined));
-    expect([rows[0]!.selectionne, rows[0]!.queued]).toEqual([false, { selectionne: true, present: false }]);
-    expect(rows[1]!.queued).toEqual({ selectionne: false, present: false });
+    const rows = participantRows(c, members, contacts, (id) => (id === 1 ? false : undefined));
+    expect([rows[0]!.selectionne, rows[0]!.queued]).toEqual([false, true]);
+    expect(rows[1]!.queued).toBe(false);
   });
 
   it("counts and searches", () => {
     const rows = participantRows(c, members, contacts);
-    expect(counts(rows)).toEqual({ all: 3, selected: 2, unpaid: 1, paid: 1, present: 1 });
+    expect(counts(rows)).toEqual({ all: 3, selected: 2, unpaid: 1, paid: 1 });
     expect(filterRows(rows, "zoe").map((r) => r.nom)).toEqual(["DURAND"]);
     expect(filterRows(rows, "")).toHaveLength(3);
     expect(countLine(counts(rows), 3)).toBe("2 compétiteurs sélectionnés sur 3");

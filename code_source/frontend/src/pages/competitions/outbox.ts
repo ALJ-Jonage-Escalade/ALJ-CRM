@@ -2,29 +2,28 @@
    the former phone page (web/competitions.html): same entries in the same store (lib/store.ts "outbox"), so what that
    page queued is sent by the app.
 
-   Without network a coach can still switch « Participe » or « Présent » on a competitor already listed: the change
+   Without network a coach can still switch « Participe » on a competitor already listed: the change
    shows at once, is kept on the device and is sent later with the participant's `updated_at` the coach saw
    (unchanged_since). The server refuses it when the participant changed meanwhile (another coach, the office, a
    payment) or the competition was archived: the change is then dropped and the coach told, never merged.
-   - queue(): a second change of the same flag replaces the first; switching back to the value the server has cancels it.
+   - queue(): a second change of the same competitor replaces the first; switching back to the value the server has cancels it.
    - replay(): oldest first. A refused change is dropped and listed; without network, with the server down or busy,
-     what is left stays for the next try; a 401/403 stops everything (role lost: the caller wipes the store).
-     Two changes of one competitor are both sent: the second uses the `updated_at` the first one produced. */
+     what is left stays for the next try; a 401/403 stops everything (role lost: the caller wipes the store). */
 import { shallowRef, type Ref } from "vue";
 import { ApiError } from "../../lib/client";
 import type { OfflineStore } from "../../lib/store";
 import type { Competition, Participant } from "./competitions";
 import { plural } from "../../lib/text";
 
-export type QueuedFlag = "selectionne" | "present";
-export const QUEUED_FLAGS: readonly QueuedFlag[] = ["selectionne", "present"];
+/** « Participe », the only flag queued; named in the entries, whose stored format is kept. */
+const FLAG = "selectionne";
 const QUEUED_URL = /^\/api\/competitions\/(\d+)\/participants\/(\d+)$/;
 
-/** An entry of the store's outbox, as the former page wrote it (flag "selectionne" only). */
+/** An entry of the store's outbox, as the former page wrote it. */
 export interface QueuedChange {
   key: string;
   uid: string;
-  flag: QueuedFlag;
+  flag: typeof FLAG;
   value: boolean;
   url: string;
   unchanged_since: string;
@@ -37,7 +36,7 @@ export interface QueuedChange {
 export type SendChange = (
   competitionId: number,
   adherentId: number,
-  body: { selectionne?: boolean; present?: boolean; unchanged_since: string },
+  body: { selectionne: boolean; unchanged_since: string },
 ) => Promise<Competition>;
 
 export interface ReplayResult {
@@ -54,18 +53,17 @@ export interface Outbox {
   changes: Readonly<Ref<ReadonlyMap<string, QueuedChange>>>;
   /** Reads the changes this user left in the store (null: signed out, nothing). */
   load(uid: string | null): Promise<void>;
-  queue(uid: string, competition: Competition, participant: Participant, flag: QueuedFlag, value: boolean): Promise<void>;
-  /** Drops the change waiting for this flag, if any (a newer one is being sent online). */
-  cancel(competitionId: number, adherentId: number, flag: QueuedFlag): Promise<void>;
-  pending(competitionId: number, adherentId: number | null | undefined, flag: QueuedFlag): QueuedChange | undefined;
+  queue(uid: string, competition: Competition, participant: Participant, value: boolean): Promise<void>;
+  /** Drops the change waiting for this competitor, if any (a newer one is being sent online). */
+  cancel(competitionId: number, adherentId: number): Promise<void>;
+  pending(competitionId: number, adherentId: number | null | undefined): QueuedChange | undefined;
   /** null: nothing to send, or already sending. */
   replay(uid: string): Promise<ReplayResult | null>;
   /** Forgets the changes in memory (the store is wiped by clearAll: logout, role lost). */
   forget(): void;
 }
 
-export const outboxKey = (competitionId: number | string, adherentId: number | string, flag: string): string =>
-  `${competitionId}:${adherentId}:${flag}`;
+export const outboxKey = (competitionId: number, adherentId: number): string => `${competitionId}:${adherentId}:${FLAG}`;
 
 export function refusalText(error: ApiError): string {
   if (error.code === "changed") {
@@ -87,8 +85,8 @@ export function refusalText(error: ApiError): string {
 const retryLater = (e: ApiError) => e.status === 0 || e.status >= 500 || e.status === 429;
 
 function isValid(entry: QueuedChange, uid: string): boolean {
-  // Only the route and flags the queue allows, for this account (the store is local data)
-  return entry.uid === uid && QUEUED_URL.test(String(entry.url)) && QUEUED_FLAGS.includes(entry.flag) && typeof entry.value === "boolean";
+  // Only the route and flag the queue allows, for this account (the store is local data)
+  return entry.uid === uid && QUEUED_URL.test(String(entry.url)) && entry.flag === FLAG && typeof entry.value === "boolean";
 }
 
 /** Why a change was not sent: kept for the next try, the account lost its role (stop), or refused (dropped). */
@@ -111,20 +109,11 @@ function sendFailure(error: unknown): SendFailure {
   return { kind: "refused", reason: refusalText(error) };
 }
 
-/** Competitor url -> the updated_at our own sent change replaced, and the one it produced. */
-type Written = Map<string, { from: string; to: string }>;
-
-/** Sends a valid change; a second change of the same competitor uses the updated_at the first one produced. */
-async function sendEntry(send: SendChange, entry: QueuedChange, written: Written): Promise<SendFailure | null> {
+/** Sends a valid change. */
+async function sendEntry(send: SendChange, entry: QueuedChange): Promise<SendFailure | null> {
   const [, competitionId, adherentId] = QUEUED_URL.exec(entry.url)!.map(Number);
-  const ours = written.get(entry.url);
-  const unchangedSince = ours && ours.from === entry.unchanged_since ? ours.to : String(entry.unchanged_since ?? "");
   try {
-    const competition = await send(competitionId!, adherentId!, { [entry.flag]: entry.value, unchanged_since: unchangedSince });
-    const after = competition.participants?.find((p) => p.adherent_id === adherentId)?.updated_at;
-    if (after != null) {
-      written.set(entry.url, { from: entry.unchanged_since, to: String(after) });
-    }
+    await send(competitionId!, adherentId!, { selectionne: entry.value, unchanged_since: String(entry.unchanged_since ?? "") });
     return null;
   } catch (error) {
     return sendFailure(error);
@@ -168,16 +157,16 @@ export function createOutbox(store: OfflineStore, send: SendChange, now: () => n
     }
   }
 
-  async function queue(uid: string, competition: Competition, participant: Participant, flag: QueuedFlag, value: boolean): Promise<void> {
+  async function queue(uid: string, competition: Competition, participant: Participant, value: boolean): Promise<void> {
     const adherentId = Number(participant.adherent_id);
-    const key = outboxKey(competition.id, adherentId, flag);
-    if (value === !!participant[flag]) {
-      return cancel(competition.id, adherentId, flag);
+    const key = outboxKey(competition.id, adherentId);
+    if (value === !!participant.selectionne) {
+      return cancel(competition.id, adherentId);
     }
     const change: QueuedChange = {
       key,
       uid,
-      flag,
+      flag: FLAG,
       value,
       url: `/api/competitions/${competition.id}/participants/${adherentId}`,
       unchanged_since: String(participant.updated_at ?? ""),
@@ -188,14 +177,14 @@ export function createOutbox(store: OfflineStore, send: SendChange, now: () => n
     await store.queue(uid, { ...change });
   }
 
-  async function cancel(competitionId: number, adherentId: number, flag: QueuedFlag): Promise<void> {
-    const key = outboxKey(competitionId, adherentId, flag);
+  async function cancel(competitionId: number, adherentId: number): Promise<void> {
+    const key = outboxKey(competitionId, adherentId);
     set((m) => m.delete(key));
     await store.unqueue(key);
   }
 
-  function pending(competitionId: number, adherentId: number | null | undefined, flag: QueuedFlag): QueuedChange | undefined {
-    return adherentId == null ? undefined : changes.value.get(outboxKey(competitionId, adherentId, flag));
+  function pending(competitionId: number, adherentId: number | null | undefined): QueuedChange | undefined {
+    return adherentId == null ? undefined : changes.value.get(outboxKey(competitionId, adherentId));
   }
 
   /* Out of the outbox, unless changed again meanwhile: the newer change stays. */
@@ -214,13 +203,12 @@ export function createOutbox(store: OfflineStore, send: SendChange, now: () => n
     replaying = true;
     const mine = generation;
     const result: ReplayResult = { done: 0, refused: [], denied: false };
-    const written: Written = new Map();
     try {
       for (const entry of [...changes.value.values()].sort((a, b) => a.queuedAt - b.queuedAt)) {
         if (mine !== generation) {
           return null;
         }
-        const failure = isValid(entry, uid) ? await sendEntry(send, entry, written) : INVALID;
+        const failure = isValid(entry, uid) ? await sendEntry(send, entry) : INVALID;
         if (failure?.kind === "retry") {
           break;
         }

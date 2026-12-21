@@ -7245,12 +7245,6 @@
             "description": "Copied when the member was added",
             "default": ""
           },
-          "present": {
-            "type": "boolean",
-            "title": "Present",
-            "description": "Checked in on the day of the competition",
-            "default": false
-          },
           "classement": {
             "type": "string",
             "title": "Classement",
@@ -12654,26 +12648,8 @@
       "ParticipantUpdate": {
         "properties": {
           "selectionne": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "boolean",
             "title": "Selectionne"
-          },
-          "present": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Present"
           },
           "unchanged_since": {
             "anyOf": [
@@ -12690,6 +12666,9 @@
         },
         "additionalProperties": false,
         "type": "object",
+        "required": [
+          "selectionne"
+        ],
         "title": "ParticipantUpdate"
       },
       "PastArchived": {

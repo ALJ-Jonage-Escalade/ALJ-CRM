@@ -1,13 +1,12 @@
 /* Changes of the competitions screen, provided by the page to its panes: every change goes through the API (the server
-   checks roles, validation and concurrent changes). Without network only « Participe » and « Présent » can change (the
+   checks roles, validation and concurrent changes). Without network only « Participe » can change (the
    outbox, outbox.ts); every other change is refused at once. The competition a write answers is shown at once, then
    the data is reloaded: others' changes come with it. */
 import { ref, type InjectionKey, type Ref } from "vue";
 import { ApiError, errorText } from "../../lib/client";
 import type { Competition } from "./competitions";
 
-export const OFFLINE_MESSAGE =
-  "📴 Hors ligne : seules les cases « Participe » et « Présent » d'un compétiteur inscrit peuvent être modifiées.";
+export const OFFLINE_MESSAGE = "📴 Hors ligne : seule la case « Participe » d'un compétiteur inscrit peut être modifiée.";
 export const WRITE_NOT_SENT_MESSAGE = "📴 Réseau indisponible : modification non enregistrée.";
 
 export interface RunOptions<T> {

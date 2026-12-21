@@ -137,16 +137,14 @@ export interface Counts {
   selected: number;
   unpaid: number;
   paid: number;
-  present: number;
 }
 
-export function counts(parts: readonly Pick<Participant, "selectionne" | "statut_paiement" | "present">[]): Counts {
+export function counts(parts: readonly Pick<Participant, "selectionne" | "statut_paiement">[]): Counts {
   return {
     all: parts.length,
     selected: parts.filter((p) => p.selectionne).length,
     unpaid: parts.filter((p) => p.statut_paiement === "en_attente").length,
     paid: parts.filter((p) => p.statut_paiement === "paye").length,
-    present: parts.filter((p) => p.present).length,
   };
 }
 
@@ -255,8 +253,8 @@ export interface Row extends Participant {
   section: string;
   emergency: { name: string; phone: string }[];
   contacts: ContactCard[];
-  /** Flags changed offline, not sent yet */
-  queued: { selectionne: boolean; present: boolean };
+  /** « Participe » changed offline, not sent yet */
+  queued: boolean;
 }
 
 export const UNIDENTIFIED = "Non identifiés";
@@ -282,8 +280,8 @@ export function sectionOf(participant: Pick<Participant, "adherent_id" | "catego
   return categoryAndSexLabel(participant.categorie, participant.sex) || NO_CATEGORY_SECTION;
 }
 
-/** Value of a flag changed offline, undefined when none waits. */
-export type PendingValue = (adherentId: number | null | undefined, flag: "selectionne" | "present") => boolean | undefined;
+/** « Participe » as changed offline, undefined when no change waits. */
+export type PendingValue = (adherentId: number | null | undefined) => boolean | undefined;
 
 /** The participants of a competition with what the other lists know of them. contacts: coaches only (kept offline);
     without them, the emergency contact copied when the member was added. */
@@ -299,13 +297,11 @@ export function participantRows(
     const member = p.adherent_id != null ? memberOf.get(p.adherent_id) : undefined;
     const contact = p.adherent_id != null ? contactOf.get(p.adherent_id) : undefined;
     const tarif = member?.tarif || p.tarif || "";
-    const selectionne = pending(p.adherent_id, "selectionne");
-    const present = pending(p.adherent_id, "present");
+    const selectionne = pending(p.adherent_id);
     return {
       ...p,
       selectionne: selectionne ?? p.selectionne,
-      present: present ?? p.present,
-      queued: { selectionne: selectionne !== undefined, present: present !== undefined },
+      queued: selectionne !== undefined,
       tarif,
       phone: contact?.phone || p.phone || "",
       email: member?.email || member?.email_secondaire || p.email || "",
@@ -371,7 +367,7 @@ export function memberMatches(members: readonly MemberSlot[], competition: Compe
 /** The competition's participants as a spreadsheet (office export). */
 export function participantCsv(rows: readonly Row[]): Cell[][] {
   return [
-    ["Nom", "Prénom", "N° Licence", "Catégorie", "Résultat FFME", "Participe", "Paiement", "Montant", "Commande", "Présent", "Téléphone"],
+    ["Nom", "Prénom", "N° Licence", "Catégorie", "Résultat FFME", "Participe", "Paiement", "Montant", "Commande", "Téléphone"],
     ...categoryRows(rows)
       .flatMap(([, list]) => list)
       .map((p) => [
@@ -384,7 +380,6 @@ export function participantCsv(rows: readonly Row[]): Cell[][] {
         paymentBadge(p.statut_paiement).label,
         p.montant_paye ? `${p.montant_paye} €` : "",
         p.commande_helloasso,
-        p.present ? "Présent" : "Absent",
         p.phone,
       ]),
   ];

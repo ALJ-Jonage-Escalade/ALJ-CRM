@@ -78,11 +78,7 @@ describe("balance", () => {
     expect(balances([openAt(20)], "2026-2027", TODAY)[0]!.remaining).toBe(-5);
   });
 
-  it("flags a paid competition missed, and labels the balance", () => {
-    const list = balances(LIST, "2026-2027", TODAY);
-    expect(list.find((b) => b.nom === "MARTIN")!.absent).toBe(true); // Open is over, not checked in
-    const checkedIn = LIST.map((c) => (c.id === 1 ? { ...c, participants: c.participants!.map((p) => ({ ...p, present: true })) } : c));
-    expect(balances(checkedIn, "2026-2027", TODAY).find((b) => b.nom === "MARTIN")!.absent).toBe(false);
+  it("labels the balance", () => {
     expect(balanceLabel({ remaining: 15 }).tone).toBe("due");
     expect(balanceLabel({ remaining: -10 }).tone).toBe("credit");
     expect(balanceLabel({ remaining: 0 }).text).toBe("✅ Équilibré");
@@ -112,6 +108,6 @@ describe("balance", () => {
     expect(searchBalances(list, "leo martin").map((b) => b.nom)).toEqual(["MARTIN"]);
     const csv = balanceCsv(list);
     expect(csv[0]![0]).toBe("Nom");
-    expect(csv[3]).toEqual(["MARTIN", "Léo", "", 2, "15.00", "25.00", "-10.00", "Coupe : reporté | Absent à une épreuve payée"]);
+    expect(csv[3]).toEqual(["MARTIN", "Léo", "", 2, "15.00", "25.00", "-10.00", "Coupe : reporté"]);
   });
 });

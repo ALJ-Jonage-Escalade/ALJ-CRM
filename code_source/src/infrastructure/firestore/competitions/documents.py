@@ -58,7 +58,6 @@ class ParticipantDoc(TypedDict, total=False):
     urgence_nom: str
     urgence_tel: str
     selectionne: bool
-    present: bool
     statut_paiement: str
     montant_paye: float
     commande_helloasso: str
