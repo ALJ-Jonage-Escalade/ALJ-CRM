@@ -313,7 +313,8 @@ def apply_links_to_participants() -> int:
 
 def refresh_helloasso_payment(competition_id: int, adherent_id: int) -> bool:
     """Recomputes a participant's HelloAsso payment from the paid items linked to them
-    (rule of apply_links_to_participants): sum of their amounts, their orders. With none
+    (rule of apply_links_to_participants, but items still flagged `licence_problem` count too:
+    the member is listed by now): sum of their amounts, their orders. With none
     left (item linked elsewhere or not paid), a payment that came from HelloAsso is undone:
     back to waiting for payment (or not invited when unselected). Cancellations and manual
     payments are kept. Returns whether the participant row was written."""

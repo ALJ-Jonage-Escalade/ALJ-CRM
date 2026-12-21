@@ -6,7 +6,6 @@ import datetime
 from typing import NamedTuple, Optional
 
 from domain.members.age_rules import season_of
-from domain.members.view import normalize_status
 from domain.utils import normalize_string
 
 # FFME licence confirmed. The web page offers the same members: COMPETITOR_STATUSES,
@@ -16,9 +15,9 @@ COMPETITOR_STATUS = "Terminé"
 
 class SeasonMembership(NamedTuple):
     """A member's membership of one season."""
-    status: str
+    status: str  # normalized (domain.members.view.normalize_status)
     tarif: str
-    licence: str
+    licence: str  # trimmed, empty without a number
 
 
 def competition_season(date_competition: object) -> str:
@@ -35,9 +34,9 @@ def licence_problem(membership: Optional[SeasonMembership], season: str) -> Opti
     `membership`: theirs for that season, None without one."""
     if membership is None:
         return f"Pas de licence FFME pour la saison {season} : aucune adhésion cette saison-là."
-    if normalize_status(membership.status) != COMPETITOR_STATUS:
+    if membership.status != COMPETITOR_STATUS:
         return f"Inscription non terminée pour la saison {season} : licence FFME non confirmée."
-    if not membership.licence.strip():
+    if not membership.licence:
         return "Numéro de licence FFME manquant sur la fiche de l'adhérent."
     return None
 
