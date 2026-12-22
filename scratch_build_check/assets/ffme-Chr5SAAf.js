@@ -1,1 +1,0 @@
-import{c as e}from"./client-vspfdwub.js";function t(t){return{stats:n=>e(t.GET(`/api/ffme/stats`,{params:{query:{include_termine:n}}})),exportFile:e=>t.GET(`/api/ffme/export`,{params:{query:{include_termine:e}},parseAs:`blob`}),preview:n=>e(t.POST(`/api/ffme/preview`,{body:n})),import:n=>e(t.POST(`/api/ffme/import`,{body:n}))}}export{t};

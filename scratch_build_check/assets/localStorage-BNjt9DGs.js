@@ -1,1 +1,0 @@
-function e(){try{return globalThis.localStorage??void 0}catch{return}}export{e as t};

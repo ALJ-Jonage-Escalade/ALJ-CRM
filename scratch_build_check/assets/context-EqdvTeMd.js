@@ -1,1 +1,0 @@
-var e=Symbol(`outils`);export{e as t};
