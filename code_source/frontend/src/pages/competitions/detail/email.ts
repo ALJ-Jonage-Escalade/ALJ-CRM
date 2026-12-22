@@ -1,11 +1,12 @@
 /* E-mail to the competitors of a competition: the audience, a preview with the competition's variables (the server
-   fills them again when sending: services/communications/email_dispatch.py get_competition_context), the request body. */
+   fills them again when sending: services/communications/email_dispatch.py competition_values), the request body. */
 import type { EmailTemplate } from "../../../services/communications";
 import type { Schemas } from "../../../lib/client";
 import { looksLikeEmail } from "../../../lib/email";
 import { formatDayText } from "../../../lib/format";
 import { amountText, firstNameText, lastNameText, type VariableKey } from "../../../lib/templateVariables";
 import { deadlineOf, type Competition, type Row } from "../competitions";
+import { priceOf } from "../prices";
 
 export type Audience = "selected" | "unpaid" | "all";
 
@@ -50,7 +51,7 @@ export function variables(competition: Competition, row: Row | undefined): Recor
     no_competition: competition.id_ffme ?? "",
     date_competition: !end || end === start || !start ? start : `${start} au ${end}`,
     competition_deadline: formatDayText(deadlineOf(competition)),
-    montant_competition: amountText(competition.prix),
+    montant_competition: amountText(priceOf(competition, row?.categorie)),
     whatsapp_link: (competition.whatsapp_link ?? "").trim(),
   };
 }

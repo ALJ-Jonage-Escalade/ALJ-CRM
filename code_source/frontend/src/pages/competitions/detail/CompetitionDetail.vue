@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /* One competition: its details, counters and competitors by category and sex (a table on wide screens, cards elsewhere). Coaches and admins change it here (plan phase
    11): the competition itself, its results and exports (CompetitionActions), its list (add a member, load the
-   competition group, remove the ones never invited), each competitor (ParticipantCard) and an e-mail to its competitors. « Participe » and « Présent » also change offline (the outbox, sent when the network comes back). */
+   competition group, remove the ones never invited), each competitor (ParticipantCard) and an e-mail to its competitors. « Participe » also changes offline (the outbox, sent when the network comes back). */
 import { computed, inject, ref } from "vue";
 import { RouterLink } from "vue-router";
 import UiBadge from "../../../components/ui/UiBadge.vue";
@@ -11,7 +11,6 @@ import UiDialog from "../../../components/ui/UiDialog.vue";
 import { useMediaQuery, useWideLayout, XL_LAYOUT_QUERY } from "../../../composables/media";
 import { CLIENT_KEY } from "../../../lib/client";
 import { createCompetitionsApi } from "../../../services/competitions";
-import { formatEuros } from "../../../lib/format";
 import {
   countLine,
   counts,
@@ -33,17 +32,20 @@ import {
   type Participant,
   type Row,
 } from "../competitions";
+import { hasCustomPrices, priceOf, pricesText, sectionPriceText } from "../prices";
+import { personName, type Judge } from "../../adherents/judges";
 import CompetitionActions from "./CompetitionActions.vue";
 import EmailForm from "./EmailForm.vue";
 import EmailHistory from "../../../components/EmailHistory.vue";
 import { competitorContact, entriesFor } from "./emailHistory";
 import { useCompetitionEmailLog } from "./emailLog";
 import { COMPETITIONS_KEY } from "../context";
-import type { QueuedFlag } from "../outbox";
 import AthleteContactDialog from "./AthleteContactDialog.vue";
 import ParticipantCard from "./ParticipantCard.vue";
 import ParticipantRow from "./ParticipantRow.vue";
 import PaymentForm from "./PaymentForm.vue";
+import { posterBlocks } from "./poster";
+import ResultsPosterDialog from "./ResultsPosterDialog.vue";
 import WithdrawForm from "./WithdrawForm.vue";
 import { competitionItself, WRITER_KEY } from "../writer";
 import { formatDateTime, formatDayText } from "../../../lib/format";
@@ -55,6 +57,7 @@ const props = defineProps<{
   rows: readonly Row[];
   members: readonly MemberSlot[];
   coaches: readonly Coach[];
+  judges: readonly Judge[] | null;
 }>();
 // Who may write, the outbox and the account: shared by the competitions page with all its sub-pages
 const { canWrite, staff, contactsShown, online, outbox, uid } = inject(COMPETITIONS_KEY)!;
@@ -151,30 +154,30 @@ async function removeNotInvited(): Promise<void> {
 const withdrawing = ref<Participant | null>(null);
 const paying = ref<Participant | null>(null);
 
-/* « Participe » / « Présent ». Unselecting a competitor who paid needs a decision on the money (withdrawal). Offline,
+/* « Participe ». Unselecting a competitor who paid needs a decision on the money (withdrawal). Offline,
    or when the network drops during the request, the change waits in the outbox. */
-async function toggle(r: Row, flag: QueuedFlag, value: boolean): Promise<void> {
+async function toggle(r: Row, value: boolean): Promise<void> {
   const p = server(r);
   const owner = uid.value;
   if (!p || p.adherent_id == null || !owner) {
     return;
   }
-  if (flag === "selectionne" && !value && p.statut_paiement === "paye") {
+  if (!value && p.statut_paiement === "paye") {
     withdrawing.value = p;
     return;
   }
   const queue = async () => {
-    await outbox.queue(owner, c.value, p, flag, value);
+    await outbox.queue(owner, c.value, p, value);
     writer.toast("⏳ Hors ligne : modification gardée sur l'appareil, envoyée au retour du réseau.", 6000);
   };
   if (!writer.online()) {
     return queue();
   }
-  if (outbox.pending(c.value.id, p.adherent_id, flag)) {
-    await outbox.cancel(c.value.id, p.adherent_id, flag); // superseded by the change sent now
+  if (outbox.pending(c.value.id, p.adherent_id)) {
+    await outbox.cancel(c.value.id, p.adherent_id); // superseded by the change sent now
   }
   let lost = false;
-  await writer.run(() => competitionsApi.updateParticipant(c.value.id, p.adherent_id!, { [flag]: value }), {
+  await writer.run(() => competitionsApi.updateParticipant(c.value.id, p.adherent_id!, { selectionne: value }), {
     competition: competitionItself,
     refused: (e) => {
       if (e.code === "already_paid") {
@@ -247,6 +250,10 @@ async function restore(r: Row): Promise<void> {
 
 const emailing = ref(false);
 
+// The results poster, for every account: built in the browser from the places already shown
+const posterOpen = ref(false);
+const hasRankedClimber = computed(() => posterBlocks(props.rows).length > 0);
+
 // ---------------------------------------------------------------- E-mail history
 
 const emailLog = useCompetitionEmailLog(
@@ -309,7 +316,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
         <p class="mt-0.5 text-xs text-slate-500 lg:mt-1 lg:text-[12.5px]" data-testid="detail-meta">
           🪪 {{ c.id_ffme || "—" }} · 📅 {{ periodText(c) }}
           <template v-if="deadlineOf(c)">· ⏳ Date limite : {{ formatDayText(deadlineOf(c)) }}</template>
-          · 💶 {{ formatEuros(c.prix) }}
+          {{ hasCustomPrices(c) ? "" : `· 💶 ${pricesText(c)}` }}
           <template v-if="c.lieu">· 📍 {{ c.lieu }}</template>
           <template v-if="isArchived(c)">· 📦 Archivée</template>
           <UiBadge
@@ -322,6 +329,9 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
             {{ shownDiscipline(c) }}
           </UiBadge>
         </p>
+        <p v-if="hasCustomPrices(c)" class="mt-0.5 text-xs text-slate-500 lg:mt-1 lg:text-[12.5px]" data-testid="detail-prices">
+          💶 {{ pricesText(c) }}
+        </p>
         <p class="mt-0.5 text-xs text-slate-500 lg:mt-2 lg:flex lg:flex-wrap lg:items-center lg:gap-1.5" data-testid="detail-coaches">
           <template v-if="wide">
             <b class="text-slate-600">🏃 Coachs :</b>
@@ -329,6 +339,14 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
             <i v-if="!c.coaches?.length">Aucun coach assigné</i>
           </template>
           <template v-else>🏃 {{ c.coaches?.length ? `Coachs : ${c.coaches.join(", ")}` : "Aucun coach" }}</template>
+        </p>
+        <p class="mt-0.5 text-xs text-slate-500 lg:mt-1.5 lg:flex lg:flex-wrap lg:items-center lg:gap-1.5" data-testid="detail-judges">
+          <template v-if="wide">
+            <b class="text-slate-600">⚖️ Juges :</b>
+            <UiBadge v-for="judge in c.judges ?? []" :key="judge.judge_id" color="blue" variant="soft">{{ personName(judge) }}</UiBadge>
+            <i v-if="!c.judges?.length">Aucun juge assigné</i>
+          </template>
+          <template v-else>⚖️ {{ c.judges?.length ? `Juges : ${c.judges.map(personName).join(", ")}` : "Aucun juge assigné" }}</template>
         </p>
         <p class="mt-0.5 text-xs text-slate-500 lg:mt-1.5">
           <button
@@ -363,6 +381,15 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
           >
             🏆 Résultats MyCompet ↗
           </a>
+          <button
+            v-if="hasRankedClimber"
+            type="button"
+            data-testid="poster-open"
+            class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-orange-200 bg-orange-50 px-2 py-0.5 text-xs font-bold text-orange-700"
+            @click="posterOpen = true"
+          >
+            🖼️ Affiche des résultats
+          </button>
         </div>
       </div>
       <CompetitionActions
@@ -370,6 +397,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
         :competition="c"
         :rows="rows"
         :coaches="coaches"
+        :judges="judges"
         :not-invited-count="notInvited.length"
         @email="emailing = true"
         @load-group="loadGroup"
@@ -426,7 +454,7 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
         <summary class="cursor-pointer px-3.5 py-2 font-bold text-slate-800 select-none">
           ℹ️ Guide des actions sur les compétiteurs (quand les utiliser et conséquences)
         </summary>
-        <div class="grid gap-2.5 px-3.5 pb-3 lg:grid-cols-3">
+        <div class="grid gap-2.5 px-3.5 pb-3 lg:grid-cols-2">
           <div class="rounded-md border border-l-[3px] border-blue-200 border-l-blue-600 bg-white px-2.5 py-2">
             <b class="text-blue-700">1. ☑️ Participe (sélection, convocation)</b>
             <div class="mt-0.5 text-slate-600">
@@ -440,22 +468,8 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
               financière.
             </div>
           </div>
-          <div class="rounded-md border border-l-[3px] border-green-200 border-l-green-600 bg-white px-2.5 py-2">
-            <b class="text-green-700">2. ☑️ Présent (pointage le jour J)</b>
-            <div class="mt-0.5 text-slate-600">
-              <b>Quand :</b>
-              sur place, le jour de la compétition, à l'arrivée de l'athlète.
-              <br />
-              <b>Conséquences :</b>
-              valide sa présence.
-              <b>Une fois pointé présent, le retrait et le désistement sont verrouillés</b>
-              (badge
-              <i>✓ Sur place</i>
-              ) ; décochez la case après une erreur de pointage pour les retrouver.
-            </div>
-          </div>
           <div class="rounded-md border border-l-[3px] border-red-200 border-l-red-600 bg-white px-2.5 py-2">
-            <b class="text-red-700">3. ✕ Retirer de l'épreuve</b>
+            <b class="text-red-700">2. ✕ Retirer de l'épreuve</b>
             <div class="mt-0.5 text-slate-600">
               <b>Quand :</b>
               athlète ajouté par erreur, ou nettoyage des non-invités.
@@ -492,20 +506,21 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
           <tbody v-for="[section, list] in sections" :key="section" data-testid="participant-group">
             <tr class="border-t border-slate-200 bg-slate-100/70">
               <th :colspan="canWrite ? 6 : 5" class="px-2.5 py-1.5 text-xs font-bold text-slate-600 uppercase">
-                {{ section }} · {{ list.length }} compétiteur{{ plural(list.length) }}
+                {{ section }} · {{ list.length }} compétiteur{{ plural(list.length) }}{{ sectionPriceText(c, list) }}
               </th>
             </tr>
             <ParticipantRow
               v-for="r in list"
               :key="r.adherent_id ?? `${r.nom}-${r.prenom}`"
               :row="r"
+              :price="priceOf(c, r.categorie)"
               :contact="competitorContact(logView, r)"
               :online="online"
               :can-write="canWrite"
               :staff="staff || canWrite"
               :contacts-shown="contactsShown"
               @history="historyOf = r"
-              @toggle="(flag, value) => toggle(r, flag, value)"
+              @toggle="(value) => toggle(r, value)"
               @remove="removeOne(r)"
               @pay="paying = server(r) ?? null"
               @withdraw="withdrawing = server(r) ?? null"
@@ -521,20 +536,21 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
       <template v-else>
         <div v-for="[section, list] in sections" :key="section" class="mb-3" data-testid="participant-group">
           <h3 class="mb-1.5 text-xs font-bold text-slate-600 uppercase">
-            {{ section }} · {{ list.length }} compétiteur{{ plural(list.length) }}
+            {{ section }} · {{ list.length }} compétiteur{{ plural(list.length) }}{{ sectionPriceText(c, list) }}
           </h3>
           <ul class="grid gap-2 xl:grid-cols-2">
             <ParticipantCard
               v-for="r in list"
               :key="r.adherent_id ?? `${r.nom}-${r.prenom}`"
               :row="r"
+              :price="priceOf(c, r.categorie)"
               :contact="competitorContact(logView, r)"
               :online="online"
               :can-write="canWrite"
               :staff="staff || canWrite"
               :contacts-shown="contactsShown"
               @history="historyOf = r"
-              @toggle="(flag, value) => toggle(r, flag, value)"
+              @toggle="(value) => toggle(r, value)"
               @remove="removeOne(r)"
               @pay="paying = server(r) ?? null"
               @withdraw="withdrawing = server(r) ?? null"
@@ -562,12 +578,13 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
       <PaymentForm
         v-if="paying"
         :participant="paying"
-        :price="Number(c.prix ?? 0)"
+        :price="priceOf(c, paying.categorie)"
         :busy="writer.busy.value"
         @confirm="pay"
         @cancel="paying = null"
       />
     </UiDialog>
+    <ResultsPosterDialog v-model:open="posterOpen" :competition="c" :participants="rows" />
     <UiDialog v-model:open="emailing" :title="`✉️ E-mail aux compétiteurs : ${c.nom}`" wide data-testid="email-dialog">
       <EmailForm
         v-if="emailing"

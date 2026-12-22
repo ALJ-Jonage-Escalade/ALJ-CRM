@@ -42,6 +42,21 @@ describe("competition e-mail", () => {
     expect(variables({ ...COMP, deadline: "2027-03-05" }, undefined).competition_deadline).toBe("05/03/2027");
   });
 
+  it("shows the previewed competitor the price of their category, as in the e-mail they receive", () => {
+    const competition: Competition = {
+      ...COMP,
+      prix: 15,
+      prix_categories: { SENIOR: 25.5 },
+      participants: [
+        { adherent_id: 1, nom: "Martin", categorie: "SENIOR" },
+        { adherent_id: 2, nom: "Durand", categorie: "U13" },
+        { adherent_id: 3, nom: "Abel", categorie: "" },
+      ],
+    };
+    const amounts = participantRows(competition, [], []).map((row) => [row.nom, variables(competition, row).montant_competition]);
+    expect(Object.fromEntries(amounts)).toEqual({ Martin: "25,50", Durand: "15", Abel: "15" });
+  });
+
   it("offers the club's competition template first", () => {
     const t = (name: string) => ({ name, subject: "", body: "", sender_email: "", sender_name: "", kind: "competition" as const });
     expect(defaultTemplate([t("Bienvenue"), t("Compétition - relance"), t("Compétition - 1er Inscription")])!.name).toBe(

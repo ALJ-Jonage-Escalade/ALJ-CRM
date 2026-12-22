@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Category } from "../../lib/category";
+import type { Schemas } from "../../lib/client";
+import type { Judge } from "../adherents/judges";
 import {
   athleteContactCards,
   coachChoices,
+  judgeChoices,
   competitionMembersRead,
   competitorStatusesLabel,
   counts,
@@ -34,6 +37,7 @@ import {
   UNIDENTIFIED,
   type Competition,
   type CompetitorContact,
+  type CustomPriceDraft,
   type SavedCompetitorContact,
   type MemberSlot,
 } from "./competitions";
@@ -74,8 +78,8 @@ describe("competitions", () => {
   });
 
   it("badges the disciplines, not « escalade »", () => {
-    expect(shownDiscipline({ id: 1, type: " Bloc " })).toBe("Bloc");
-    expect(shownDiscipline({ id: 1, type: "Escalade" })).toBe("");
+    expect(shownDiscipline({ type: " Bloc " })).toBe("Bloc");
+    expect(shownDiscipline({ type: "Escalade" })).toBe("");
     expect(disciplineColor("VITESSE")).toBe("amber");
     expect(disciplineColor("Paraescalade")).toBe("blue");
   });
@@ -144,6 +148,37 @@ describe("competitions", () => {
     expect([edited.date_fin, edited.prix, edited.lieu, edited.deadline]).toEqual(["", "9", "Lyon", "2026-03-07"]);
   });
 
+  it("groups the custom prices in rows on opening and saves them by category", () => {
+    const competition = comp({ nom: "X", prix: 15, prix_categories: { U11: 12, SENIOR: 25, VETERAN_1: 25 } });
+    const draft = draftOf(competition);
+    expect(draft.customPrices).toEqual([
+      { categories: ["U11"], price: "12" },
+      { categories: ["SENIOR", "VETERAN_1"], price: "25" },
+    ]);
+    expect(draftBody(draft).prix_categories).toEqual(competition.prix_categories);
+    expect(draftBody({ ...draft, customPrices: [] }).prix_categories).toEqual({}); // removes them all
+    expect(draftOf(comp({})).customPrices).toEqual([]);
+  });
+
+  it("checks each custom price, ignores an empty row and accepts 0 and the default price", () => {
+    const errorsOf = (customPrices: CustomPriceDraft[]) => draftErrors({ ...draftOf(), nom: "A", prix: "15", customPrices }).customPrices;
+    expect(
+      errorsOf([
+        { categories: ["U11"], price: " " },
+        { categories: [], price: "12" },
+        { categories: ["U13"], price: "abc" },
+        { categories: ["U15"], price: "12,5" },
+      ]),
+    ).toEqual(["Indiquez un prix.", "Choisissez au moins une catégorie.", "Montant invalide.", ""]);
+    const valid: CustomPriceDraft[] = [
+      { categories: [], price: "" },
+      { categories: ["U11"], price: "0" },
+      { categories: ["U13"], price: "15" },
+    ];
+    expect(errorsOf(valid)).toBeUndefined();
+    expect(draftBody({ ...draftOf(), nom: "A", prix: "15", customPrices: valid }).prix_categories).toEqual({ U11: 0, U13: 15 });
+  });
+
   it("offers the competition's coaches first, in their order, then the others by name", () => {
     const coaches = [
       { id: 1, nom: "Zoé" },
@@ -152,6 +187,76 @@ describe("competitions", () => {
     ];
     expect(coachChoices(coaches, [3, 1]).map((c) => c.id)).toEqual([3, 1, 2]);
     expect(coachChoices(coaches, []).map((c) => c.nom)).toEqual(["Alice", "Bob", "Zoé"]);
+  });
+});
+
+describe("judgeChoices", () => {
+  const judge = (id: number, lastName: string, held: [string, boolean][], extra: Partial<Judge> = {}): Judge => ({
+    id,
+    type: "MEMBER",
+    user_id: id,
+    child_name: "",
+    last_name: lastName,
+    first_name: "Harry",
+    email: "",
+    phone: "",
+    licence: "",
+    address: "",
+    season: "2026-2027",
+    season_competition_count: 0,
+    last_competition_date: null,
+    competitions_by_season: [],
+    children: [],
+    shares_children_with: [],
+    season_children_competition_count: 0,
+    children_competitions_by_season: [],
+    qualifications: held.map(([discipline, expired]) => ({
+      discipline: discipline as "bloc" | "difficulte",
+      level: "N1" as const,
+      date: null,
+      expires_on: null,
+      expired,
+    })),
+    ...extra,
+  });
+  const judges = [
+    judge(1, "BLOC", [["bloc", false]]),
+    judge(2, "DIFF", [["difficulte", false]]),
+    judge(3, "EXPIRE", [["bloc", true]]),
+    judge(4, "SANS", []),
+    judge(5, "PARENT", [["bloc", false]], { type: "PARENT", first_name: "Lily", child_name: "PARENT Harry" }),
+  ];
+  const ids = (discipline: string, assigned: Schemas["CompetitionJudge"][] = []) =>
+    judgeChoices(judges, assigned, discipline).map((choice) => choice.id);
+
+  it("offers the judges qualified in the competition's discipline, every judge for another one", () => {
+    expect(ids("Bloc")).toEqual([1, 5]);
+    expect(ids("Difficulté")).toEqual([2]);
+    expect(ids("Combiné")).toEqual([1, 2, 5]);
+    expect(ids("Vitesse")).toEqual([1, 2, 3, 4, 5]);
+    expect(ids("")).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("names a parent with their child", () => {
+    expect(judgeChoices(judges, [], "Bloc").map((choice) => choice.label)).toEqual(["BLOC Harry", "PARENT Lily (parent de PARENT Harry)"]);
+  });
+
+  it("keeps the assigned judges first, with a warning when no longer qualified or deleted", () => {
+    const assigned = [
+      { judge_id: 3, type: "MEMBER" as const, last_name: "EXPIRE", first_name: "Harry" },
+      { judge_id: 9, type: "PARENT" as const, last_name: "PARTI", first_name: "Remus" },
+    ];
+    expect(judgeChoices(judges, assigned, "Bloc")).toEqual([
+      { id: 3, label: "EXPIRE Harry", warning: "⚠️ plus qualifié" },
+      { id: 9, label: "PARTI Remus", warning: "supprimé" },
+      { id: 1, label: "BLOC Harry", warning: "" },
+      { id: 5, label: "PARENT Lily (parent de PARENT Harry)", warning: "" },
+    ]);
+  });
+
+  it("shows the assigned judges without a warning while the judges list is not loaded", () => {
+    const assigned = [{ judge_id: 9, type: "PARENT" as const, last_name: "PARTI", first_name: "Remus" }];
+    expect(judgeChoices(null, assigned, "Bloc")).toEqual([{ id: 9, label: "PARTI Remus", warning: "" }]);
   });
 });
 
@@ -179,7 +284,7 @@ describe("participants", () => {
         urgence_tel: "0611",
         email: "copie@x.fr",
       },
-      { adherent_id: 3, nom: "ABEL", prenom: "Max", selectionne: false, statut_paiement: "non_invite", present: true },
+      { adherent_id: 3, nom: "ABEL", prenom: "Max", selectionne: false, statut_paiement: "non_invite" },
     ],
   });
   const members: MemberSlot[] = [{ id: 1, tarif_name: "Compétition U18", creneau_groupe: "Compét. U18", email_primary: "leo@x.fr" }];
@@ -212,14 +317,14 @@ describe("participants", () => {
   });
 
   it("shows the changes waiting in the outbox", () => {
-    const rows = participantRows(c, members, contacts, (id, flag) => (id === 1 && flag === "selectionne" ? false : undefined));
-    expect([rows[0]!.selectionne, rows[0]!.queued]).toEqual([false, { selectionne: true, present: false }]);
-    expect(rows[1]!.queued).toEqual({ selectionne: false, present: false });
+    const rows = participantRows(c, members, contacts, (id) => (id === 1 ? false : undefined));
+    expect([rows[0]!.selectionne, rows[0]!.queued]).toEqual([false, true]);
+    expect(rows[1]!.queued).toBe(false);
   });
 
   it("counts and searches", () => {
     const rows = participantRows(c, members, contacts);
-    expect(counts(rows)).toEqual({ all: 3, selected: 2, unpaid: 1, paid: 1, present: 1 });
+    expect(counts(rows)).toEqual({ all: 3, selected: 2, unpaid: 1, paid: 1 });
     expect(filterRows(rows, "zoe").map((r) => r.nom)).toEqual(["DURAND"]);
     expect(filterRows(rows, "")).toHaveLength(3);
     expect(countLine(counts(rows), 3)).toBe("2 compétiteurs sélectionnés sur 3");

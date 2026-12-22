@@ -20,6 +20,7 @@ from domain.errors import InvalidRequest, UpstreamUnavailable
 from domain.communications.email_personalization import TemplateRecipient, apply_template_variables, personalized_html, template_recipient
 from domain.utils import format_amount, format_period, normalize_name
 from infrastructure.firestore.competitions import competitions, member_directory
+from infrastructure.firestore.competitions.documents import CompetitionDoc
 from infrastructure.mail.html_body import build_email_html, build_signature_plain, get_inline_images
 from infrastructure.mail.sender import EmailSender, MailError
 from infrastructure.security.secret_store import SecretStore
@@ -87,6 +88,23 @@ def render_email(subject: str, body: str, recipient: Mapping[str, Any],  # Any: 
                                   competition, extra_values)
     return RenderedEmail(subject=apply_template_variables(subject, person, competition, extra_values=extra_values),
                          body_plain=body_plain, body_html=body_html)
+
+
+def competition_values(doc: CompetitionDoc, member_id: Optional[int]) -> Dict[str, str]:
+    """The competition's variables for one recipient. The price is the one of their category in the stored competition,
+    the default price when they are not in its list (or have no category)."""
+    comp = Competition.from_row(doc)
+    category = next((participant.get("categorie") for participant in doc.get("participants") or []
+                     if member_id is not None and participant.get("adherent_id") == member_id), None)
+    deadline = comp.deadline or default_deadline(comp.date_competition)
+    return {
+        "no_competition": str(comp.id_ffme or ""),
+        "name_competition": comp.nom,
+        "montant_competition": format_amount(comp.price_of(category)),
+        "date_competition": format_period(comp.date_competition, comp.date_fin),
+        "competition_deadline": format_period(deadline) if deadline else "",
+        "whatsapp_link": comp.whatsapp_link.strip(),
+    }
 
 
 def _recipients_by_id(recipient_ids: List[int]) -> List[ResolvedRecipient]:
@@ -231,26 +249,6 @@ class EmailDispatchService:
         return None
 
     @classmethod
-    def get_competition_context(cls, competition_id: Optional[int]) -> Dict[str, str]:
-        """Extrait les variables de contexte d'une compétition pour injection dans les modèles."""
-        if not competition_id:
-            return {}
-        doc = competitions.get_competition_doc(competition_id)
-        if not doc:
-            return {}
-        comp = Competition.from_row(doc)
-
-        deadline = comp.deadline or default_deadline(comp.date_competition)
-        return {
-            "no_competition": str(comp.id_ffme or ""),
-            "name_competition": comp.nom,
-            "montant_competition": format_amount(comp.prix),
-            "date_competition": format_period(comp.date_competition, comp.date_fin),
-            "competition_deadline": format_period(deadline) if deadline else "",
-            "whatsapp_link": comp.whatsapp_link.strip(),
-        }
-
-    @classmethod
     def resolve_recipients(
         cls,
         recipient_ids: Optional[List[int]] = None,
@@ -286,13 +284,14 @@ class EmailDispatchService:
         if not destinataires:
             raise InvalidRequest("Aucun destinataire avec une adresse e-mail valide n'a été trouvé.")
 
-        comp_ctx = cls.get_competition_context(competition_id)
+        competition = competitions.get_competition_doc(competition_id) if competition_id else None
 
         details: List[SendDetail] = []
         logged: List[LoggedRecipient] = []
         subjects: List[str] = []
         for dest in destinataires:
-            detail, logged_entry, sent_subject = _send_to_recipient(dest, subj_tmpl, body_tmpl, comp_ctx, message.add_signature,
+            values = competition_values(competition, dest["id"]) if competition else {}
+            detail, logged_entry, sent_subject = _send_to_recipient(dest, subj_tmpl, body_tmpl, values, message.add_signature,
                                                                     default_from_email, default_from_name)
             details.append(detail)
             logged.append(logged_entry)

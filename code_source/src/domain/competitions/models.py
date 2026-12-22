@@ -11,6 +11,9 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, List, Literal, Mapping, Optional, TypeVar
 
+from domain.members.ffme_category import Category
+
+
 class CompetitionStatus(StrEnum):
     """Life cycle of a competition (stored as its value)."""
     EN_PREPARATION = "en_preparation"
@@ -125,7 +128,8 @@ class Competition:
     date_competition: str = ""       # date de début, ISO AAAA-MM-JJ
     date_fin: str = ""               # date de fin ISO ; vide = même jour que le début
     deadline: str = ""               # date limite d'inscription ISO, saisie à la main ; vide = 7j avant le début (default_deadline)
-    prix: float = 0.0                # tarif d'inscription en euros
+    prix: float = 0.0                # tarif d'inscription en euros (catégories sans tarif propre)
+    prix_categories: dict[Category, float] = field(default_factory=dict)  # own price of some categories, instead of `prix`
     statut: CompetitionStatus = CompetitionStatus.EN_PREPARATION
     created_at: str = ""
     updated_at: str = ""
@@ -133,6 +137,11 @@ class Competition:
     url_resultats: str = ""
     resultats_synced_at: str = ""
     whatsapp_link: str = ""          # Lien d'invitation au groupe WhatsApp de la compétition
+
+    def price_of(self, category: Optional[str]) -> float:
+        """What a competitor of this category (Category code) pays: its own price, else the default one, also without
+        a category. The Vue app has the same rule (frontend/src/pages/competitions/prices.ts priceOf)."""
+        return next((price for code, price in self.prix_categories.items() if code == category), self.prix)
 
     def to_dict(self) -> dict:
         return {
@@ -143,6 +152,7 @@ class Competition:
             "date_fin": self.date_fin,
             "deadline": self.deadline,
             "prix": self.prix,
+            "prix_categories": dict(self.prix_categories),
             "statut": self.statut,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
@@ -162,6 +172,7 @@ class Competition:
             date_fin=str(row.get("date_fin") or ""),
             deadline=str(row.get("deadline") or "").strip(),
             prix=float(row.get("prix") or 0.0),
+            prix_categories={Category(category): float(price) for category, price in (row.get("prix_categories") or {}).items()},
             statut=_stored_status(CompetitionStatus, row.get("statut"), CompetitionStatus.EN_PREPARATION),
             created_at=str(row.get("created_at") or ""),
             updated_at=str(row.get("updated_at") or ""),
@@ -186,7 +197,6 @@ class Participant:
     tarif: str = ""
     categorie: str = ""              # FFME category of the member when added (Category code, "" when none), never refreshed
     selectionne: bool = False
-    present: bool = False            # pointage sur place le jour de la compétition
     statut_paiement: PaymentStatus = PaymentStatus.NON_INVITE
     date_synchro_helloasso: str = ""
     montant_paye: float = 0.0
@@ -210,7 +220,6 @@ class Participant:
             "tarif": self.tarif,
             "categorie": self.categorie,
             "selectionne": bool(self.selectionne),
-            "present": bool(self.present),
             "statut_paiement": self.statut_paiement,
             "date_synchro_helloasso": self.date_synchro_helloasso,
             "montant_paye": self.montant_paye,
@@ -237,7 +246,6 @@ class Participant:
             tarif=str(row.get("tarif") or ""),
             categorie=str(row.get("categorie") or ""),
             selectionne=bool(sel) and str(sel) not in ("0", "Non", "non"),
-            present=bool(row.get("present")),
             statut_paiement=_stored_status(PaymentStatus, row.get("statut_paiement"), PaymentStatus.NON_INVITE),
             date_synchro_helloasso=str(row.get("date_synchro_helloasso") or ""),
             montant_paye=float(row.get("montant_paye") or 0.0),

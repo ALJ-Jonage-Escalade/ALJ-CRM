@@ -36,8 +36,8 @@ class TestCompetitions(ApiTestCase):
                 self.assertEqual(parsed[field], listed[field], field)
         (part,) = listed["participants"]
         for field in CompetitionParticipant.model_fields:
-            # Set by the results fetch, or by a check-in, only
-            if field not in ("classement", "total_categorie", "resultat_ffme", "present"):
+            # Set by the results fetch only
+            if field not in ("classement", "total_categorie", "resultat_ffme"):
                 self.assertIn(field, part)
                 self.assertEqual(parsed["participants"][0][field], part[field], field)
         again = self.client.get("/api/competitions", headers={"If-None-Match": r.headers["etag"]})
@@ -56,8 +56,35 @@ class TestCompetitions(ApiTestCase):
     def test_create_validation(self):
         for body in ({"nom": "  "}, {"nom": "A", "coach_ids": ["x"]},
                      {"nom": "A", "statut": "inconnu"}, {"nom": "A", "date_competition": "15/03/2026"},
-                     {"nom": "A", "prix": -1}, {"nom": "A", "champ_inconnu": 1}):
+                     {"nom": "A", "prix": -1}, {"nom": "A", "champ_inconnu": 1},
+                     {"nom": "A", "prix_categories": {"U12": 10}}, {"nom": "A", "prix_categories": {"U11": -1}}):
             self.assertEqual(self.client.post("/api/competitions", json=body).status_code, 422, body)
+
+    def test_category_prices_are_stored_and_listed(self):
+        prices = {"SENIOR": 25, "VETERAN_1": 25, "U11": 12.5}
+        doc = self.create(prix=15, prix_categories=prices)
+        self.assertEqual((doc["prix"], doc["prix_categories"]), (15, prices))
+        (listed,) = self.client.get("/api/competitions").json()
+        self.assertEqual(listed["prix_categories"], prices)
+
+    def test_update_category_prices(self):
+        """Left alone by an update without them, replaced as a whole, removed by {}."""
+        url = f"/api/competitions/{self.create(prix=15, prix_categories={'SENIOR': 25, 'U11': 12})['id']}"
+        for body, expected in (({"prix": 18}, {"SENIOR": 25, "U11": 12}),
+                               ({"prix_categories": {"SENIOR": 30}}, {"SENIOR": 30}),
+                               ({"prix_categories": {}}, {})):
+            r = self.client.patch(url, json=body)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(r.json()["prix_categories"], expected, body)
+        for prices in ({"U12": 10}, {"U11": -1}):
+            self.assertEqual(self.client.patch(url, json={"prix_categories": prices}).status_code, 422, prices)
+
+    def test_category_prices_kept_by_participant_writes(self):
+        self.seed_adherent(1)
+        url = f"/api/competitions/{self.create(prix=15, prix_categories={'SENIOR': 25})['id']}"
+        for path, body in (("/participants", {"adherent_id": 1}), ("/participants/1/manual-payment", {"montant": 25})):
+            r = self.client.post(url + path, json=body)
+            self.assertEqual(r.json()["prix_categories"], {"SENIOR": 25}, path)
 
     def test_deadline_default_and_update(self):
         # Default: 1 week before date_competition

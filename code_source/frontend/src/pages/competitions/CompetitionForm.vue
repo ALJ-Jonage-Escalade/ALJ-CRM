@@ -4,22 +4,28 @@
 import { computed, inject, ref, watch } from "vue";
 import UiButton from "../../components/ui/UiButton.vue";
 import UiDialogActions from "../../components/ui/UiDialogActions.vue";
+import UiMultiSelect from "../../components/ui/UiMultiSelect.vue";
+import { CATEGORY_ORDER, categoryLabel, type Category } from "../../lib/category";
 import { CLIENT_KEY, errorText, type Schemas } from "../../lib/client";
 import { createCompetitionsApi } from "../../services/competitions";
+import type { Judge } from "../adherents/judges";
 import {
   type Coach,
   coachChoices,
   type Competition,
+  type CustomPriceDraft,
   defaultDeadline,
   DISCIPLINES,
   draftBody,
   draftErrors,
   draftOf,
+  judgeChoices,
   resultsUrlHint,
 } from "./competitions";
 
-const props = defineProps<{ competition?: Competition; coaches: readonly Coach[]; busy: boolean }>();
-const emit = defineEmits<{ save: [body: Schemas["CompetitionCreate"]]; cancel: [] }>();
+const props = defineProps<{ competition?: Competition; coaches: readonly Coach[]; judges: readonly Judge[] | null; busy: boolean }>();
+/** judgeIds: the ticked judges, null when unchanged (saved by a route of their own, saveWithJudges). */
+const emit = defineEmits<{ save: [body: Schemas["CompetitionCreate"], judgeIds: number[] | null]; cancel: [] }>();
 
 const client = inject(CLIENT_KEY, null);
 const competitionsApi = client ? createCompetitionsApi(client) : null;
@@ -28,6 +34,11 @@ const draft = ref(draftOf(props.competition));
 const shown = ref(false); // errors once the coach tried to save
 const errors = computed(() => draftErrors(draft.value));
 const choices = computed(() => coachChoices(props.coaches, props.competition?.coach_ids ?? []));
+const assignedJudgeIds = (props.competition?.judges ?? []).map((judge) => judge.judge_id);
+const judgeIds = ref([...assignedJudgeIds]);
+const judges = computed(() => judgeChoices(props.judges, props.competition?.judges ?? [], draft.value.type));
+const judgeOptions = computed(() => judges.value.map((judge) => ({ value: judge.id, label: judge.label, note: judge.warning })));
+const usedCategories = computed(() => new Set(draft.value.customPrices.flatMap((row) => row.categories)));
 const lookupBusy = ref(false);
 const lookupError = ref("");
 const lookupSuccess = ref("");
@@ -40,6 +51,11 @@ function endSetByHand(): void {
 
 function deadlineSetByHand(): void {
   deadlineByHand = true;
+}
+
+/** The categories of a row and those no other row has. */
+function offeredCategories(row: CustomPriceDraft): Category[] {
+  return CATEGORY_ORDER.filter((category) => row.categories.includes(category) || !usedCategories.value.has(category));
 }
 
 watch(
@@ -106,7 +122,14 @@ function save(): void {
   }
   // Coaches in the order shown: the competition's own keep theirs
   const ticked = new Set(draft.value.coach_ids);
-  emit("save", { ...draftBody(draft.value), coach_ids: choices.value.map((c) => c.id).filter((id) => ticked.has(id)) });
+  const tickedJudges = new Set(judgeIds.value);
+  const orderedJudgeIds = judges.value.map((judge) => judge.id).filter((id) => tickedJudges.has(id));
+  const judgesChanged = orderedJudgeIds.join() !== assignedJudgeIds.join();
+  emit(
+    "save",
+    { ...draftBody(draft.value), coach_ids: choices.value.map((c) => c.id).filter((id) => ticked.has(id)) },
+    judgesChanged ? orderedJudgeIds : null,
+  );
 }
 
 const label = "mb-1 block text-[11.5px] font-semibold text-slate-500 uppercase";
@@ -169,6 +192,60 @@ const error = "mt-1 text-xs font-semibold text-red-600";
       </div>
     </div>
 
+    <fieldset class="sm:col-span-2 grid gap-2 rounded-lg border border-slate-200 p-3" data-testid="cf-prices">
+      <legend class="px-1 text-xs font-semibold text-slate-700">💶 Tarifs</legend>
+      <div>
+        <label for="cf-prix" :class="label">Prix par défaut (€)</label>
+        <input id="cf-prix" v-model="draft.prix" inputmode="decimal" data-testid="cf-prix" :class="field" placeholder="0" />
+        <p v-if="shown && errors.prix" :class="error">{{ errors.prix }}</p>
+      </div>
+      <div
+        v-for="(row, index) in draft.customPrices"
+        :key="index"
+        class="rounded-lg border border-slate-200 bg-slate-50/60 p-2"
+        data-testid="cf-custom-price"
+      >
+        <div class="flex items-center gap-2">
+          <input
+            v-model="row.price"
+            inputmode="decimal"
+            :aria-label="`Prix par catégorie n° ${index + 1} (€)`"
+            data-testid="cf-custom-price-amount"
+            :class="field"
+            placeholder="Prix (€)"
+          />
+          <UiButton
+            variant="muted"
+            small
+            class="shrink-0"
+            :aria-label="`Retirer le prix par catégorie n° ${index + 1}`"
+            data-testid="cf-remove-custom-price"
+            @click="draft.customPrices.splice(index, 1)"
+          >
+            ✕ Retirer
+          </UiButton>
+        </div>
+        <div class="mt-2 flex flex-wrap gap-1.5">
+          <label
+            v-for="category in offeredCategories(row)"
+            :key="category"
+            class="flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-[13px]"
+          >
+            <input v-model="row.categories" type="checkbox" :value="category" class="accent-accent" />
+            {{ categoryLabel(category) }}
+          </label>
+        </div>
+        <p v-if="shown && errors.customPrices?.[index]" :class="error" data-testid="cf-custom-price-error">
+          {{ errors.customPrices[index] }}
+        </p>
+      </div>
+      <div v-if="usedCategories.size < CATEGORY_ORDER.length">
+        <UiButton variant="muted" small data-testid="cf-add-custom-price" @click="draft.customPrices.push({ categories: [], price: '' })">
+          + Ajouter un tarif par catégorie
+        </UiButton>
+      </div>
+    </fieldset>
+
     <details class="sm:col-span-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3" data-testid="cf-details">
       <summary class="cursor-pointer text-xs font-semibold text-slate-700 select-none">📋 Informations complémentaires</summary>
       <div class="mt-3 grid gap-3">
@@ -176,22 +253,15 @@ const error = "mt-1 text-xs font-semibold text-red-600";
           <label for="cf-lieu" :class="label">Lieu</label>
           <input id="cf-lieu" v-model="draft.lieu" data-testid="cf-lieu" :class="field" />
         </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label for="cf-type" :class="label">Discipline</label>
-            <select id="cf-type" v-model="draft.type" data-testid="cf-type" :class="field">
-              <option value="">—</option>
-              <option v-for="d in DISCIPLINES" :key="d" :value="d">{{ d }}</option>
-              <option v-if="draft.type && !(DISCIPLINES as readonly string[]).includes(draft.type)" :value="draft.type">
-                {{ draft.type }}
-              </option>
-            </select>
-          </div>
-          <div>
-            <label for="cf-prix" :class="label">Prix (€)</label>
-            <input id="cf-prix" v-model="draft.prix" inputmode="decimal" data-testid="cf-prix" :class="field" placeholder="0" />
-            <p v-if="shown && errors.prix" :class="error">{{ errors.prix }}</p>
-          </div>
+        <div>
+          <label for="cf-type" :class="label">Discipline</label>
+          <select id="cf-type" v-model="draft.type" data-testid="cf-type" :class="field">
+            <option value="">—</option>
+            <option v-for="d in DISCIPLINES" :key="d" :value="d">{{ d }}</option>
+            <option v-if="draft.type && !(DISCIPLINES as readonly string[]).includes(draft.type)" :value="draft.type">
+              {{ draft.type }}
+            </option>
+          </select>
         </div>
         <div>
           <label for="cf-whatsapp" :class="label">Groupe WhatsApp (lien)</label>
@@ -225,6 +295,17 @@ const error = "mt-1 text-xs font-semibold text-red-600";
         <span v-if="!choices.length" class="text-xs text-slate-500">Aucun coach enregistré (onglet Coachs).</span>
       </div>
     </fieldset>
+    <div class="sm:col-span-2">
+      <label for="cf-judges-search" :class="label">Juges</label>
+      <UiMultiSelect
+        v-model="judgeIds"
+        input-id="cf-judges-search"
+        :options="judgeOptions"
+        placeholder="Rechercher un juge…"
+        :empty="props.judges ? 'Aucun juge qualifié (Adhérents › Juges).' : 'Liste des juges non chargée.'"
+        data-testid="cf-judges"
+      />
+    </div>
     <UiDialogActions class="sm:col-span-2">
       <UiButton variant="muted" @click="emit('cancel')">Annuler</UiButton>
       <UiButton type="submit" data-testid="cf-save" :busy="busy && 'Enregistrement…'">💾 Enregistrer</UiButton>

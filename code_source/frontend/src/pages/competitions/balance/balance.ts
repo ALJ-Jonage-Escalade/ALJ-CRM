@@ -1,6 +1,6 @@
 /* Season balance of the competitors (« Bilan »): what each one owes for the competitions they were selected for, and
    what they paid. Merges the balances of the former phone and office pages, with one rule set:
-   - selected: the competition's price is due, the amount paid counts;
+   - selected: the competition's current price for their category is due, the amount paid counts;
    - cancelled, money carried over (annule_reporte): nothing due, the amount paid stays as a credit;
    - cancelled, money lost (annule_perdu): kept by the club, neither due nor credit (shown, balanced);
    - neither selected nor paid: not counted.
@@ -8,7 +8,8 @@
 import type { Cell } from "../../../lib/csv";
 import { formatEuros } from "../../../lib/format";
 import { normKey } from "../../../lib/text";
-import { isPast, rankingText, seasonOf, todayIso, type Competition, type Participant } from "../competitions";
+import { rankingText, seasonOf, todayIso, type Competition, type Participant } from "../competitions";
+import { priceOf } from "../prices";
 
 export interface BalanceLine {
   competition: Competition;
@@ -17,10 +18,7 @@ export interface BalanceLine {
   due: number;
   paid: number;
   status: string;
-  present: boolean;
   carriedOver: boolean;
-  /** Paid for a competition that is over without being checked in. */
-  absent: boolean;
   /** « 🥇 1er », « 🏅 4 / 23 »… once the results are in, empty before. */
   ranking: string;
 }
@@ -39,16 +37,13 @@ export interface Balance {
   paid: number;
   /** Still to pay (> 0), or credit (< 0). */
   remaining: number;
-  /** Absent from at least one of their lines. */
-  absent: boolean;
 }
 
 /** The competitor's line for one competition, null when it does not count (neither selected nor paid). */
-function line(competition: Competition, participant: Participant, today: string): BalanceLine | null {
+function line(competition: Competition, participant: Participant): BalanceLine | null {
   const status = participant.statut_paiement || "non_invite";
   const paid = Number(participant.montant_paye ?? 0);
-  const absent = isPast(competition, today) && paid > 0 && status === "paye" && !participant.present;
-  const base = { competition, participant, status, present: !!participant.present, absent, ranking: rankingText(participant) };
+  const base = { competition, participant, status, ranking: rankingText(participant) };
   if (status === "annule_reporte") {
     return { ...base, due: 0, paid, carriedOver: true };
   }
@@ -58,7 +53,7 @@ function line(competition: Competition, participant: Participant, today: string)
   if (!participant.selectionne && !paid) {
     return null;
   }
-  return { ...base, due: participant.selectionne ? Number(competition.prix ?? 0) : 0, paid, carriedOver: false };
+  return { ...base, due: participant.selectionne ? priceOf(competition, participant.categorie) : 0, paid, carriedOver: false };
 }
 
 const round = (amount: number): number => Math.round(amount * 100) / 100;
@@ -77,7 +72,6 @@ function emptyBalance(participant: Participant): Balance {
     due: 0,
     paid: 0,
     remaining: 0,
-    absent: false,
   };
 }
 
@@ -95,7 +89,7 @@ export function balances(list: readonly Competition[], season: string, today: st
       continue;
     }
     for (const participant of competition.participants ?? []) {
-      const entry = line(competition, participant, today);
+      const entry = line(competition, participant);
       if (!entry) {
         continue;
       }
@@ -105,7 +99,6 @@ export function balances(list: readonly Competition[], season: string, today: st
       balance.due = round(balance.due + entry.due);
       balance.paid = round(balance.paid + entry.paid);
       balance.remaining = round(balance.due - balance.paid);
-      balance.absent ||= entry.absent;
       byMember.set(key, balance);
     }
   }
@@ -149,7 +142,7 @@ export function balanceLabel(balance: Pick<Balance, "remaining">): { text: strin
 
 export function balanceCsv(list: readonly Balance[]): Cell[][] {
   return [
-    ["Nom", "Prénom", "N° Licence FFME", "Épreuves", "Total dû (€)", "Total payé (€)", "Reste dû (€)", "Remarques (reports / absences)"],
+    ["Nom", "Prénom", "N° Licence FFME", "Épreuves", "Total dû (€)", "Total payé (€)", "Reste dû (€)", "Remarques (reports)"],
     ...list.map((b) => [
       b.nom,
       b.prenom,
@@ -161,7 +154,6 @@ export function balanceCsv(list: readonly Balance[]): Cell[][] {
       b.lines
         .filter((l) => l.carriedOver)
         .map((l) => `${l.competition.nom} : reporté`)
-        .concat(b.absent ? ["Absent à une épreuve payée"] : [])
         .join(" | "),
     ]),
   ];

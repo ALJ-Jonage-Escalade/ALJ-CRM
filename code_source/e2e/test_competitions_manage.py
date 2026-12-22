@@ -8,7 +8,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from helpers.competitions import SEEDED_COMPETITION, archived_card, competition_card, open_competition, open_screen, toast
+from helpers.competitions import SEEDED_COMPETITION, competition_card, open_competition, open_screen, toast
 from helpers.data import eventually, unique_name
 from helpers.dialogs import accept_dialogs
 
@@ -36,6 +36,11 @@ def test_create_competition(mobile_page, test_data):
     page.get_by_test_id("cf-lieu").fill("Saint-Étienne")
     page.get_by_test_id("cf-type").select_option("Difficulté")
     page.get_by_test_id("cf-prix").fill("18")
+    page.get_by_test_id("cf-add-custom-price").click()
+    custom_price = page.get_by_test_id("cf-custom-price")
+    custom_price.get_by_test_id("cf-custom-price-amount").fill("25")
+    custom_price.get_by_label("Sénior").check()
+    custom_price.get_by_label("Vétéran 1").check()
     tick_coach(page, "Severus Snape")
     tick_coach(page, "Minerva McGonagall")
     page.get_by_test_id("cf-save").click()
@@ -45,14 +50,16 @@ def test_create_competition(mobile_page, test_data):
     expect(page.get_by_test_id("detail-name")).to_have_text(nom)
     expect(page).to_have_url(re.compile(r"/competitions\?id=\d+$"))
     meta = page.get_by_test_id("detail-meta")
-    for text in ("EVT-E2E-1", "14/03 au 15/03/2027", "18,00 €", "Saint-Étienne", "Difficulté"):
+    for text in ("EVT-E2E-1", "14/03 au 15/03/2027", "Saint-Étienne", "Difficulté"):
         expect(meta).to_contain_text(text)
+    expect(page.get_by_test_id("detail-prices")).to_have_text("💶 Défaut : 18 € · Sénior, Vétéran 1 : 25 €")
     # Coaches saved by name
     expect(page.get_by_test_id("detail-coaches")).to_have_text("🏃 Coachs : Minerva McGonagall, Severus Snape")
 
     def stored():
         doc = test_data.competition_by_name(nom)
         assert (doc["date_competition"], doc["date_fin"], doc["prix"], doc["lieu"], doc["type"]) == ("2027-03-14", "2027-03-15", 18, "Saint-Étienne", "Difficulté")
+        assert doc["prix_categories"] == {"SENIOR": 25, "VETERAN_1": 25}
     eventually(stored)
     page.get_by_test_id("back-link").click()
     page.reload()
@@ -114,7 +121,7 @@ def test_archive_and_restore(mobile_page, test_data):
     expect(competition_card(page, nom)).to_have_count(0)  # archives hidden
 
     page.get_by_test_id("toggle-archives").click()
-    archived = archived_card(page, nom)
+    archived = competition_card(page, nom)
     expect(archived).to_contain_text("Archivée")
     archived.click()
     page.get_by_test_id("detail-more").click()

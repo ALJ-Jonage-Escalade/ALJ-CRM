@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  autonomies,
+  autonomyWeight,
   allowedTarifs,
   checkAll,
   creneauItems,
@@ -7,7 +9,6 @@ import {
   csvRows,
   dateValue,
   diplomes,
-  diplomeWeight,
   emptyFilters,
   filterMembers,
   loadFilters,
@@ -120,7 +121,7 @@ describe("search and status", () => {
 });
 
 describe("display", () => {
-  it("reads the diplomas and weighs them for sorting", () => {
+  it("reads the diplomas, and weighs the autonomy badges for sorting", () => {
     const m = member({
       badge_rouge: "Oui",
       autonomie_bloc: "x",
@@ -128,8 +129,9 @@ describe("display", () => {
       key: { id: 4, code: "12", given_on: "2025-09-10" }, // a key is no diploma (Outils › Clés)
     });
     expect(diplomes(m).map((d) => d.icon)).toEqual(["🔴", "🧗", "🟠"]);
-    expect(diplomeWeight(m)).toBe(7);
-    expect(diplomeWeight(member({ autonomie_bloc: "non" }))).toBe(0);
+    expect(autonomies(m).map((d) => d.label)).toEqual(["Badge rouge diff", "Autonomie bloc"]); // no passport in the list
+    expect(autonomyWeight(m)).toBe(3);
+    expect(autonomyWeight(member({ autonomie_bloc: "non" }))).toBe(0);
   });
 
   it("compares ISO and French dates", () => {

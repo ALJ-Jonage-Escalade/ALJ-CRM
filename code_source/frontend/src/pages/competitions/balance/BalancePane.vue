@@ -25,6 +25,7 @@ import {
   todayIso,
   type Competition,
 } from "../competitions";
+import { priceOf } from "../prices";
 import { plural } from "../../../lib/text";
 
 /** listPath: address of the competitions list (the page's index route), where a competition opens. */
@@ -120,7 +121,6 @@ const TONE_COLOR = { ok: "green", due: "red", credit: "violet" } satisfies Recor
               <span class="block text-xs text-slate-500">
                 🪪 {{ b.licence || "sans licence" }} · 🏃 {{ b.lines.length }} épreuve{{ plural(b.lines.length) }}
                 <template v-if="b.lines.some((l) => l.carriedOver)">· 🔄 Report</template>
-                <template v-if="b.absent">· ⚠️ Absent</template>
               </span>
             </span>
             <UiBadge :color="TONE_COLOR[balanceLabel(b).tone]" variant="soft" class="shrink-0" data-testid="balance-state">
@@ -188,8 +188,6 @@ const TONE_COLOR = { ok: "green", due: "red", credit: "violet" } satisfies Recor
                     {{ shownDiscipline(l.competition) }}
                   </UiBadge>
                   <UiBadge v-if="l.carriedOver" color="violet" variant="soft">🔄 Report</UiBadge>
-                  <UiBadge v-if="l.absent" color="red" variant="soft">⚠️ Absent</UiBadge>
-                  <UiBadge v-else-if="l.present && !l.ranking" color="green" variant="soft">✓ Présent</UiBadge>
                 </div>
                 <div class="mt-1 flex flex-wrap gap-x-2.5 text-xs text-slate-500">
                   <span>📅 {{ periodText(l.competition) }}</span>
@@ -197,7 +195,7 @@ const TONE_COLOR = { ok: "green", due: "red", credit: "violet" } satisfies Recor
                   <span>
                     💰 Tarif :
                     <template v-if="l.carriedOver">
-                      <del>{{ formatEuros(Number(l.competition.prix ?? 0)) }}</del>
+                      <del>{{ formatEuros(priceOf(l.competition, l.participant.categorie)) }}</del>
                       <b class="text-violet-700">({{ formatEuros(0) }} dû)</b>
                     </template>
                     <b v-else>{{ formatEuros(l.due) }}</b>

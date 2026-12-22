@@ -108,10 +108,11 @@ watch(
   () => (menuOpen.value = false),
 );
 const current = computed(() => subs.value.find(({ sub }) => sub.id === props.sub));
-// Listed with at least two entries: a role seeing a single one gets the page as without sub-menu
+// A role seeing a single one of several sub-pages gets the page as without sub-menu; a page that only has one so far
+// (Administration › Accès) lists it
 const subMenu = computed<SubNavItem[]>(() => {
   const listed = subs.value.filter(({ verdict }) => verdict === "allow" || verdict === "disabled");
-  return listed.length > 1
+  return listed.length > 1 || subs.value.length === 1
     ? listed.map(({ sub, verdict }) => ({ id: sub.id, label: sub.label, href: subHref(props.page, sub), disabled: verdict === "disabled" }))
     : [];
 });

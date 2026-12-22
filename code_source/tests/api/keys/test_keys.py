@@ -192,6 +192,14 @@ class TestKeyHistory(KeysTestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return r.json()
 
+    def test_names_are_written_as_in_the_member_list(self) -> None:
+        self.assign(self.key_id, self.member("9", "LUNA", "lovegood"), "2027-01-05")
+        holder, [assignment] = self.key(self.key_id)["holder"], self.history()
+        for person in (holder, assignment):
+            self.assertEqual((person["last_name"], person["first_name"]), ("LOVEGOOD", "Luna"))
+        self.client.delete(f"/api/key-assignments/{assignment['id']}")
+        self.assertEqual(self.history()[0]["comment"], "LOVEGOOD Luna, remise le 05/01/2027")
+
     def test_history_lists_the_holders_in_order(self) -> None:
         self.assign(self.key_id, self.harry, "2026-09-12", "Forum")
         self.give_back(self.key_id, "2026-12-20", "Départ")

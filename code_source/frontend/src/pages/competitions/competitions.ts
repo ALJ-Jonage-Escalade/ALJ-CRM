@@ -1,7 +1,7 @@
 /* Competitions screen: the competitions, their participants and payment status, and what coaches change on them (the
    former pages web/competitions.html and web/bureau/competitions.html, merged). The server checks every change. */
 import type { BadgeColor } from "../../components/ui/palette";
-import { CATEGORY_ORDER, categoryAndSexLabel } from "../../lib/category";
+import { CATEGORY_ORDER, categoryAndSexLabel, type Category } from "../../lib/category";
 import type { Cell } from "../../lib/csv";
 import type { ApiRead, Schemas } from "../../lib/client";
 import { emergencyContactsOf, type EmergencyContactRow, type EmergencyContactSource } from "../../lib/emergencyContacts";
@@ -9,7 +9,9 @@ import { formatDayText } from "../../lib/format";
 import type { Sex } from "../../lib/sex";
 import { normKey, plural } from "../../lib/text";
 import { ARCHIVED } from "../../services/competitions";
+import { personName, type Discipline, type Judge } from "../adherents/judges";
 import type { MemberStatus } from "../../services/members";
+import { priceGroups } from "./prices";
 
 export type Competition = Schemas["Competition"];
 export type Participant = Schemas["CompetitionParticipant"];
@@ -120,7 +122,7 @@ export function seasons(list: readonly Competition[], today: string = todayIso()
 }
 
 /** The discipline, when it says more than « escalade » (pass-through field of the office page). */
-export function shownDiscipline(competition: Competition): string {
+export function shownDiscipline(competition: Pick<Competition, "type">): string {
   const t = (competition.type ?? "").trim();
   return t && t.toLowerCase() !== "escalade" ? t : "";
 }
@@ -135,16 +137,14 @@ export interface Counts {
   selected: number;
   unpaid: number;
   paid: number;
-  present: number;
 }
 
-export function counts(parts: readonly Pick<Participant, "selectionne" | "statut_paiement" | "present">[]): Counts {
+export function counts(parts: readonly Pick<Participant, "selectionne" | "statut_paiement">[]): Counts {
   return {
     all: parts.length,
     selected: parts.filter((p) => p.selectionne).length,
     unpaid: parts.filter((p) => p.statut_paiement === "en_attente").length,
     paid: parts.filter((p) => p.statut_paiement === "paye").length,
-    present: parts.filter((p) => p.present).length,
   };
 }
 
@@ -253,8 +253,8 @@ export interface Row extends Participant {
   section: string;
   emergency: { name: string; phone: string }[];
   contacts: ContactCard[];
-  /** Flags changed offline, not sent yet */
-  queued: { selectionne: boolean; present: boolean };
+  /** « Participe » changed offline, not sent yet */
+  queued: boolean;
 }
 
 export const UNIDENTIFIED = "Non identifiés";
@@ -264,7 +264,7 @@ export const NO_CATEGORY_SECTION = "Sans catégorie";
 const SEX_ORDER: readonly (Sex | null)[] = ["F", "H", null];
 
 /** Order of a competitor's section: categories youngest first, F then H then unknown sex; then NO_CATEGORY_SECTION, UNIDENTIFIED. */
-function sectionRank(row: Pick<Row, "adherent_id" | "categorie" | "sex">): number {
+export function sectionRank(row: Pick<Participant, "adherent_id" | "categorie" | "sex">): number {
   if (row.adherent_id == null) {
     return Number.MAX_SAFE_INTEGER;
   }
@@ -272,15 +272,16 @@ function sectionRank(row: Pick<Row, "adherent_id" | "categorie" | "sex">): numbe
   return category < 0 ? Number.MAX_SAFE_INTEGER - 1 : category * SEX_ORDER.length + SEX_ORDER.indexOf(row.sex ?? null);
 }
 
-function sectionOf(participant: Participant): string {
+/** « U13 F », the category alone when the sex is not known, NO_CATEGORY_SECTION or UNIDENTIFIED. */
+export function sectionOf(participant: Pick<Participant, "adherent_id" | "categorie" | "sex">): string {
   if (participant.adherent_id == null) {
     return UNIDENTIFIED;
   }
   return categoryAndSexLabel(participant.categorie, participant.sex) || NO_CATEGORY_SECTION;
 }
 
-/** Value of a flag changed offline, undefined when none waits. */
-export type PendingValue = (adherentId: number | null | undefined, flag: "selectionne" | "present") => boolean | undefined;
+/** « Participe » as changed offline, undefined when no change waits. */
+export type PendingValue = (adherentId: number | null | undefined) => boolean | undefined;
 
 /** The participants of a competition with what the other lists know of them. contacts: coaches only (kept offline);
     without them, the emergency contact copied when the member was added. */
@@ -296,13 +297,11 @@ export function participantRows(
     const member = p.adherent_id != null ? memberOf.get(p.adherent_id) : undefined;
     const contact = p.adherent_id != null ? contactOf.get(p.adherent_id) : undefined;
     const tarif = member?.tarif_name || p.tarif || "";
-    const selectionne = pending(p.adherent_id, "selectionne");
-    const present = pending(p.adherent_id, "present");
+    const selectionne = pending(p.adherent_id);
     return {
       ...p,
       selectionne: selectionne ?? p.selectionne,
-      present: present ?? p.present,
-      queued: { selectionne: selectionne !== undefined, present: present !== undefined },
+      queued: selectionne !== undefined,
       tarif,
       phone: contact?.phone || p.phone || "",
       email: member?.email_primary || member?.email_secondary || p.email || "",
@@ -377,7 +376,7 @@ export function memberMatches(members: readonly MemberSlot[], competition: Compe
 /** The competition's participants as a spreadsheet (office export). */
 export function participantCsv(rows: readonly Row[]): Cell[][] {
   return [
-    ["Nom", "Prénom", "N° Licence", "Catégorie", "Résultat FFME", "Participe", "Paiement", "Montant", "Commande", "Présent", "Téléphone"],
+    ["Nom", "Prénom", "N° Licence", "Catégorie", "Résultat FFME", "Participe", "Paiement", "Montant", "Commande", "Téléphone"],
     ...categoryRows(rows)
       .flatMap(([, list]) => list)
       .map((p) => [
@@ -390,7 +389,6 @@ export function participantCsv(rows: readonly Row[]): Cell[][] {
         paymentBadge(p.statut_paiement).label,
         p.montant_paye ? `${p.montant_paye} €` : "",
         p.commande_helloasso,
-        p.present ? "Présent" : "Absent",
         p.phone,
       ]),
   ];
@@ -417,6 +415,12 @@ export function deadlineOf(competition: Competition): string {
   return competition.deadline || defaultDeadline(competition.date_competition ?? "");
 }
 
+/** A row of the form: one price for one or more categories. */
+export interface CustomPriceDraft {
+  categories: Category[];
+  price: string;
+}
+
 export interface CompetitionDraft {
   nom: string;
   id_ffme: string;
@@ -426,6 +430,7 @@ export interface CompetitionDraft {
   lieu: string;
   type: string;
   prix: string;
+  customPrices: CustomPriceDraft[];
   url_resultats: string;
   whatsapp_link: string;
   coach_ids: number[];
@@ -442,19 +447,48 @@ export function draftOf(competition?: Competition): CompetitionDraft {
     lieu: competition?.lieu ?? "",
     type: competition?.type ?? "",
     prix: competition ? String(competition.prix ?? 0) : "",
+    customPrices: priceGroups(competition ?? {}).map(({ price, categories }) => ({ categories, price: String(price) })),
     url_resultats: competition?.url_resultats ?? "",
     whatsapp_link: competition?.whatsapp_link ?? "",
     coach_ids: [...(competition?.coach_ids ?? [])],
   };
 }
 
-export function draftErrors(draft: CompetitionDraft): Partial<Record<keyof CompetitionDraft, string>> {
-  const errors: Partial<Record<keyof CompetitionDraft, string>> = {};
+/** A typed amount, decimal comma or point; NaN when it is not a number. */
+const typedAmount = (text: string): number => Number(text.replace(",", "."));
+
+/** Added but left empty: ignored on save. */
+const isEmptyRow = (row: CustomPriceDraft): boolean => !row.categories.length && !row.price.trim();
+
+function customPriceError(row: CustomPriceDraft): string {
+  if (isEmptyRow(row)) {
+    return "";
+  }
+  if (!row.price.trim()) {
+    return "Indiquez un prix.";
+  }
+  if (!(typedAmount(row.price) >= 0)) {
+    return "Montant invalide.";
+  }
+  return row.categories.length ? "" : "Choisissez au moins une catégorie.";
+}
+
+export interface DraftErrors extends Partial<Record<Exclude<keyof CompetitionDraft, "customPrices">, string>> {
+  /** One text per row, "" for a valid one; missing when they all are. */
+  customPrices?: string[];
+}
+
+export function draftErrors(draft: CompetitionDraft): DraftErrors {
+  const errors: DraftErrors = {};
   if (!draft.nom.trim()) {
     errors.nom = "Le nom de l'épreuve est obligatoire.";
   }
-  if (draft.prix.trim() && !(Number(draft.prix.replace(",", ".")) >= 0)) {
+  if (draft.prix.trim() && !(typedAmount(draft.prix) >= 0)) {
     errors.prix = "Montant invalide.";
+  }
+  const customPriceErrors = draft.customPrices.map(customPriceError);
+  if (customPriceErrors.some(Boolean)) {
+    errors.customPrices = customPriceErrors;
   }
   if (draft.date_fin && !draft.date_competition) {
     errors.date_fin = "Indiquez d'abord la date de début.";
@@ -474,7 +508,10 @@ export function draftBody(draft: CompetitionDraft): Schemas["CompetitionCreate"]
     deadline: draft.deadline === defaultDeadline(start) ? "" : draft.deadline,
     lieu: draft.lieu.trim(),
     type: draft.type,
-    prix: Number(draft.prix.replace(",", ".")) || 0,
+    prix: typedAmount(draft.prix) || 0,
+    prix_categories: Object.fromEntries(
+      draft.customPrices.flatMap((row) => row.categories.map((category) => [category, typedAmount(row.price)])),
+    ),
     url_resultats: draft.url_resultats.trim(),
     whatsapp_link: draft.whatsapp_link.trim(),
     coach_ids: draft.coach_ids,
@@ -487,6 +524,49 @@ export function coachChoices(coaches: readonly Coach[], selected: readonly numbe
   const first = selected.map((id) => byId.get(id)).filter((c): c is Coach => !!c);
   const others = coaches.filter((c) => !selected.includes(c.id)).sort((a, b) => (a.nom ?? "").localeCompare(b.nom ?? "", "fr"));
   return [...first, ...others];
+}
+
+export type CompetitionJudge = Schemas["CompetitionJudge"];
+
+/** Judge qualifications a discipline asks for (plans/competition-judges.md F3); null: any judge (Vitesse, Escalade, none). */
+const DISCIPLINE_JUDGES: Record<string, readonly Discipline[]> = {
+  Bloc: ["bloc"],
+  Difficulté: ["difficulte"],
+  Combiné: ["bloc", "difficulte"],
+};
+
+export interface JudgeChoice {
+  id: number;
+  label: string;
+  /** Why an assigned judge would no longer be offered: never unticked automatically (F5). */
+  warning: "" | "⚠️ plus qualifié" | "supprimé";
+}
+
+const judgeLabel = (judge: Judge): string =>
+  judge.type === "PARENT" ? `${personName(judge)} (parent de ${judge.child_name})` : personName(judge);
+
+/** The judges offered on the form: the competition's own first (a deleted one by their copy), then the others qualified in its
+    discipline (any level, not expired, F4), by name as the server sorts them. `judges` null: the list is not loaded (yet, or
+    offline), so the competition's own are shown by their copy, without a warning. */
+export function judgeChoices(judges: readonly Judge[] | null, assigned: readonly CompetitionJudge[], discipline: string): JudgeChoice[] {
+  if (!judges) {
+    return assigned.map((copy) => ({ id: copy.judge_id, label: personName(copy), warning: "" }));
+  }
+  const wanted = DISCIPLINE_JUDGES[discipline];
+  const qualified = (judge: Judge) => !wanted || judge.qualifications.some((q) => !q.expired && wanted.includes(q.discipline));
+  const byId = new Map(judges.map((judge) => [judge.id, judge]));
+  const own = assigned.map((copy): JudgeChoice => {
+    const judge = byId.get(copy.judge_id);
+    if (!judge) {
+      return { id: copy.judge_id, label: personName(copy), warning: "supprimé" };
+    }
+    return { id: judge.id, label: judgeLabel(judge), warning: qualified(judge) ? "" : "⚠️ plus qualifié" };
+  });
+  const assignedIds = new Set(assigned.map((copy) => copy.judge_id));
+  const others = judges
+    .filter((judge) => !assignedIds.has(judge.id) && qualified(judge))
+    .map((judge): JudgeChoice => ({ id: judge.id, label: judgeLabel(judge), warning: "" }));
+  return [...own, ...others];
 }
 
 /** The competitions a coach follows. */

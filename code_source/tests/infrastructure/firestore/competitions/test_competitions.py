@@ -1,5 +1,7 @@
 """Competition documents on an in-memory Firestore: CRUD, coach ids."""
 
+from unittest.mock import patch
+
 from domain.competitions.models import Competition
 from infrastructure.firestore.competitions import coaches, competitions
 from support.fake_firestore import FirestoreRepoTestCase
@@ -31,6 +33,16 @@ class TestCompetitionsCrud(FirestoreRepoTestCase):
         self.assertTrue(competitions.delete_competition(comp_id))
         self.assertEqual(competitions.list_competitions(), [])
         self.assertFalse(competitions.delete_competition(comp_id))
+
+    def test_create_in_the_same_millisecond_keeps_both(self):
+        """Ids are millisecond timestamps: a second creation drawing the same id takes the next one instead of
+        overwriting the first (parallel e2e workers lost a competition that way)."""
+        with patch("infrastructure.firestore.competitions.documents.new_id", return_value=1000):
+            first = competitions.save_competition(Competition(nom="Première"))
+            second = competitions.save_competition(Competition(nom="Seconde"))
+        self.assertEqual((first, second), (1000, 1001))
+        self.assertEqual(competitions.get_competition(first).nom, "Première")
+        self.assertEqual(competitions.get_competition(second).nom, "Seconde")
 
     def test_coach_fields_roundtrip(self):
         ids = [1, 2, 3, 4]  # fixed ids: _new_id() repeats within a millisecond (A30)

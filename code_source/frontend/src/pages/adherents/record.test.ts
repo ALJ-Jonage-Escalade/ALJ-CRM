@@ -50,9 +50,9 @@ describe("record", () => {
     expect(rows.map((r) => `${r.label}=${r.value}`)).toEqual(["Sexe=Femme", "Catégorie FFME=U15"]);
   });
 
-  it("shows the FFME passports with their colours", () => {
+  it("shows the FFME passports as coloured circles, the text when it names no colour", () => {
     const passports = (raw: string) => recordRows(member({ raw_passports: raw })).find((r) => r.label === "Passeports FFME")?.value;
-    expect(passports("Passeport Blanc, Passeport Jaune")).toBe("⚪🟡 Passeport Blanc, Passeport Jaune");
+    expect(passports("Passeport Blanc, Passeport Jaune")).toBe("⚪🟡");
     expect(passports("Passeport Ouvert")).toBe("Passeport Ouvert");
   });
 

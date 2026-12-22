@@ -19,7 +19,6 @@ describe("AthleteContactDialog", () => {
     categorie: "U17",
     sex: "H",
     selectionne: true,
-    present: false,
     statut_paiement: "paye",
     montant_paye: 15,
     commande_helloasso: "",
@@ -29,7 +28,7 @@ describe("AthleteContactDialog", () => {
     phone: "06 00 11 22 33",
     email: "lucas@test.fr",
     emergency: [],
-    queued: { selectionne: false, present: false },
+    queued: false,
     contacts: [
       {
         role: "athlete",

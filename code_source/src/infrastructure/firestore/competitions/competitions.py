@@ -99,9 +99,9 @@ def save_competition(comp: Competition, extra: dict[str, Any] | None = None) -> 
 
     `extra`: fields outside the domain model, stored as given (pass-through fields
     of the bureau page, see documentations/plan_api_only_front.md appendix B)."""
-    existing = documents.load_comp_doc(comp.id) if comp.id else None
     if comp.id is None:
-        comp.id = documents.new_id()
+        return _create_competition(comp, extra)
+    existing = documents.load_comp_doc(comp.id)
     doc = documents.build_comp_doc(existing, comp)
     doc.update(extra or {})
     if existing:
@@ -109,6 +109,18 @@ def save_competition(comp: Competition, extra: dict[str, Any] | None = None) -> 
     else:
         FirestoreClient.upsert_document(documents.COLLECTION_COMPETITIONS, str(comp.id), doc)
     return comp.id
+
+
+def _create_competition(comp: Competition, extra: dict[str, Any] | None) -> int:
+    """New competition under a fresh id, never written over an existing one: ids are millisecond timestamps, so two
+    creations in the same millisecond (two coaches, parallel e2e workers) draw the same; the next id is tried."""
+    comp.id = documents.new_id()
+    while True:
+        doc = documents.build_comp_doc(None, comp)
+        doc.update(extra or {})
+        if FirestoreClient.create_document(documents.COLLECTION_COMPETITIONS, str(comp.id), doc):
+            return comp.id
+        comp.id += 1
 
 
 def _info_fields(doc: dict[str, Any]) -> dict[str, Any]:
@@ -136,6 +148,21 @@ def update_competition(competition_id: int, change: Callable[[Competition], obje
                                       _info_fields(doc), expected_update_time=existing.get("_update_time"))
         return True
     return documents.with_retries(f"Épreuve #{competition_id}", attempt)
+
+
+def update_judges(competition_id: int,
+                  change: Callable[[list[documents.CompetitionJudge]], list[documents.CompetitionJudge]]) -> dict[str, Any] | None:
+    """Replaces the judges of the competition by `change(current judges)`, on the version read (optimistic lock,
+    replayed on conflict). Returns the document written, None when the competition does not exist."""
+    def attempt() -> dict[str, Any] | None:
+        existing = documents.load_comp_doc(competition_id)
+        if not existing:
+            return None
+        patch = {"judges": change(list(existing.get("judges") or [])), "updated_at": documents.now_iso()}
+        FirestoreClient.update_fields(documents.COLLECTION_COMPETITIONS, existing.get("_doc_id") or str(competition_id), patch,
+                                      expected_update_time=existing.get("_update_time"))
+        return {**existing, **patch}
+    return documents.with_retries(f"Juges de l'épreuve #{competition_id}", attempt)
 
 
 def delete_competition(competition_id: int) -> bool:

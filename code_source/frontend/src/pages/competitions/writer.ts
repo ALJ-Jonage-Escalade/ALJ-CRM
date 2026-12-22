@@ -1,13 +1,12 @@
 /* Changes of the competitions screen, provided by the page to its panes: every change goes through the API (the server
-   checks roles, validation and concurrent changes). Without network only « Participe » and « Présent » can change (the
-   outbox, outbox.ts); every other change is refused at once. The competition a write answers is shown at once, then
-   the data is reloaded: others' changes come with it. */
+   checks roles, validation and concurrent changes). Without network only « Participe » can change
+   (the outbox, outbox.ts); every other change is refused at once. The competition a write answers is shown at once,
+   then the data is reloaded: others' changes come with it. */
 import { ref, type InjectionKey, type Ref } from "vue";
 import { ApiError, errorText } from "../../lib/client";
 import type { Competition } from "./competitions";
 
-export const OFFLINE_MESSAGE =
-  "📴 Hors ligne : seules les cases « Participe » et « Présent » d'un compétiteur inscrit peuvent être modifiées.";
+export const OFFLINE_MESSAGE = "📴 Hors ligne : seule la case « Participe » d'un compétiteur inscrit peut être modifiée.";
 export const WRITE_NOT_SENT_MESSAGE = "📴 Réseau indisponible : modification non enregistrée.";
 
 export interface RunOptions<T> {
@@ -85,3 +84,29 @@ export function createWriter(deps: WriterDeps): Writer {
 }
 
 export const WRITER_KEY: InjectionKey<Writer> = Symbol("competition-writer");
+
+export const JUDGES_NOT_SAVED_MESSAGE = "⚠️ Compétition enregistrée, mais pas ses juges : modifiez-la pour les enregistrer de nouveau.";
+
+/** Saves the competition, then its judges when they changed (setJudges null otherwise): a route of their own, since the
+    server copies them from the judges list (plans/competition-judges.md F6). The saved competition, even when its judges
+    were refused (said by a toast): saving the form again would create a second competition. */
+export async function saveWithJudges(
+  writer: Writer,
+  save: () => Promise<Competition>,
+  setJudges: ((competitionId: number) => Promise<Competition>) | null,
+  done: string,
+): Promise<Competition | undefined> {
+  const saved = await writer.run(save, { competition: competitionItself, done: setJudges ? undefined : done });
+  if (!saved || !setJudges) {
+    return saved;
+  }
+  const judged = await writer.run(() => setJudges(saved.id), {
+    competition: competitionItself,
+    done,
+    refused: (error) => {
+      writer.toast(`${JUDGES_NOT_SAVED_MESSAGE} (${error.message})`, 12000);
+      return true;
+    },
+  });
+  return judged ?? saved;
+}

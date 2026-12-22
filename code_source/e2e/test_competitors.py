@@ -1,5 +1,5 @@
 """Competitions screen, coaches and admins: the competitors of a competition. Counters and filters, « Participe »,
-withdrawal of a competitor who paid (money carried over or lost), manual payment, check-in, removal, adding members
+withdrawal of a competitor who paid (money carried over or lost), manual payment, removal, adding members
 (frontend/src/pages/competitions/detail/CompetitionDetail.vue, plan phase 11)."""
 import datetime
 
@@ -151,7 +151,7 @@ def test_load_competition_group(page, test_data):
 
 
 # ---------------------------------------------------------------------------
-# Competitors workflow on desktop: manual payment, withdrawal (credit kept or lost), check-in, removal
+# Competitors workflow on desktop: manual payment, withdrawal (credit kept or lost), removal
 # ---------------------------------------------------------------------------
 @pytest.fixture
 def workflow(test_data, members):
@@ -178,7 +178,7 @@ def test_manual_payment(page, test_data, workflow):
     page.get_by_test_id("payment-amount").fill("12,5")
     page.get_by_test_id("payment-ok").click()
     expect(toast(page)).to_contain_text("Paiement manuel de 12.5 € enregistré")
-    expect(card.get_by_test_id("payment-badge")).to_have_text("Payé (12.5 €)")
+    expect(card.get_by_test_id("payment-badge")).to_have_text("Payé (12,50 € sur 12 €)")  # not the price: flagged
     _assert_stored(test_data, workflow, workflow["unpaid"], statut_paiement="paye", montant_paye=12.5, commande_helloasso="Règlement manuel")
 
 

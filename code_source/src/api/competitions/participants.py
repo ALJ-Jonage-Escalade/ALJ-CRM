@@ -34,7 +34,7 @@ def update_participant(competition_id: int, adherent_id: int, body: ParticipantU
     coach whether the money is lost or carried over (cancel route). With `unchanged_since`
     (offline queue): 409 `changed` or `competition_closed`, see the service."""
     return Service.update_participant(competition_id, adherent_id, selectionne=body.selectionne,
-                                      present=body.present, unchanged_since=body.unchanged_since)
+                                      unchanged_since=body.unchanged_since)
 
 
 @router.post("/participants/{adherent_id}/manual-payment", response_model=None, responses=document_responses(Competition, 404, *STORAGE_ERRORS))

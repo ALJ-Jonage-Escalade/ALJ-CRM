@@ -6,7 +6,7 @@ older documents may miss have a default, and the stored fields not listed here (
 
 from __future__ import annotations
 
-from typing import List, Literal, Optional, Union
+from typing import Dict, List, Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -33,12 +33,19 @@ class CompetitionParticipant(BaseModel):
     urgence_nom: str = Field("", description="Emergency contact copied when the member was added")
     urgence_tel: str = ""
     email: str = Field("", description="Copied when the member was added")
-    present: bool = Field(False, description="Checked in on the day of the competition")
     classement: str = ""
     total_categorie: Union[int, str] = 0
     resultat_ffme: str = ""
     sex: Optional[Sex] = Field(None, description="Read from the member (adherents directory), None when not given")
     updated_at: str = Field("", description="Sent back as unchanged_since by a change queued offline")
+
+
+class CompetitionJudge(BaseModel):
+    """A judge of a competition: a copy made when they were assigned, kept when the judge is deleted."""
+    judge_id: int
+    type: Literal["MEMBER", "PARENT"]
+    last_name: str
+    first_name: str
 
 
 class Competition(BaseModel):
@@ -51,7 +58,8 @@ class Competition(BaseModel):
     date_competition: str = Field("", description="YYYY-MM-DD, empty when not dated")
     date_fin: str = ""
     deadline: str = Field("", description="YYYY-MM-DD, registration deadline (defaults to 1 week before date_competition)")
-    prix: float = 0.0
+    prix: float = Field(0.0, description="Price in euros of the categories without one of their own")
+    prix_categories: Dict[Category, float] = Field(default_factory=dict, description="Price in euros of some categories, instead of prix")
     statut: str = Field("en_preparation", description="en_preparation, en_cours or close (archived)")
     whatsapp_link: str = ""
     url_resultats: str = ""
@@ -61,6 +69,7 @@ class Competition(BaseModel):
     type: Optional[str] = None
     coach_ids: List[int] = Field(default_factory=list)
     coaches: List[str] = Field(default_factory=list, description="Names of coach_ids, from the coaches collection")
+    judges: List[CompetitionJudge] = Field(default_factory=list, description="Copies made when assigned (PUT …/judges)")
     participants: List[CompetitionParticipant] = Field(default_factory=list)
 
 

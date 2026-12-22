@@ -1096,6 +1096,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/judges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Judges
+         * @description Every judge, with the competitions they are assigned to. 503 when the competitions cannot be read.
+         */
+        get: operations["list_judges_api_judges_get"];
+        put?: never;
+        /** Add Judge */
+        post: operations["add_judge_api_judges_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/judges/child-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Child Suggestions
+         * @description Members who may be a child of a judge and are neither linked nor dismissed. Admins only, unlike the list of judges.
+         */
+        get: operations["list_child_suggestions_api_judges_child_suggestions_get"];
+        put?: never;
+        /**
+         * Suggest Parent Children
+         * @description Members who may be a child of a parent being added. Reads only: POST keeps the personal details out of the URL.
+         */
+        post: operations["suggest_parent_children_api_judges_child_suggestions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/judges/{judge_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Judge */
+        delete: operations["remove_judge_api_judges__judge_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit Parent Judge
+         * @description Replaces every detail of a parent judge. 404 for a member judge: only their diplomas are edited here.
+         */
+        patch: operations["edit_parent_judge_api_judges__judge_id__patch"];
+        trace?: never;
+    };
+    "/api/judges/{judge_id}/diplomas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Member Diplomas
+         * @description Replaces the judge diplomas of a member, until the next FFME import. 404 for a parent judge.
+         */
+        put: operations["set_member_diplomas_api_judges__judge_id__diplomas_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/judges/{judge_id}/children/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Judge Child
+         * @description Links a member as a child of the judge, or dismisses them. 409 to dismiss the reference child of a parent judge.
+         */
+        put: operations["set_judge_child_api_judges__judge_id__children__user_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/competitions/{competition_id}/judges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Competition Judges
+         * @description Replaces the judges of the competition (a copy of each is kept, plans/competition-judges.md).
+         */
+        put: operations["set_competition_judges_api_competitions__competition_id__judges_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/keys": {
         parameters: {
             query?: never;
@@ -1989,6 +2115,66 @@ export interface components {
          * @enum {string}
          */
         Category: "U11" | "U13" | "U15" | "U17" | "U19" | "SENIOR" | "VETERAN_1" | "VETERAN_2";
+        /** ChildStatusIn */
+        ChildStatusIn: {
+            /**
+             * Status
+             * @description dismissed: not their child, or not linked any more
+             * @enum {string}
+             */
+            status: "linked" | "dismissed";
+        };
+        /** ChildSuggestions */
+        ChildSuggestions: {
+            /**
+             * Judges
+             * @description Only the judges with at least one suggestion
+             */
+            judges: components["schemas"]["JudgeSuggestions"][];
+        };
+        /**
+         * ChildrenCompetition
+         * @description A competition at least one child of the judge is selected for.
+         */
+        ChildrenCompetition: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Date
+             * @description First day, YYYY-MM-DD; "" when not dated
+             */
+            date: string;
+            /**
+             * Discipline
+             * @description "" when not given
+             */
+            discipline: string;
+            /**
+             * Children
+             * @description First names of the children selected
+             */
+            children: string[];
+            /**
+             * Judged
+             * @description Whether this judge is assigned to it
+             */
+            judged: boolean;
+        };
+        /** ChildrenSeason */
+        ChildrenSeason: {
+            /**
+             * Season
+             * @description AAAA-AAAA, September to August
+             */
+            season: string;
+            /**
+             * Competitions
+             * @description Most recent first
+             */
+            competitions: components["schemas"]["ChildrenCompetition"][];
+        };
         /** CloudDbStatus */
         CloudDbStatus: {
             /**
@@ -2078,9 +2264,17 @@ export interface components {
             deadline?: string;
             /**
              * Prix
+             * @description Price in euros of the categories without one of their own
              * @default 0
              */
             prix?: number;
+            /**
+             * Prix Categories
+             * @description Price in euros of some categories, instead of prix
+             */
+            prix_categories?: {
+                [key: string]: number;
+            };
             /**
              * Statut
              * @description en_preparation, en_cours or close (archived)
@@ -2113,6 +2307,11 @@ export interface components {
              * @description Names of coach_ids, from the coaches collection
              */
             coaches?: string[];
+            /**
+             * Judges
+             * @description Copies made when assigned (PUT …/judges)
+             */
+            judges?: components["schemas"]["CompetitionJudge"][];
             /** Participants */
             participants?: components["schemas"]["CompetitionParticipant"][];
         } & {
@@ -2147,6 +2346,10 @@ export interface components {
              * @default 0
              */
             prix?: number;
+            /** Prix Categories */
+            prix_categories?: {
+                [key: string]: number;
+            };
             /**
              * Statut
              * @default en_preparation
@@ -2195,6 +2398,28 @@ export interface components {
             lieu?: string | null;
             /** Type */
             type?: string | null;
+        };
+        /**
+         * CompetitionJudge
+         * @description A judge of a competition: a copy made when they were assigned, kept when the judge is deleted.
+         */
+        CompetitionJudge: {
+            /** Judge Id */
+            judge_id: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "MEMBER" | "PARENT";
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+        };
+        /** CompetitionJudgesIn */
+        CompetitionJudgesIn: {
+            /** Judge Ids */
+            judge_ids: number[];
         };
         /**
          * CompetitionMember
@@ -2340,12 +2565,6 @@ export interface components {
              */
             email?: string;
             /**
-             * Present
-             * @description Checked in on the day of the competition
-             * @default false
-             */
-            present?: boolean;
-            /**
              * Classement
              * @default
              */
@@ -2388,6 +2607,13 @@ export interface components {
             deadline?: string | null;
             /** Prix */
             prix?: number | null;
+            /**
+             * Prix Categories
+             * @description Replaces all the category prices; {} removes them
+             */
+            prix_categories?: {
+                [key: string]: number;
+            } | null;
             /** Statut */
             statut?: string | null;
             /** Coach Ids */
@@ -3610,6 +3836,190 @@ export interface components {
             linked: boolean;
         };
         /**
+         * Judge
+         * @description A member judge: name, contact details, licence and diplomas are the member's current ones. A parent judge has their
+         *     own, with the child's address. season: the one of the member's (or the child's) record, for the link to it.
+         */
+        Judge: {
+            /** Id */
+            id: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "MEMBER" | "PARENT";
+            /**
+             * User Id
+             * @description The judge, or the parent's child
+             */
+            user_id: number;
+            /**
+             * Child Name
+             * @description The parent's child, "" for a member
+             */
+            child_name: string;
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+            /** Email */
+            email: string;
+            /** Phone */
+            phone: string;
+            /** Licence */
+            licence: string;
+            /** Address */
+            address: string;
+            /** Season */
+            season: string;
+            /** Qualifications */
+            qualifications: components["schemas"]["JudgeQualification"][];
+            /**
+             * Season Competition Count
+             * @description Competitions of the season of today, upcoming and undated ones included
+             */
+            season_competition_count: number;
+            /**
+             * Last Competition Date
+             * @description Latest competition, upcoming ones included; null without any dated one
+             */
+            last_competition_date: string | null;
+            /**
+             * Competitions By Season
+             * @description Every competition, archived ones included; latest season first
+             */
+            competitions_by_season: components["schemas"]["JudgedSeason"][];
+            /**
+             * Children
+             * @description Children linked to the judge, by name
+             */
+            children: components["schemas"]["JudgeChild"][];
+            /**
+             * Shares Children With
+             * @description Names of the judges linked to one of the same children
+             */
+            shares_children_with: string[];
+            /**
+             * Season Children Competition Count
+             * @description Competitions of the season of today with at least one child selected, upcoming and undated ones included
+             */
+            season_children_competition_count: number;
+            /**
+             * Children Competitions By Season
+             * @description Every competition with at least one child selected; latest season first
+             */
+            children_competitions_by_season: components["schemas"]["ChildrenSeason"][];
+        };
+        /**
+         * JudgeChild
+         * @description A child linked to a judge.
+         */
+        JudgeChild: {
+            /** User Id */
+            user_id: number;
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+            /**
+             * Season
+             * @description Season of their record, for the link to it
+             */
+            season: string;
+            /**
+             * Is Reference
+             * @description Gives the address of a parent judge; always false for a member judge
+             */
+            is_reference: boolean;
+        };
+        /**
+         * JudgeDone
+         * @description A judge write with nothing else to return.
+         */
+        JudgeDone: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "success";
+        };
+        /** JudgeList */
+        JudgeList: {
+            /** Judges */
+            judges: components["schemas"]["Judge"][];
+        };
+        /**
+         * JudgeQualification
+         * @description The highest level held in a discipline.
+         */
+        JudgeQualification: {
+            /**
+             * Discipline
+             * @enum {string}
+             */
+            discipline: "bloc" | "difficulte";
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "local" | "N1" | "N2" | "N3";
+            /**
+             * Date
+             * @description Obtained or last renewed; null for a member: the FFME file drops the expired diplomas
+             */
+            date: string | null;
+            /**
+             * Expires On
+             * @description Last day of validity; null for a member
+             */
+            expires_on: string | null;
+            /** Expired */
+            expired: boolean;
+        };
+        /** JudgeSuggestions */
+        JudgeSuggestions: {
+            /**
+             * Children
+             * @description Strongest match first, then by name
+             */
+            children: components["schemas"]["SuggestedChild"][];
+            /** Judge Id */
+            judge_id: number;
+        };
+        /**
+         * JudgedCompetition
+         * @description A competition the judge is assigned to.
+         */
+        JudgedCompetition: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Date
+             * @description First day, YYYY-MM-DD; "" when not dated
+             */
+            date: string;
+            /**
+             * Discipline
+             * @description "" when not given
+             */
+            discipline: string;
+        };
+        /** JudgedSeason */
+        JudgedSeason: {
+            /**
+             * Season
+             * @description AAAA-AAAA, September to August
+             */
+            season: string;
+            /**
+             * Competitions
+             * @description Most recent first
+             */
+            competitions: components["schemas"]["JudgedCompetition"][];
+        };
+        /**
          * Key
          * @description A club key, its status, its current holder and, archived, when and why.
          */
@@ -4098,6 +4508,30 @@ export interface components {
             order_ref: string;
             /** Season */
             season: string;
+        };
+        /**
+         * MemberDiplomasIn
+         * @description The judge diplomas of a member, typed while the FFME file does not have them: its next import replaces them.
+         */
+        MemberDiplomasIn: {
+            /**
+             * Qualifications
+             * @description The highest level of each discipline
+             */
+            qualifications: components["schemas"]["QualificationIn"][];
+        };
+        /**
+         * MemberJudgeIn
+         * @description A member who becomes a judge.
+         */
+        MemberJudgeIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "MEMBER";
+            /** User Id */
+            user_id: number;
         };
         /**
          * MemberKey
@@ -4592,6 +5026,119 @@ export interface components {
              */
             commentaires_correctif?: string;
         };
+        /**
+         * ParentFields
+         * @description What is typed for a parent judge.
+         */
+        ParentFields: {
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+            /**
+             * Email
+             * @description "" when not given
+             */
+            email: string;
+            /**
+             * Phone
+             * @description "" when not given
+             */
+            phone: string;
+            /**
+             * Licence
+             * @description "" when not given
+             */
+            licence: string;
+            /**
+             * Qualifications
+             * @description The highest level of each discipline
+             */
+            qualifications: components["schemas"]["ParentQualificationIn"][];
+        };
+        /**
+         * ParentIdentityIn
+         * @description A parent being added, "" for what is not typed yet. In a body, never in the URL: personal details.
+         */
+        ParentIdentityIn: {
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+            /** Phone */
+            phone: string;
+            /** Email */
+            email: string;
+        };
+        /**
+         * ParentJudgeIn
+         * @description The parent of a member (user_id: the child), who has no record of their own.
+         */
+        ParentJudgeIn: {
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+            /**
+             * Email
+             * @description "" when not given
+             */
+            email: string;
+            /**
+             * Phone
+             * @description "" when not given
+             */
+            phone: string;
+            /**
+             * Licence
+             * @description "" when not given
+             */
+            licence: string;
+            /**
+             * Qualifications
+             * @description The highest level of each discipline
+             */
+            qualifications: components["schemas"]["ParentQualificationIn"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "PARENT";
+            /** User Id */
+            user_id: number;
+            /**
+             * Other Child Ids
+             * @description Their other children, linked with the judge
+             */
+            other_child_ids?: number[];
+        };
+        /** ParentQualificationIn */
+        ParentQualificationIn: {
+            /**
+             * Discipline
+             * @enum {string}
+             */
+            discipline: "bloc" | "difficulte";
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "local" | "N1" | "N2" | "N3";
+            /**
+             * Date
+             * Format: date
+             * @description Diploma obtained, or last renewed by continuing training
+             */
+            date: string;
+        };
+        /** ParentSuggestions */
+        ParentSuggestions: {
+            /**
+             * Children
+             * @description Strongest match first, then by name
+             */
+            children: components["schemas"]["SuggestedChild"][];
+        };
         /** ParticipantAdd */
         ParticipantAdd: {
             /** Adherent Id */
@@ -4612,9 +5159,7 @@ export interface components {
         /** ParticipantUpdate */
         ParticipantUpdate: {
             /** Selectionne */
-            selectionne?: boolean | null;
-            /** Present */
-            present?: boolean | null;
+            selectionne: boolean;
             /** Unchanged Since */
             unchanged_since?: string | null;
         };
@@ -4850,6 +5395,19 @@ export interface components {
              */
             same_sheet?: boolean;
         };
+        /** QualificationIn */
+        QualificationIn: {
+            /**
+             * Discipline
+             * @enum {string}
+             */
+            discipline: "bloc" | "difficulte";
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "local" | "N1" | "N2" | "N3";
+        };
         /**
          * RecentEmailLog
          * @description The latest sends of the whole app, newest first (Communications › Historique des envois).
@@ -4982,6 +5540,29 @@ export interface components {
          * @enum {string}
          */
         Sex: "F" | "H";
+        /**
+         * SuggestedChild
+         * @description A member who may be a child of the judge.
+         */
+        SuggestedChild: {
+            /** User Id */
+            user_id: number;
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+            /**
+             * Season
+             * @description Season of their record, for the link to it
+             */
+            season: string;
+            /**
+             * Match
+             * @description What the judge has in common with an emergency contact or a payer of the member, the strongest one: phone and email are strong matches, name a weak one
+             * @enum {string}
+             */
+            match: "phone" | "email" | "name";
+        };
         /** SyncCounters */
         SyncCounters: {
             /** Pulled */
@@ -8229,6 +8810,401 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_judges_api_judges_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeList"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+        };
+    };
+    add_judge_api_judges_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberJudgeIn"] | components["schemas"]["ParentJudgeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeDone"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_child_suggestions_api_judges_child_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildSuggestions"];
+                };
+            };
+        };
+    };
+    suggest_parent_children_api_judges_child_suggestions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParentIdentityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParentSuggestions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_judge_api_judges__judge_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                judge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeDone"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_parent_judge_api_judges__judge_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                judge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParentFields"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeDone"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_member_diplomas_api_judges__judge_id__diplomas_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                judge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberDiplomasIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeDone"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_judge_child_api_judges__judge_id__children__user_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                judge_id: number;
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChildStatusIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeDone"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_competition_judges_api_competitions__competition_id__judges_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompetitionJudgesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Competition"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
                 };
             };
         };

@@ -2,6 +2,7 @@
    all of them, and the outbox of the changes made offline. */
 import type { ComputedRef, InjectionKey } from "vue";
 import type { SyncedResource } from "../../composables/syncedResource";
+import type { Judge } from "../adherents/judges";
 import type { Coach, Competition, CompetitorContact, MemberSlot } from "./competitions";
 import type { HelloAssoItem } from "./helloasso/helloasso";
 import type { Outbox } from "./outbox";
@@ -13,6 +14,8 @@ export interface CompetitionsContext {
   competitors: SyncedResource<CompetitorContact[]>;
   members: SyncedResource<MemberSlot[]>;
   coaches: SyncedResource<Coach[]>;
+  /** The club's judges (Adhérents › Juges), offered on the competition form; coaches and admins, online only. */
+  judges: SyncedResource<Judge[]>;
   /** HelloAsso items, loaded while the HelloAsso sub-page is open. */
   items: SyncedResource<HelloAssoItem[]>;
   /** Coaches and admins; offline, a device that keeps the contacts (a coach's). */

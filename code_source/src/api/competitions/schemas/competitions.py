@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import re
-from typing import List, Optional
+from typing import Annotated, Dict, List, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
 from api.request_body import RequestBody
 from domain.competitions.models import STATUTS_COMPETITION, CompetitionStatus
+from domain.members.ffme_category import Category
+
+CategoryPrices = Dict[Category, Annotated[float, Field(ge=0)]]
 
 _ISO_DATE = re.compile(r"^(\d{4}-\d{2}-\d{2})?$")
 
@@ -37,6 +40,7 @@ class CompetitionCreate(RequestBody):
     date_fin: str = ""
     deadline: str = ""
     prix: float = Field(0.0, ge=0)
+    prix_categories: CategoryPrices = Field(default_factory=dict)
     statut: str = CompetitionStatus.EN_PREPARATION
     coach_ids: List[int] = Field(default_factory=list)
     url_resultats: str = ""  # MyCompet results page, also found by the fetch-results route
@@ -58,6 +62,7 @@ class CompetitionUpdate(RequestBody):
     date_fin: Optional[str] = None
     deadline: Optional[str] = None
     prix: Optional[float] = Field(None, ge=0)
+    prix_categories: Optional[CategoryPrices] = Field(None, description="Replaces all the category prices; {} removes them")
     statut: Optional[str] = None
     coach_ids: Optional[List[int]] = None
     url_resultats: Optional[str] = None

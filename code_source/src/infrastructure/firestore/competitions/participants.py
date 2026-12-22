@@ -39,18 +39,18 @@ class ParticipantChanged(Exception):
 RowGuard = Callable[[ParticipantRow], bool]
 
 
-def unchanged_since_guard(field: str, value: bool, seen_updated_at: str | None) -> RowGuard | None:
-    """Guard of a flag change sent with the row's `updated_at` the client saw. Flag already at
-    `value`: nothing to write (so a replayed request is harmless). Otherwise the row must not
+def unchanged_since_guard(selectionne: bool, seen_updated_at: str | None) -> RowGuard | None:
+    """Guard of a selection change sent with the row's `updated_at` the client saw. Already at
+    `selectionne`: nothing to write (so a replayed request is harmless). Otherwise the row must not
     have changed since: ParticipantChanged. None (no guard) when `seen_updated_at` is None."""
     if seen_updated_at is None:
         return None
 
     def guard(participant: ParticipantRow) -> bool:
-        if bool(participant.get(field)) == bool(value):
+        if bool(participant.get("selectionne")) == selectionne:
             return False
         if str(participant.get("updated_at") or "") != seen_updated_at:
-            raise ParticipantChanged(field)
+            raise ParticipantChanged("selectionne")
         return True
     return guard
 
@@ -239,18 +239,9 @@ def set_selection_doc(competition_id: int, adherent_id: int, selectionne: bool,
         new_status = payment_status_after_toggle(participant.get("statut_paiement"), selectionne)
         if new_status:
             participant["statut_paiement"] = new_status
-    guard = unchanged_since_guard("selectionne", selectionne, unchanged_since)
+    guard = unchanged_since_guard(selectionne, unchanged_since)
     return update_participant(competition_id, adherent_id, change,
                               add_missing=selectionne if guard is None else None, guard=guard)
-
-
-def set_present_doc(competition_id: int, adherent_id: int, present: bool,
-                    unchanged_since: str | None = None) -> dict[str, Any] | None:
-    """Attendance flag (pass-through field of the bureau page, appendix B of the plan).
-    `unchanged_since`: see unchanged_since_guard."""
-    return update_participant(competition_id, adherent_id,
-                              lambda participant: participant.update(present=bool(present)),
-                              guard=unchanged_since_guard("present", present, unchanged_since))
 
 
 def record_manual_payment_doc(competition_id: int, adherent_id: int, montant: float) -> dict[str, Any] | None:

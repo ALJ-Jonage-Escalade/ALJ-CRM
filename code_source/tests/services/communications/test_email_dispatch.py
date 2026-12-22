@@ -8,7 +8,7 @@ from unittest.mock import patch
 from domain.errors import InvalidRequest, UpstreamUnavailable
 from infrastructure.mail.sender import MailError
 from services.communications import email_log
-from services.communications.email_dispatch import EmailDispatchService, OutgoingEmail, render_email
+from services.communications.email_dispatch import EmailDispatchService, OutgoingEmail, competition_values, render_email
 from api.communications.email import get_email_templates, get_email_status
 from infrastructure.sqlite.connection import _COMPETITION_EMAIL_TEMPLATES
 
@@ -49,23 +49,17 @@ class TestEmailDispatchService(unittest.TestCase):
         self.assertEqual(rendered["body_plain"], "Bonjour Léo\nFin")
         self.assertIn(">Bonjour Léo<br>Fin</div>", rendered["body_html"])
 
-    def test_get_competition_context_includes_whatsapp_link(self):
-        fake_doc = {
-            "id": 12, "nom": "Coupe Bugey", "id_ffme": "12345", "prix": 15.0,
-            "date_competition": "2026-10-03", "whatsapp_link": "https://chat.whatsapp.com/abc",
-        }
-        with patch("services.communications.email_dispatch.competitions.get_competition_doc", return_value=fake_doc):
-            ctx = EmailDispatchService.get_competition_context(12)
-            self.assertNotIn("whatapp_Id", ctx)
-            self.assertEqual(ctx["whatsapp_link"], "https://chat.whatsapp.com/abc")
-            self.assertEqual(ctx["name_competition"], "Coupe Bugey")
+    def test_competition_values(self):
+        doc = {"id": 12, "nom": "Coupe Bugey", "id_ffme": "12345", "prix": 15.0, "date_competition": "2026-10-03",
+               "whatsapp_link": " https://chat.whatsapp.com/abc "}
+        self.assertEqual(competition_values(doc, 1), {
+            "name_competition": "Coupe Bugey", "no_competition": "12345", "montant_competition": "15",
+            "date_competition": "03/10/2026", "competition_deadline": "26/09/2026", "whatsapp_link": "https://chat.whatsapp.com/abc",
+        })
 
-    def test_get_competition_context_gives_the_registration_deadline(self):
-        doc = {"id": 12, "nom": "Coupe Bugey", "date_competition": "2026-10-03"}
-        for deadline, expected in (("", "26/09/2026"), ("2026-09-20", "20/09/2026")):
-            with self.subTest(deadline=deadline), \
-                    patch("services.communications.email_dispatch.competitions.get_competition_doc", return_value={**doc, "deadline": deadline}):
-                self.assertEqual(EmailDispatchService.get_competition_context(12)["competition_deadline"], expected)
+    def test_competition_values_give_the_deadline_set_by_hand(self):
+        doc = {"id": 12, "nom": "Coupe Bugey", "date_competition": "2026-10-03", "deadline": "2026-09-20"}
+        self.assertEqual(competition_values(doc, None)["competition_deadline"], "20/09/2026")
 
     @patch("infrastructure.mail.sender.EmailSender.send_email")
     def test_dispatch_emails_success(self, mock_send):
@@ -85,9 +79,9 @@ class TestEmailDispatchService(unittest.TestCase):
         self.assertEqual(res["errors_count"], 0)
         self.assertEqual(mock_send.call_count, 2)
 
-    @patch("services.communications.email_dispatch.EmailDispatchService.get_competition_context", return_value={})
+    @patch("services.communications.email_dispatch.competitions.get_competition_doc", return_value=None)
     @patch("infrastructure.mail.sender.EmailSender.send_email")
-    def test_dispatch_records_one_log_entry(self, mock_send, _context):
+    def test_dispatch_records_one_log_entry(self, mock_send, _competition):
         """One send, one entry: each recipient with the address used and its own status, a partial failure included."""
         mock_send.side_effect = [None, MailError("550 mailbox unavailable")]
         recipients = [
@@ -191,10 +185,9 @@ class TestEmailDispatchInputs(unittest.TestCase):
         self.assertEqual(mock_send.call_args.kwargs["body"], "Ados 2026-2027 : 195,50 €")
 
     def test_shipped_competition_templates_leave_no_raw_token(self, mock_send):
-        competition = {"name_competition": "Coupe", "no_competition": "42", "date_competition": "15/11/2026",
-                       "montant_competition": "15", "whatsapp_link": ""}
+        competition = {"id": 7, "nom": "Coupe", "id_ffme": "42", "date_competition": "2026-11-15", "prix": 15.0, "whatsapp_link": ""}
         for _name, subject, body, *_sender in _COMPETITION_EMAIL_TEMPLATES:
-            with self.subTest(template=_name), patch.object(EmailDispatchService, "get_competition_context", return_value=competition):
+            with self.subTest(template=_name), patch(f"{DISPATCH}.competitions.get_competition_doc", return_value=competition):
                 EmailDispatchService.dispatch_emails(OutgoingEmail(subject=subject, body=body, add_signature=False),
                     competition_id=7, recipients=[{"first_name": "alice", "email": "a@example.com"}])
                 sent = mock_send.call_args.kwargs
@@ -213,9 +206,56 @@ class TestEmailDispatchInputs(unittest.TestCase):
                 recipients=[{"email": "sans-arobase"}])
         mock_send.assert_not_called()
 
-    def test_unknown_competition_gives_no_variables(self, _send):
+    def test_unknown_competition_gives_no_variables(self, mock_send):
         with patch(f"{DISPATCH}.competitions.get_competition_doc", return_value=None):
-            self.assertEqual(EmailDispatchService.get_competition_context(99), {})
+            EmailDispatchService.dispatch_emails(OutgoingEmail(subject="Info", body="[{name_competition}]", add_signature=False),
+                competition_id=99, recipients=[{"email": "a@example.com"}])
+        self.assertEqual(mock_send.call_args.kwargs["body"], "[]")
+
+
+@patch("infrastructure.mail.sender.EmailSender.send_email")
+class TestCompetitorPrice(unittest.TestCase):
+    """{montant_competition} is the price of each recipient's category, read from the stored competition."""
+
+    COMPETITION = {
+        "id": 7, "nom": "Coupe", "date_competition": "2026-10-03", "prix": 15.0, "prix_categories": {"SENIOR": 25.5},
+        "participants": [{"adherent_id": 1, "categorie": "SENIOR"}, {"adherent_id": 2, "categorie": "U13"},
+                         {"adherent_id": 3, "categorie": ""}],
+    }
+
+    def sent_amounts(self, mock_send, recipients, competition=COMPETITION):
+        """{address: price written in the subject, the text and the HTML part} of one send."""
+        message = OutgoingEmail(subject="{montant_competition}", body="Prix : {montant_competition} €", add_signature=False)
+        with patch(f"{DISPATCH}.competitions.get_competition_doc", return_value=competition):
+            EmailDispatchService.dispatch_emails(message, recipients=recipients, competition_id=7)
+        amounts = {}
+        for call in mock_send.call_args_list:
+            sent = call.kwargs
+            self.assertEqual(sent["body"], f"Prix : {sent['subject']} €")
+            self.assertIn(sent["body"], sent["html_body"])
+            amounts[sent["to_email"]] = sent["subject"]
+        return amounts
+
+    def test_each_recipient_gets_the_price_of_their_category(self, mock_send):
+        recipients = [{"id": 1, "email": "senior@example.com"}, {"id": 2, "email": "u13@example.com"}]
+        self.assertEqual(self.sent_amounts(mock_send, recipients), {"senior@example.com": "25,50", "u13@example.com": "15"})
+
+    def test_default_price_without_a_category_or_out_of_the_list(self, mock_send):
+        recipients = [{"id": 3, "email": "no-category@example.com"}, {"id": 99, "email": "not-listed@example.com"},
+                      {"id": None, "email": "no-id@example.com"}]
+        competition = {**self.COMPETITION, "participants": [*self.COMPETITION["participants"],
+                                                            {"adherent_id": None, "categorie": "SENIOR"}]}
+        self.assertEqual(self.sent_amounts(mock_send, recipients, competition),
+                         {"no-category@example.com": "15", "not-listed@example.com": "15", "no-id@example.com": "15"})
+
+    def test_category_of_the_request_is_ignored(self, mock_send):
+        recipients = [{"id": 2, "email": "u13@example.com", "categorie": "SENIOR"}]
+        self.assertEqual(self.sent_amounts(mock_send, recipients), {"u13@example.com": "15"})
+
+    def test_single_price_competition(self, mock_send):
+        competition = {key: value for key, value in self.COMPETITION.items() if key != "prix_categories"}
+        recipients = [{"id": 1, "email": "senior@example.com"}, {"id": 2, "email": "u13@example.com"}]
+        self.assertEqual(self.sent_amounts(mock_send, recipients, competition), {"senior@example.com": "15", "u13@example.com": "15"})
 
 
 class TestKnownMemberEmails(unittest.TestCase):

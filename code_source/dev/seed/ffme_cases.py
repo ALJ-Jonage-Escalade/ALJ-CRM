@@ -138,12 +138,12 @@ def write_ffme_file(season: str, folder: str) -> List[str]:
     passports = take(lambda m: True)
     rows.append(_row(passports, Passeports="Passeport Blanc, Passeport Jaune"))
     diploma = take(lambda m: (m["birth_date"] or datetime.date.max).year < 2005)
-    rows.append(_row(diploma, Diplômes="Initiateur SAE, Juge de bloc"))
+    rows.append(_row(diploma, Diplômes="Initiateur SAE, Juge de bloc local"))
     health = take(lambda m: True)
     new_document = "QS" if health["health_document"] == "COMPETITION" else "COMPETITION"
     rows.append(_row(health, Passeports="Passeport Orange", **{HEALTH: new_document}))
     cases += [f"Licence : {_name(passports)} → passeports",
-              f"Licence : {_name(diploma)} → diplômes",
+              f"Licence : {_name(diploma)} → diplômes (ajouté à Adhérents › Juges une fois importé)",
               f"Licence : {_name(health)} → passeports, document de santé ✅ {health['health_document']} → {new_document}"]
 
     # Health document back to pending: written « ATTENTE », or an empty cell (read as ATTENTE)

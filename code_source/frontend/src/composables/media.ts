@@ -1,6 +1,6 @@
 /* Whether a CSS media query matches, kept up to date. For layouts that differ in their markup, not only their style
    (a table on wide screens, cards elsewhere): only one is rendered, so a test id is never found twice. False without
-   matchMedia (unit tests). */
+   matchMedia. */
 import { onScopeDispose, ref, type Ref } from "vue";
 
 /** Phone or computer layout: Tailwind's `md` as redefined in styles.css, 48rem wide, except a phone held sideways

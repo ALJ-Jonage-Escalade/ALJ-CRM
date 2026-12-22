@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /* Compétitions › Compétitions, the index route of the competitions page: the list (cards, table or calendar, archives
-   apart) and the open competition's participants (?id=…). Any role: read-only accounts too, without contacts nor changes. */
+   on demand) and the open competition's participants (?id=…). Any role: read-only accounts too, without contacts nor changes. */
 import { computed, inject, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import UiButton from "../../components/ui/UiButton.vue";
@@ -12,7 +12,7 @@ import { plural } from "../../lib/text";
 import { createCompetitionsApi } from "../../services/competitions";
 import CompetitionDetail from "./detail/CompetitionDetail.vue";
 import CompetitionForm from "./CompetitionForm.vue";
-import { participantRows, periodText, todayIso, type Competition } from "./competitions";
+import { isArchived, participantRows, periodText, todayIso, type Competition } from "./competitions";
 import { COMPETITIONS_KEY } from "./context";
 import CompetitionCalendar from "./list/CompetitionCalendar.vue";
 import CompetitionCards from "./list/CompetitionCards.vue";
@@ -20,9 +20,9 @@ import CompetitionFilters from "./list/CompetitionFilters.vue";
 import CompetitionTable from "./list/CompetitionTable.vue";
 import { useCompetitionFilters, type ViewMode } from "./list/filters";
 import ViewSwitcher from "./list/ViewSwitcher.vue";
-import { competitionItself, WRITER_KEY } from "./writer";
+import { saveWithJudges, WRITER_KEY } from "./writer";
 
-const { all, competitions, competitors, members, coaches, canWrite, contactsShown, online, outbox } = inject(COMPETITIONS_KEY)!;
+const { all, competitions, competitors, members, coaches, judges, canWrite, contactsShown, online, outbox } = inject(COMPETITIONS_KEY)!;
 const writer = inject(WRITER_KEY)!;
 const competitionsApi = createCompetitionsApi(inject(CLIENT_KEY)!);
 const route = useRoute();
@@ -33,6 +33,7 @@ const {
   search,
   when,
   selectedSeason,
+  showArchived,
   seasons,
   current,
   archived: archivedCompetitions,
@@ -76,7 +77,7 @@ const rows = computed(() =>
         selected.value,
         members.data.value ?? [],
         contactsShown.value ? (competitors.data.value ?? []) : [],
-        (id, flag) => outbox.pending(selected.value!.id, id, flag)?.value,
+        (id) => outbox.pending(selected.value!.id, id)?.value,
       )
     : [],
 );
@@ -108,15 +109,17 @@ function editFromTable(c: Competition): void {
   editingCompetition.value = c;
 }
 
-async function saveFromTable(body: Schemas["CompetitionCreate"]): Promise<void> {
+async function saveFromTable(body: Schemas["CompetitionCreate"], judgeIds: number[] | null): Promise<void> {
   if (!editingCompetition.value) {
     return;
   }
   const id = editingCompetition.value.id;
-  const ok = await writer.run(() => competitionsApi.update(id, body), {
-    competition: competitionItself,
-    done: "✅ Compétition mise à jour.",
-  });
+  const ok = await saveWithJudges(
+    writer,
+    () => competitionsApi.update(id, body),
+    judgeIds && ((competitionId) => competitionsApi.setJudges(competitionId, judgeIds)),
+    "✅ Compétition mise à jour.",
+  );
   if (ok) {
     editingCompetition.value = null;
   }
@@ -137,11 +140,13 @@ async function removeFromTable(c: Competition): Promise<void> {
   });
 }
 
-async function create(body: Schemas["CompetitionCreate"]): Promise<void> {
-  const created = await writer.run(() => competitionsApi.create(body), {
-    competition: competitionItself,
-    done: "✅ Compétition créée.",
-  });
+async function create(body: Schemas["CompetitionCreate"], judgeIds: number[] | null): Promise<void> {
+  const created = await saveWithJudges(
+    writer,
+    () => competitionsApi.create(body),
+    judgeIds && ((competitionId) => competitionsApi.setJudges(competitionId, judgeIds)),
+    "✅ Compétition créée.",
+  );
   if (!created) {
     return;
   }
@@ -173,7 +178,7 @@ const listLine = computed(() => {
   if (!competitions.data.value) {
     return competitions.state.value === "loading" ? "⏳ Chargement des compétitions…" : "Aucune donnée des compétitions sur cet appareil.";
   }
-  const currentCount = current.value.length;
+  const currentCount = current.value.filter((c) => !isArchived(c)).length;
   const archivedCount = archivedCompetitions.value.length;
   const archivedPart = archivedCount ? ` · ${archivedCount} archivée${plural(archivedCount)}` : "";
   return `${currentCount} compétition${plural(currentCount)}${archivedPart}`;
@@ -208,6 +213,7 @@ const listLine = computed(() => {
         v-model:season="selectedSeason"
         v-model:search="search"
         v-model:when="when"
+        v-model:show-archived="showArchived"
         :seasons="seasons"
         :calendar="viewMode === 'calendar'"
       >
@@ -232,7 +238,7 @@ const listLine = computed(() => {
       <CompetitionCards
         v-else
         :competitions="current"
-        :archived="archivedCompetitions"
+        :archived-count="archivedCompetitions.length"
         :loaded="competitions.data.value !== null"
         :filtered="filtered"
         :selected-id="selected?.id"
@@ -246,6 +252,7 @@ const listLine = computed(() => {
       :rows="rows"
       :members="members.data.value ?? []"
       :coaches="coaches.data.value ?? []"
+      :judges="judges.data.value"
       class="order-1 min-w-0 md:order-2 md:col-start-2 md:row-start-1"
     />
     <div
@@ -269,6 +276,7 @@ const listLine = computed(() => {
     <CompetitionForm
       v-if="creating"
       :coaches="coaches.data.value ?? []"
+      :judges="judges.data.value"
       :busy="writer.busy.value"
       @save="create"
       @cancel="creating = false"
@@ -280,6 +288,7 @@ const listLine = computed(() => {
       v-if="editingCompetition"
       :competition="editingCompetition"
       :coaches="coaches.data.value ?? []"
+      :judges="judges.data.value"
       :busy="writer.busy.value"
       @save="saveFromTable"
       @cancel="editingCompetition = null"

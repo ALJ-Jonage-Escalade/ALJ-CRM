@@ -104,6 +104,35 @@ KEYS_DDL = (
     )""",
 )
 
+# Competition judges (Adhérents › Juges), plans/judges.md: replicated to Firestore (cloud_sync TRACKED_TABLES).
+# MEMBER: user_id is the judge, whose details are read from users, never copied here. PARENT: user_id is their child;
+# the other columns are the parent's own, qualifications a JSON array of {discipline, level, date}.
+JUDGES_DDL = (
+    """CREATE TABLE IF NOT EXISTS judges (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        type TEXT NOT NULL,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        last_name TEXT NOT NULL DEFAULT '',
+        first_name TEXT NOT NULL DEFAULT '',
+        email TEXT NOT NULL DEFAULT '',
+        phone TEXT NOT NULL DEFAULT '',
+        licence_ffme TEXT NOT NULL DEFAULT '',
+        qualifications TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT, updated_at TEXT
+    )""",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_judges_member ON judges(user_id) WHERE type = 'MEMBER'",
+    # Children of a judge (plans/parent-judge-statistics.md), status linked or dismissed (not their child, or unlinked).
+    # The child of a PARENT judge (judges.user_id) is linked without a row here: JudgeRepository.list_children.
+    """CREATE TABLE IF NOT EXISTS judge_children (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        judge_id INTEGER NOT NULL REFERENCES judges(id),
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        status TEXT NOT NULL,
+        created_at TEXT, updated_at TEXT
+    )""",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_judge_children_pair ON judge_children(judge_id, user_id)",
+)
+
 
 def _ensure_email_templates(conn: sqlite3.Connection, cursor: sqlite3.Cursor) -> None:
     """Table email_templates, expéditeur par défaut et modèles livrés avec l'application."""
@@ -268,7 +297,7 @@ class SqliteDatabase:
                        " WHERE helloasso_item_id IS NOT NULL")
 
         _ensure_email_templates(conn, cursor)
-        for statement in KEYS_DDL:
+        for statement in (*KEYS_DDL, *JUDGES_DDL):
             cursor.execute(statement)
 
         # Former key/value settings table: settings live only in the Firestore `app_settings` collection (issue #118)

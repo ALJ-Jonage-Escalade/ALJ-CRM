@@ -55,6 +55,12 @@ const members = useSyncedResource("competition-members", () => (open.value && si
   intervalMs: 60_000,
 });
 const coaches = useSyncedResource("coaches", () => (staff.value ? { path: "/api/coaches" } : null), { offline: false, intervalMs: 60_000 });
+// The club's judges, offered on the competition form (online only, as editing a competition)
+const judges = useSyncedResource("judges", () => (staff.value ? { path: "/api/judges" } : null), {
+  offline: false,
+  select: (answer) => answer.judges,
+  intervalMs: 60_000,
+});
 
 // The open sub-page (router.ts): its id, as AppShell lists it
 const sub = computed(() => route.meta.sub ?? "competitions");
@@ -130,6 +136,7 @@ provide(COMPETITIONS_KEY, {
   competitors,
   members,
   coaches,
+  judges,
   items,
   canWrite,
   staff,

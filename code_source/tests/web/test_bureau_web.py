@@ -63,7 +63,8 @@ class TestBureauAccess(unittest.TestCase):
                      "/bureau/competitions/bilan", "/bureau/competitions/coachs", "/competitions/helloasso",
                      "/competitions/bilan", "/competitions/coachs", "/bureau/outils/map", "/bureau/outils/cles",
                      "/bureau/outils/presence", "/bureau/outils/ffme", "/bureau/outils/ffme-import",
-                     "/bureau/outils/helloasso-import", "/bureau/parametres/campagnes", "/bureau/planning/tableau"):
+                     "/bureau/outils/helloasso-import", "/bureau/parametres/campagnes", "/bureau/planning/tableau",
+                     "/bureau/communications/historique", "/bureau/adherents/juges"):
             self.assertEqual(self.client.get(path).status_code, 200, path)
         self.assertEqual(self.client.get("/bureau/inconnue").status_code, 404)
         self.assertEqual(self.client.get("/bureau/outils/stats").status_code, 404)  # the index sub-page: /bureau/outils

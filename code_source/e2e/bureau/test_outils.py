@@ -114,22 +114,24 @@ def test_autonomous_attendance_sheet(page, tmp_path):
 
 
 def test_ffme_licences_export(page, tmp_path):
-    stats = page.request.get("/api/ffme/stats").json()
-    _open(page, "coach", "ffme")
+    # The counts the page itself received: other workers add and remove season members meanwhile (test_adherents)
+    with page.expect_response(lambda r: "/api/ffme/stats" in r.url and r.ok) as shown:
+        _open(page, "coach", "ffme")
+    stats = shown.value.json()
     expect(page.get_by_test_id("ffme-total")).to_have_text(str(stats["estimated_total"]))
     expect(page.get_by_test_id("ffme-renewals")).to_have_text(str(stats["renewals_count"]))
     expect(page.get_by_test_id("ffme-new")).to_have_text(str(stats["new_licences_count"]))
     assert stats["renewals_count"] + stats["new_licences_count"] == stats["estimated_total"]
 
+    total_before = page.request.get("/api/ffme/stats").json()["estimated_total"]
     with page.expect_download() as info:
         page.get_by_test_id("ffme-download").click()
+    total_after = page.request.get("/api/ffme/stats").json()["estimated_total"]
     assert info.value.suggested_filename.startswith("import_ffme_")
     text = _saved(info.value, tmp_path).read_text(encoding="utf-8-sig")
     rows = list(csv.reader(io.StringIO(text), delimiter=";"))
     assert rows[0][:3] == ["numero de licence", "nom", "prenom"]
-    # Read again: other workers add season members meanwhile (test_adherents, test_helloasso_import)
-    stats_at_download = page.request.get("/api/ffme/stats").json()
-    assert len([r for r in rows[1:] if r]) == stats_at_download["estimated_total"]
+    assert min(total_before, total_after) <= len([r for r in rows[1:] if r]) <= max(total_before, total_after)
 
     page.get_by_test_id("ffme-include-finished").uncheck()
     with page.expect_response(lambda r: "include_termine=false" in r.url and r.ok), page.expect_download():

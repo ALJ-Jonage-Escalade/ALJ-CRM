@@ -13,7 +13,6 @@ describe("ParticipantRow", () => {
     group: "Compétition U18",
     section: "U17 H",
     selectionne: true,
-    present: false,
     statut_paiement: "en_attente",
     montant_paye: 0,
     commande_helloasso: "",
@@ -23,7 +22,7 @@ describe("ParticipantRow", () => {
     phone: "0601020304",
     email: "lucas@test.fr",
     emergency: [],
-    queued: { selectionne: false, present: false },
+    queued: false,
     contacts: [],
   };
 
@@ -31,6 +30,7 @@ describe("ParticipantRow", () => {
     const wrapper = mount(ParticipantRow, {
       props: {
         row,
+        price: 12,
         canWrite: true,
         staff: true,
         contactsShown: true,
@@ -49,6 +49,7 @@ describe("ParticipantRow", () => {
     const wrapper = mount(ParticipantRow, {
       props: {
         row,
+        price: 12,
         canWrite: false,
         staff: false,
         contactsShown: false,
