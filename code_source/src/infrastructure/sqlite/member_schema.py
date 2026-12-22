@@ -1,8 +1,8 @@
 """
-Schéma cible v2 (users / orders / purchases / purchase_options) — module partagé.
+Schéma des adhésions (users / emergency_contacts / orders / purchases / purchase_options) — module partagé.
 
 Source unique de vérité pour :
-- le DDL des tables v2 (migration et écritures applicatives),
+- le DDL de ces tables (une colonne ajoutée ou renommée : augmenter cloud_sync.common.CACHE_FORMAT, le cache est reconstruit),
 - les normalisations (statuts, dates, textes legacy NULL/'' ),
 - la table de priorité des statuts,
 - les upserts users / orders / purchases / purchase_options.
@@ -32,7 +32,7 @@ MemberRecord = Union[Mapping[str, Any], sqlite3.Row]
 SCHEMA_TARGET_VERSION = 2
 
 
-V2_DDL = """
+MEMBER_DDL = """
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     last_name TEXT NOT NULL,
@@ -219,26 +219,9 @@ def _dynamic_field_values(rec: MemberRecord) -> Dict[str, Optional[str]]:
     return out
 
 
-def ensure_v2_schema(cur: sqlite3.Cursor) -> None:
-    """Crée les tables v2 si absentes (idempotent)."""
-    cur.executescript(V2_DDL)
-    rename_gender_column(cur)
-
-
-def rename_gender_column(cur: sqlite3.Cursor) -> None:
-    """Existing databases: users.gender (free text) becomes users.sex (FFME code, plans/sex-enum.md).
-
-    A Firestore cache is only renamed (its older CACHE_FORMAT has it rebuilt from Firestore; converting the
-    values here would fire the tracking triggers and push them); a plain database gets its values converted."""
-    columns = {row[1] for row in cur.execute("PRAGMA table_info(users)").fetchall()}
-    if "gender" not in columns or "sex" in columns:
-        return
-    cur.execute("ALTER TABLE users RENAME COLUMN gender TO sex")
-    if cur.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_fs_changes'").fetchone():
-        return
-    for user_id, raw in cur.execute("SELECT id, sex FROM users WHERE sex IS NOT NULL").fetchall():
-        sex = parse_sex(raw)
-        cur.execute("UPDATE users SET sex = ? WHERE id = ?", (sex.value if sex else None, user_id))
+def ensure_member_schema(cur: sqlite3.Cursor) -> None:
+    """Crée les tables des adhésions si absentes (idempotent)."""
+    cur.executescript(MEMBER_DDL)
 
 
 def _inserted_id(cur: sqlite3.Cursor) -> int:
@@ -298,7 +281,7 @@ def fill_blank_user_fields(cur: sqlite3.Cursor, user_id: int, rec: MemberRecord,
             )
 
 
-def upsert_user_v2(cur: sqlite3.Cursor, rec: MemberRecord, now_iso: str,
+def upsert_user(cur: sqlite3.Cursor, rec: MemberRecord, now_iso: str,
                    field_map: Mapping[str, str]) -> Tuple[int, bool]:
     """Crée ou complète un user. rec = dict HelloAsso ou ligne legacy (adherents JOIN seasons).
     Retourne (user_id, created)."""
@@ -358,7 +341,7 @@ def upsert_user_v2(cur: sqlite3.Cursor, rec: MemberRecord, now_iso: str,
     return user_id, True
 
 
-def upsert_order_v2(cur: sqlite3.Cursor, order_ref: str, order_date: object, status: object,
+def upsert_order(cur: sqlite3.Cursor, order_ref: str, order_date: object, status: object,
                     payer_last: object = "", payer_first: object = "", payer_email: object = "",
                     season_id: Optional[int] = None, now_iso: Optional[str] = None) -> Optional[int]:
     """Crée ou met à jour la commande (statut le plus actif conservé, payeur complété)."""
@@ -411,7 +394,7 @@ def _has_better_sibling_purchase(cur: sqlite3.Cursor, user_id: Optional[int], or
     return any(sibling_score > score for _, sibling_score in _season_sibling_scores(cur, user_id, order_id))
 
 
-def insert_purchase_v2(cur: sqlite3.Cursor, order_id: Optional[int], user_id: Optional[int], rec: MemberRecord,
+def insert_purchase(cur: sqlite3.Cursor, order_id: Optional[int], user_id: Optional[int], rec: MemberRecord,
                        now_iso: str, legacy_adherent_id: Optional[int] = None,
                        legacy_season_id: Optional[int] = None) -> Optional[int]:
     """Insère ou met à jour l'achat avec la règle de priorité de statut centralisée.
@@ -481,7 +464,7 @@ def _write_ffme_category(cur: sqlite3.Cursor, user_id: Optional[int], order_id: 
     cur.execute("UPDATE users SET ffme_category = ?, updated_at = ? WHERE id = ?", (category or "", now_iso, user_id))
 
 
-def insert_options_v2(cur: sqlite3.Cursor, purchase_id: Optional[int], rec: MemberRecord) -> int:
+def insert_options(cur: sqlite3.Cursor, purchase_id: Optional[int], rec: MemberRecord) -> int:
     """Insère les options d'assurance souscrites (1 ligne par option). Retourne le nombre ajouté."""
     added = 0
     for opt_name, col_has, col_amount in OPTION_PAIRS:
@@ -499,10 +482,10 @@ def insert_options_v2(cur: sqlite3.Cursor, purchase_id: Optional[int], rec: Memb
     return added
 
 
-def write_members_to_v2(cur: sqlite3.Cursor, members: Iterable[MemberRecord], season_name: str) -> Dict[str, int]:
-    """Écrit un lot d'adhésions dans le schéma v2, payeurs (payer_*) compris.
+def write_members(cur: sqlite3.Cursor, members: Iterable[MemberRecord], season_name: str) -> Dict[str, int]:
+    """Écrit un lot d'adhésions, payeurs (payer_*) compris.
     Appelé par MemberRepository.upsert_members (même transaction)."""
-    ensure_v2_schema(cur)
+    ensure_member_schema(cur)
     now_iso = datetime.datetime.now().isoformat(timespec="seconds")
     season_id = resolve_season_id(cur, season_name)
     field_map = build_user_field_map(cur)
@@ -512,20 +495,20 @@ def write_members_to_v2(cur: sqlite3.Cursor, members: Iterable[MemberRecord], se
         order_ref = str(_get(m, "order_ref") or "").strip()
         if not order_ref:
             continue
-        user_id, _created = upsert_user_v2(cur, m, now_iso, field_map)
+        user_id, _created = upsert_user(cur, m, now_iso, field_map)
         stats["users"] += 1
-        order_id = upsert_order_v2(
+        order_id = upsert_order(
             cur, order_ref, _get(m, "order_date"), _get(m, "status"),
             _get(m, "payer_lastName"), _get(m, "payer_firstName"), _get(m, "payer_email"),
             season_id, now_iso,
         )
         stats["orders"] += 1
-        purchase_id = insert_purchase_v2(cur, order_id, user_id, m, now_iso, legacy_season_id=season_id)
+        purchase_id = insert_purchase(cur, order_id, user_id, m, now_iso, legacy_season_id=season_id)
         if purchase_id is None:
             stats["skipped_priority"] += 1
             continue
         stats["purchases"] += 1
-        stats["options"] += insert_options_v2(cur, purchase_id, m)
+        stats["options"] += insert_options(cur, purchase_id, m)
     return stats
 
 

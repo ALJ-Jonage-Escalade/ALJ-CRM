@@ -65,11 +65,11 @@ def member_sexes() -> dict[int, str | None]:
 
 
 def _with_member_sex(doc: documents.CompetitionDoc, sexes: dict[int, str | None]) -> documents.CompetitionDoc:
-    """The API document with each participant's `sex` read from its member (the copy older rows hold,
-    `gender`, is dropped). Participant maps are copied: `doc` may share them with a cached document."""
+    """The API document with each participant's `sex` read from its member. Participant maps are copied: `doc` may
+    share them with a cached document."""
     participants: list[documents.ParticipantDoc] = []
     for participant in doc.get("participants") or []:
-        row = cast(documents.ParticipantDoc, {k: v for k, v in participant.items() if k != "gender"})
+        row = cast(documents.ParticipantDoc, dict(participant))
         adherent_id = participant.get("adherent_id")
         row["sex"] = sexes.get(adherent_id) if adherent_id is not None else None
         participants.append(row)
@@ -104,7 +104,7 @@ def save_competition(comp: Competition, extra: dict[str, Any] | None = None) -> 
     existing = documents.load_comp_doc(comp.id)
     doc = documents.build_comp_doc(existing, comp)
     doc.update(extra or {})
-    if existing and (existing.get("_doc_id") or str(comp.id)) == str(comp.id):
+    if existing:
         FirestoreClient.update_fields(documents.COLLECTION_COMPETITIONS, str(comp.id), _info_fields(doc))
     else:
         FirestoreClient.upsert_document(documents.COLLECTION_COMPETITIONS, str(comp.id), doc)
@@ -144,7 +144,7 @@ def update_competition(competition_id: int, change: Callable[[Competition], obje
         change(comp)
         doc = documents.build_comp_doc(existing, comp)
         doc.update(extra or {})
-        FirestoreClient.update_fields(documents.COLLECTION_COMPETITIONS, existing.get("_doc_id") or str(comp.id),
+        FirestoreClient.update_fields(documents.COLLECTION_COMPETITIONS, str(competition_id),
                                       _info_fields(doc), expected_update_time=existing.get("_update_time"))
         return True
     return documents.with_retries(f"Épreuve #{competition_id}", attempt)

@@ -29,19 +29,19 @@ class TestSyncAdherentsFromMain(MemberDbTestCase, FirestoreRepoTestCase):
 
         adherents = member_directory.list_members()
         self.assertEqual(len(adherents), 3)
-        dupont = [a for a in adherents if a["nom"] == "DUPONT"][0]
-        self.assertEqual(dupont["num_licence"], "123456")
-        self.assertEqual(dupont["tarif"], "Compétition - U13/U15")
+        dupont = [a for a in adherents if a["last_name"] == "DUPONT"][0]
+        self.assertEqual(dupont["licence_ffme"], "123456")
+        self.assertEqual(dupont["tarif_name"], "Compétition - U13/U15")
         self.assertEqual(dupont["creneau_groupe"], "Compétition - U13")
 
-        self.assertEqual(dupont["statut"], "Validé")  # "Validated" normalized
+        self.assertEqual(dupont["status"], "Validé")  # "Validated" normalized
         self.assertEqual(dupont["ffme_category"], "U11")  # born 2017
 
         # Idempotent: a second sync rewrites the same documents
         member_directory.rebuild_member_directory("2026-2027")
         self.assertEqual(len(member_directory.member_documents()), 3)
 
-    def test_sync_copies_the_first_emergency_contact(self):
+    def test_sync_copies_the_emergency_contacts_in_order(self):
         conn = SqliteDatabase.get_connection()
         try:
             conn.execute("INSERT INTO emergency_contacts (user_id, name, phone, position) "
@@ -52,8 +52,9 @@ class TestSyncAdherentsFromMain(MemberDbTestCase, FirestoreRepoTestCase):
         finally:
             conn.close()
         member_directory.rebuild_member_directory("2026-2027")
-        dupont = [a for a in member_directory.list_members() if a["nom"] == "DUPONT"][0]
-        self.assertEqual((dupont["emergency_name"], dupont["emergency_phone"]), ("Principal", "0611111111"))
+        dupont = [a for a in member_directory.list_members() if a["last_name"] == "DUPONT"][0]
+        self.assertEqual(dupont["emergency_contacts"], [{"name": "Principal", "phone": "0611111111"},
+                                                        {"name": "Deuxième", "phone": "0622222222"}])
 
     def test_sync_keeps_the_highest_priority_purchase(self):
         """Two purchases of the season (two orders): the confirmed licence wins over a later cancelled one,
@@ -73,21 +74,21 @@ class TestSyncAdherentsFromMain(MemberDbTestCase, FirestoreRepoTestCase):
             conn.close()
         report = member_directory.rebuild_member_directory("2026-2027")
         self.assertEqual((report["errors"], report["imported"]), ([], 3))
-        dupont = [a for a in member_directory.list_members() if a["nom"] == "DUPONT"][0]
-        self.assertEqual((dupont["statut"], dupont["tarif"], dupont["creneau_groupe"]),
+        dupont = [a for a in member_directory.list_members() if a["last_name"] == "DUPONT"][0]
+        self.assertEqual((dupont["status"], dupont["tarif_name"], dupont["creneau_groupe"]),
                          ("Terminé", "Compétition - U13/U15", "Compétition - U13"))
-        self.assertEqual([a["nom"] for a in member_directory.list_members(statuses=["Terminé"])], ["DUPONT", "MARTIN"])
+        self.assertEqual([a["last_name"] for a in member_directory.list_members(statuses=["Terminé"])], ["DUPONT", "MARTIN"])
 
 
 
 class TestAdherents(FirestoreRepoTestCase):
     def test_listing_and_search(self):
         self.seed_adherent(101, licence="654321")
-        self.seed_adherent(102, nom="DUPONT", prenom="Léa", licence="111222", tarif="Loisir")
+        self.seed_adherent(102, last_name="DUPONT", first_name="Léa", licence="111222", tarif_name="Loisir")
         adhs = member_directory.list_members()
         self.assertEqual(len(adhs), 2)
         by_id = {a["id"]: a for a in adhs}
-        self.assertEqual(by_id[101]["num_licence"], "654321")
+        self.assertEqual(by_id[101]["licence_ffme"], "654321")
 
         self.assertEqual(len(member_directory.list_members(search="dupont")), 1)
         self.assertEqual(len(member_directory.list_members(competition_only=True)), 1)
@@ -95,8 +96,8 @@ class TestAdherents(FirestoreRepoTestCase):
 
     def test_status_filter(self):
         self.seed_adherent(101)
-        self.seed_adherent(102, nom="DUPONT", statut="Validé")
-        self.seed_adherent(103, nom="PETIT", statut="termine")  # normalized
+        self.seed_adherent(102, last_name="DUPONT", status="Validé")
+        self.seed_adherent(103, last_name="PETIT")
         ids = lambda **kw: sorted(a["id"] for a in member_directory.list_members(**kw))  # noqa: E731
         self.assertEqual(ids(), [101, 102, 103])
         self.assertEqual(ids(statuses=["Terminé"]), [101, 103])
@@ -104,7 +105,7 @@ class TestAdherents(FirestoreRepoTestCase):
         self.assertEqual(ids(statuses=[]), [])
 
     def test_directory_without_status_is_rewritten_after_next_write(self):
-        """A directory written before `statut` existed reports itself outdated: CloudDatabase.refresh_projection, run
+        """A directory written before `status` existed reports itself outdated: CloudDatabase.refresh_projection, run
         after the next replicated write, rewrites it."""
         self.seed_adherent(101)
         with patch.object(CloudDatabase, "_projection_dirty", False), patch.object(member_directory._state, "heal_requested", False), \
@@ -113,7 +114,7 @@ class TestAdherents(FirestoreRepoTestCase):
             member_directory.list_members()
             CloudDatabase.refresh_projection()
             rewrite.assert_not_called()
-            self.fake.upsert_document(documents.COLLECTION_ADHERENTS, "102", {"id": 102, "nom": "ANCIEN"})
+            self.fake.upsert_document(documents.COLLECTION_ADHERENTS, "102", {"id": 102, "last_name": "ANCIEN"})
             member_directory.invalidate_cache()
             self.assertEqual(member_directory.list_members(statuses=["Terminé"])[0]["id"], 101)  # strict until rewritten
             self.assertTrue(member_directory.directory_outdated())

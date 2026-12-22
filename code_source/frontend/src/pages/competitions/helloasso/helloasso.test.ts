@@ -36,8 +36,8 @@ const COMPS: Competition[] = [
   { id: 11, nom: "Open de Lyon" },
 ];
 const MEMBERS: MemberSlot[] = [
-  { id: 1, nom: "MARTIN", prenom: "Léo", licence_ffme: "123456" },
-  { id: 2, nom: "DURAND", prenom: "Zoé" },
+  { id: 1, last_name: "MARTIN", first_name: "Léo", licence_ffme: "123456" },
+  { id: 2, last_name: "DURAND", first_name: "Zoé" },
 ];
 
 describe("helloasso", () => {

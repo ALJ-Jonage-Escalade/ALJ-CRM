@@ -18,7 +18,7 @@ const COMP: Competition = {
     { adherent_id: null, nom: "Inconnu", selectionne: true },
   ],
 };
-const ROWS = participantRows(COMP, [{ id: 2, email: "", email_secondaire: "zoe@x.fr" }], []);
+const ROWS = participantRows(COMP, [{ id: 2, email_primary: "", email_secondary: "zoe@x.fr" }], []);
 
 describe("competition e-mail", () => {
   it("picks the audience among the known members", () => {

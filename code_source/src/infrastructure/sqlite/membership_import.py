@@ -1,6 +1,6 @@
 """Writes of the HelloAsso membership import into the members (schema v2, SQLite cache replicated to Firestore).
 
-The writes of one import go in one transaction through the member writers of schema_v2 (the same path as the other
+The writes of one import go in one transaction through the member writers of member_schema (the same path as the other
 member writes: the tracking triggers send them to Firestore). The season is always given by the caller.
 """
 
@@ -17,7 +17,7 @@ from domain.members.helloasso_membership import FORM_FIELDS
 from domain.members.member_data_rules import IssueField
 from domain.members.membership_import import ImportWrite, KnownMember, KnownPurchase, MembersSnapshot, WriteAction
 from domain.members.view import normalize_status
-from infrastructure.sqlite import schema_v2
+from infrastructure.sqlite import member_schema
 from infrastructure.sqlite.connection import SqliteDatabase
 
 logger = logging.getLogger("alj")
@@ -45,22 +45,22 @@ def _record_helloasso_values(cur: sqlite3.Cursor, purchase_id: int, write: Impor
 def _add_membership(cur: sqlite3.Cursor, write: ImportWrite, user_id: int, season_id: int, now_iso: str) -> AppliedWrite:
     """The season's order, purchase and insurance options of the registration, for this member."""
     fields = write.entry.record.legacy_fields()
-    order_id = schema_v2.upsert_order_v2(cur, fields["order_ref"], fields["order_date"], fields["status"],
+    order_id = member_schema.upsert_order(cur, fields["order_ref"], fields["order_date"], fields["status"],
                                          fields["payer_lastName"], fields["payer_firstName"], fields["payer_email"],
                                          season_id, now_iso)
-    purchase_id = schema_v2.insert_purchase_v2(cur, order_id, user_id, fields, now_iso, legacy_season_id=season_id)
+    purchase_id = member_schema.insert_purchase(cur, order_id, user_id, fields, now_iso, legacy_season_id=season_id)
     if purchase_id is None:  # a membership of higher priority this season (purchase_priority_score)
         record = write.entry.record
         raise MembershipWriteRefused(f"{record.last_name} {record.first_name} a déjà une inscription plus prioritaire cette saison "
                                      f"(statut, liste d'attente ou montant) : l'inscription HelloAsso {write.item_id} n'est pas importée.")
-    schema_v2.insert_options_v2(cur, purchase_id, fields)
+    member_schema.insert_options(cur, purchase_id, fields)
     _record_helloasso_values(cur, purchase_id, write)
     return AppliedWrite(write.item_id, write.action, user_id, purchase_id)
 
 
 def _create(cur: sqlite3.Cursor, write: ImportWrite, season_id: int, now_iso: str) -> AppliedWrite:
     fields = write.entry.record.legacy_fields()
-    user_id, _created = schema_v2.upsert_user_v2(cur, fields, now_iso, schema_v2.build_user_field_map(cur))
+    user_id, _created = member_schema.upsert_user(cur, fields, now_iso, member_schema.build_user_field_map(cur))
     return _add_membership(cur, write, user_id, season_id, now_iso)
 
 
@@ -69,7 +69,7 @@ def _attach(cur: sqlite3.Cursor, write: ImportWrite, season_id: int, now_iso: st
     if user_id is None:
         raise ValueError(f"Inscription {write.item_id} : adhérent à compléter non indiqué")
     fields = write.entry.record.legacy_fields()
-    schema_v2.fill_blank_user_fields(cur, user_id, fields, now_iso, schema_v2.build_user_field_map(cur))
+    member_schema.fill_blank_user_fields(cur, user_id, fields, now_iso, member_schema.build_user_field_map(cur))
     _write_corrections(cur, write, user_id, now_iso)
     return _add_membership(cur, write, user_id, season_id, now_iso)
 
@@ -101,7 +101,7 @@ def _assign(cur: sqlite3.Cursor, write: ImportWrite, season_id: int, now_iso: st
     if entry.purchase_id is None:
         return _add_membership(cur, write, entry.member_id, season_id, now_iso)
     fields = record.legacy_fields()
-    order_id = schema_v2.upsert_order_v2(cur, fields["order_ref"], fields["order_date"], fields["status"],
+    order_id = member_schema.upsert_order(cur, fields["order_ref"], fields["order_date"], fields["status"],
                                          fields["payer_lastName"], fields["payer_firstName"], fields["payer_email"],
                                          season_id, now_iso)
     row = cur.execute("SELECT order_id FROM purchases WHERE id = ? AND user_id = ?", (entry.purchase_id, entry.member_id)).fetchone()
@@ -111,7 +111,7 @@ def _assign(cur: sqlite3.Cursor, write: ImportWrite, season_id: int, now_iso: st
                 " WHERE id = ?", (order_id, record.tarif_name.strip(), record.amount, record.status,
                                   normalize_status(record.status), now_iso, entry.purchase_id))
     cur.execute("DELETE FROM purchase_options WHERE purchase_id = ?", (entry.purchase_id,))
-    schema_v2.insert_options_v2(cur, entry.purchase_id, fields)
+    member_schema.insert_options(cur, entry.purchase_id, fields)
     _record_helloasso_values(cur, entry.purchase_id, write)
     # The manual order taken over, left without purchase
     cur.execute("DELETE FROM orders WHERE id = ? AND NOT EXISTS (SELECT 1 FROM purchases WHERE order_id = ?)", (row[0], row[0]))
@@ -226,7 +226,7 @@ class MembershipImportRepository:
         with SqliteDatabase.transaction() as conn:
             cur = conn.cursor()
             now_iso = datetime.datetime.now().isoformat(timespec="seconds")
-            season_id = schema_v2.resolve_season_id(cur, season)
+            season_id = member_schema.resolve_season_id(cur, season)
             applied = [_WRITERS[write.action](cur, write, season_id, now_iso) for write in writes]
             for write, written in zip(writes, applied, strict=True):
                 if written.action == WriteAction.ASSIGN:

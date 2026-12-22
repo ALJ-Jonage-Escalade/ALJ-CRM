@@ -103,8 +103,8 @@ function fakeApi(
     }
     if (path === "/api/competition-members") {
       return json([
-        { id: 1, nom: "MARTIN", prenom: "Léo", tarif: "Compétition U18", creneau_groupe: "Compét. U18", phone: "x" },
-        { id: 4, nom: "NOUVEAU", prenom: "Ali" },
+        { id: 1, last_name: "MARTIN", first_name: "Léo", tarif_name: "Compétition U18", creneau_groupe: "Compét. U18", phone: "x" },
+        { id: 4, last_name: "NOUVEAU", first_name: "Ali" },
       ]);
     }
     if (method === "POST" && path === "/api/competitions/10/participants") {

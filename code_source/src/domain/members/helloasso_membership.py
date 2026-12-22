@@ -20,12 +20,12 @@ INSURANCE_OPTIONS = (
     "Assurance Base", "Assurance Base +", "Assurance Base ++",
     "Assurance Option ski de piste", "Assurance Option VTT", "Assurance Option Trail",
 )
-# Birth date field of the flat format (schema_v2.DOB_COLUMN)
+# Birth date field of the flat format (member_schema.DOB_COLUMN)
 BIRTH_DATE_FIELD = "champ_Date de naissance de l'adhérent"
 
 
 # Custom fields of the form checked at the import (member_data_rules), named as the member writers read them
-# (schema_v2.USER_FIELD_MAP and emergency_contacts.HELLOASSO_CONTACT_FIELDS, without their "champ_" prefix)
+# (member_schema.USER_FIELD_MAP and emergency_contacts.HELLOASSO_CONTACT_FIELDS, without their "champ_" prefix)
 PHONE_FIELD = "Téléphone "
 EMAIL_FIELD = "Adresse mail pour la réception des informations du club"
 EMAIL_2_FIELD = "Deuxième adresse mail pour la réception des informations du club"
@@ -89,7 +89,7 @@ class MembershipRecord:
 
     def legacy_fields(self) -> Dict[str, Any]:  # Any: text fields and amounts
         """The registration in the flat format of the former HelloAsso exports (`champ_*`, `opt_*`), read by the
-        member writers (infrastructure/sqlite/schema_v2.py) and the membership dashboard."""
+        member writers (infrastructure/sqlite/member_schema.py) and the membership dashboard."""
         fields: Dict[str, Any] = {f"champ_{name}": value for name, value in self.custom_fields.items()}  # Any: as above
         fields.update({
             "order_ref": self.order_ref,

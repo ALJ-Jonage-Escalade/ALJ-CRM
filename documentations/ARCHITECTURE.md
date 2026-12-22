@@ -100,7 +100,7 @@ ALJ-CRM/                         ← racine du dépôt
   `infrastructure/google/oauth.py`), `integrations/helloasso_campaigns.py`, `integrations/cloud_cache.py`. Quelques
   routeurs plus anciens gardent encore de la logique ; elle rejoint un service quand le routeur est modifié.
 - **`infrastructure/`** — adaptateurs, un sous-dossier par système externe. Les plus structurants :
-  - `sqlite/schema_v2.py` : DDL SQLite, normalisations, vue plate des adhérents `v_member_flat` (une ligne par achat, recréée à chaque démarrage).
+  - `sqlite/member_schema.py` : DDL SQLite, normalisations, vue plate des adhérents `v_member_flat` (une ligne par achat, recréée à chaque démarrage).
   - `sqlite/connection.py` (`SqliteDatabase` : chemin, connexion, schéma, sauvegarde) et un repository par domaine :
     `members.py` (`list_flat_member_rows()`, lignes de la vue `v_member_flat` ; `list_member_rows()` pour les pages), `seasons.py`, `planning.py`,
     `email_templates.py`, `geocache.py`, `ffme_import.py`.

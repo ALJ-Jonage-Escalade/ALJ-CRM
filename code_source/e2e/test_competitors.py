@@ -56,7 +56,7 @@ def test_counters_and_search(page, competition, members):
     expect(participant_card(page, members["unpaid"]).get_by_test_id("payment-badge")).to_have_text("En attente")
     expect(participant_card(page, members["invited"]).get_by_test_id("payment-badge")).to_have_text("Non invité")
 
-    page.get_by_test_id("participant-search").fill(members["invited"]["prenom"])
+    page.get_by_test_id("participant-search").fill(members["invited"]["first_name"])
     expect(participant_card(page, members["invited"])).to_be_visible()
     expect(participant_card(page, members["paid"])).to_have_count(0)
 
@@ -110,8 +110,8 @@ def test_add_member_outside_the_list(page, test_data, competition, members):
     open_screen(page, "admin", "/bureau/competitions")
     open_competition(page, competition["nom"])
     page.get_by_test_id("add-competitor-btn").click()
-    page.get_by_test_id("member-search").fill(outsider["nom"][:4])
-    result = page.get_by_test_id("member-result").filter(has_text=f"{outsider['nom']} {outsider['prenom']}")
+    page.get_by_test_id("member-search").fill(outsider["last_name"][:4])
+    result = page.get_by_test_id("member-result").filter(has_text=f"{outsider['last_name']} {outsider['first_name']}")
     result.get_by_test_id("member-add").click()
     expect(participant_card(page, outsider)).to_be_visible()
     expect(page.get_by_test_id("member-search")).to_have_value("")  # the dialog stays open for the next one

@@ -152,7 +152,7 @@ def match_adherent_by_name(payer: str, adherents: list):
     """Retrouve un adhérent par nom + prénom (normalisés ; ordre des mots inversé accepté).
 
     - payer : « NOM Prénom » tel que saisi par le payeur sur HelloAsso ;
-    - adherents : [{id, nom, prenom}] (instantané local).
+    - adherents : [{id, last_name, first_name}] (annuaire `adherents`).
     Retourne l'id de l'adhérent ou None si aucun rapprochement exact.
     """
     key = normalize_name(payer)
@@ -163,7 +163,7 @@ def match_adherent_by_name(payer: str, adherents: list):
     if len(parts) == 2:
         keys.add(" ".join(reversed(parts)))
     for a in adherents or []:
-        full = normalize_name(f"{a.get('nom')} {a.get('prenom')}")
+        full = normalize_name(f"{a.get('last_name')} {a.get('first_name')}")
         if full in keys:
             return a.get("id")
     return None
@@ -209,7 +209,7 @@ def auto_link_items(items: list, competitions: list, adherents: list,
 
     - items : projection du miroir (summarize_items) ;
     - competitions : [{id, id_ffme, nom}] ;
-    - adherents : [{id, num_licence, nom, prenom}] (instantané local) ;
+    - adherents : [{id, licence_ffme, last_name, first_name}] (annuaire `adherents`) ;
     - existing_links : {id_item: source} ou {id_item: {..., "source"}} — les liens
       'manuel' et les lignes ignorées ('ignore') ne sont jamais recalculés.
 
@@ -222,7 +222,7 @@ def auto_link_items(items: list, competitions: list, adherents: list,
     existing_links = existing_links or {}
     by_licence: dict[str, dict] = {}
     for a in adherents or []:
-        lic = re.sub(r"\D", "", str(a.get("num_licence") or ""))
+        lic = re.sub(r"\D", "", str(a.get("licence_ffme") or ""))
         if lic:
             by_licence.setdefault(lic, a)
 

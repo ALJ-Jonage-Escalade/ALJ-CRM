@@ -7294,19 +7294,14 @@
             ],
             "title": "Id"
           },
-          "nom": {
+          "last_name": {
             "type": "string",
-            "title": "Nom",
+            "title": "Last Name",
             "default": ""
           },
-          "prenom": {
+          "first_name": {
             "type": "string",
-            "title": "Prenom",
-            "default": ""
-          },
-          "num_licence": {
-            "type": "string",
-            "title": "Num Licence",
+            "title": "First Name",
             "default": ""
           },
           "licence_ffme": {
@@ -7314,30 +7309,30 @@
             "title": "Licence Ffme",
             "default": ""
           },
-          "email": {
+          "email_primary": {
             "type": "string",
-            "title": "Email",
+            "title": "Email Primary",
             "default": ""
           },
-          "email_secondaire": {
+          "email_secondary": {
             "type": "string",
-            "title": "Email Secondaire",
+            "title": "Email Secondary",
             "default": ""
           },
-          "tarif": {
+          "tarif_name": {
             "type": "string",
-            "title": "Tarif",
+            "title": "Tarif Name",
             "default": ""
           },
-          "statut": {
+          "status": {
             "type": "string",
-            "title": "Statut",
-            "description": "Membership status of the member's season purchase (« Terminé »…)",
+            "title": "Status",
+            "description": "Membership status of the member's season purchase, normalized (« Terminé »…)",
             "default": ""
           },
-          "saison": {
+          "season_name": {
             "type": "string",
-            "title": "Saison",
+            "title": "Season Name",
             "default": ""
           },
           "creneau_groupe": {

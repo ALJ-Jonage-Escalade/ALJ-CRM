@@ -12,7 +12,7 @@ from helpers.dialogs import accept_dialogs
 @pytest.fixture
 def competition(test_data):
     """Two selected competitors with an e-mail address, one invited only."""
-    members = [m for m in test_data.competition_group() if "@" in (m.get("email") or "")][:3]
+    members = [m for m in test_data.competition_group() if "@" in (m.get("email_primary") or "")][:3]
     assert len(members) == 3, "the seed gives most members an e-mail address"
     nom = unique_name("E2E Mail")
     test_data.create_competition(nom, date="2027-09-18", prix=9, participants=[m["id"] for m in members],
@@ -23,9 +23,9 @@ def competition(test_data):
 def _assert_sent_to_selected(mailpit, competition):
     sent = mailpit.wait_for(f'subject:"{competition["nom"]}"', count=2)
     recipients = sorted(m["To"][0]["Address"] for m in sent)
-    assert recipients == sorted(m["email"].lower() for m in competition["selected"])
+    assert recipients == sorted(m["email_primary"].lower() for m in competition["selected"])
     assert all(competition["nom"] in m["Subject"] for m in sent), "competition variables resolved by the server"
-    assert not mailpit.messages(f'to:{competition["invited"]["email"]} subject:"{competition["nom"]}"')
+    assert not mailpit.messages(f'to:{competition["invited"]["email_primary"]} subject:"{competition["nom"]}"')
 
 
 def test_mobile_campaign(mobile_page, mailpit, competition):

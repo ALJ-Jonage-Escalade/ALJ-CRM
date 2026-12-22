@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from typing import Iterator, Optional
 
 from domain.communications.club_emails import DEFAULT_SENDER_EMAIL, DEFAULT_SENDER_NAME
-from infrastructure.sqlite import schema_v2
+from infrastructure.sqlite import member_schema
 from paths import ROOT_DIR, data_root
 
 logger = logging.getLogger("alj")
@@ -134,16 +134,6 @@ JUDGES_DDL = (
 )
 
 
-def _add_missing_column(conn: sqlite3.Connection, cursor: sqlite3.Cursor, table: str, column: str, ddl: str) -> None:
-    """Migration auto des BDD existantes : ajoute la colonne si elle manque."""
-    try:
-        cursor.execute(f"SELECT {column} FROM {table} LIMIT 1")  # noqa: S608 - noms de table/colonne littéraux du code
-    except sqlite3.OperationalError:
-        logger.info(f"[SQLITE] Ajout de la colonne '{column}' à la table {table}...")
-        cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
-        conn.commit()
-
-
 def _ensure_email_templates(conn: sqlite3.Connection, cursor: sqlite3.Cursor) -> None:
     """Table email_templates, expéditeur par défaut et modèles livrés avec l'application."""
     cursor.execute("""
@@ -153,15 +143,11 @@ def _ensure_email_templates(conn: sqlite3.Connection, cursor: sqlite3.Cursor) ->
         subject TEXT NOT NULL,
         body TEXT NOT NULL,
         sender_email TEXT DEFAULT '',
-        sender_name TEXT DEFAULT ''
+        sender_name TEXT DEFAULT '',
+        kind TEXT DEFAULT '',          -- adherent | attestation | competition; empty: inferred from the name
+        is_default INTEGER DEFAULT 0   -- 1: the template a screen opens first for its kind (at most one per kind)
     );
     """)
-    _add_missing_column(conn, cursor, "email_templates", "sender_email", "TEXT DEFAULT ''")
-    _add_missing_column(conn, cursor, "email_templates", "sender_name", "TEXT DEFAULT ''")
-    # adherent | attestation | competition; empty for a template saved before kinds existed (inferred from its name)
-    _add_missing_column(conn, cursor, "email_templates", "kind", "TEXT DEFAULT ''")
-    # 1: the template a screen opens first for its kind (at most one per kind)
-    _add_missing_column(conn, cursor, "email_templates", "is_default", "INTEGER DEFAULT 0")
 
     # Renseigner l'adresse et le nom d'expédition par défaut sur les modèles qui n'en ont pas encore
     for column, default in (("sender_email", DEFAULT_SENDER_EMAIL), ("sender_name", DEFAULT_SENDER_NAME)):
@@ -265,8 +251,8 @@ class SqliteDatabase:
         conn = cls.get_connection(path)
         cursor = conn.cursor()
 
-        # Schéma v2 : users / orders / purchases / purchase_options (plus de tables legacy adherents*)
-        schema_v2.ensure_v2_schema(cursor)
+        # Tables des adhésions : users / emergency_contacts / orders / purchases / purchase_options
+        member_schema.ensure_member_schema(cursor)
 
         # Création des tables de saisons
         cursor.execute("""
@@ -307,25 +293,6 @@ class SqliteDatabase:
             seance_autonome INTEGER DEFAULT 0
         );
         """)
-        _add_missing_column(conn, cursor, "planning", "helloasso_tarifs", "TEXT DEFAULT '[]'")
-        # Bornes de date de naissance par groupe, utilisées pour le contrôle d'âge : un adulte
-        # (18 ans révolus au 01/09) ne peut pas souscrire à un groupe enfants / collège / lycée,
-        # et l'année de naissance doit correspondre aux années du tarif HelloAsso.
-        _add_missing_column(conn, cursor, "planning", "naissance_min", "TEXT DEFAULT ''")
-        _add_missing_column(conn, cursor, "planning", "naissance_max", "TEXT DEFAULT ''")
-        # Case « Séance autonome » : les inscrits du créneau figurent sur la fiche de présence autonome
-        _add_missing_column(conn, cursor, "planning", "seance_autonome", "INTEGER DEFAULT 0")
-
-        # Document de santé FFME : information associée à une personne pour une saison
-        # donnée, stockée au niveau de l'achat (purchases).
-        _add_missing_column(conn, cursor, "purchases", "document_sante", "TEXT DEFAULT ''")
-        # FFME competition category (domain/members/ffme_category.py, plans/ffme-categories.md): '' = none
-        _add_missing_column(conn, cursor, "users", "ffme_category", "TEXT DEFAULT ''")
-        # HelloAsso membership import (plans/helloasso-membership-import.md): the registration a purchase comes from
-        # and the last values read on HelloAsso (status, amount, tariff), to tell a change on HelloAsso from a CRM edit
-        for column, ddl in (("helloasso_item_id", "INTEGER"), ("helloasso_status", "TEXT"),
-                            ("helloasso_amount", "REAL"), ("helloasso_tarif", "TEXT")):
-            _add_missing_column(conn, cursor, "purchases", column, ddl)
         cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_purchases_helloasso_item ON purchases(helloasso_item_id)"
                        " WHERE helloasso_item_id IS NOT NULL")
 
@@ -345,11 +312,11 @@ class SqliteDatabase:
             raise RuntimeError(f"Base SQLite au schéma v1 non prise en charge ({path}) : supprimez ce fichier, "
                                "le cache est reconstruit depuis Firestore.")
         if current_version == 0:
-            cursor.execute(f"PRAGMA user_version = {schema_v2.SCHEMA_TARGET_VERSION}")
-            logger.info(f"[SQLITE] Base neuve taguée en version {schema_v2.SCHEMA_TARGET_VERSION} (schéma v2 natif).")
-        schema_v2.drop_former_user_columns(cursor)
+            cursor.execute(f"PRAGMA user_version = {member_schema.SCHEMA_TARGET_VERSION}")
+            logger.info(f"[SQLITE] Base neuve taguée en version {member_schema.SCHEMA_TARGET_VERSION} .")
+        member_schema.drop_former_user_columns(cursor)
         # Flat member view: created again on every start to follow the code's definition
-        schema_v2.recreate_member_flat_view(cursor)
+        member_schema.recreate_member_flat_view(cursor)
 
         conn.commit()
         conn.close()

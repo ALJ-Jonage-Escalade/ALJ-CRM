@@ -2,7 +2,8 @@
 
 Vocabulary: one person is a *member* in the Python names. `adherent` remains where it is a stored or API name (the
 `adherents` collection, a participant's `adherent_id`), and `user` where it is the SQLite one (`users` table,
-`user_id`)."""
+`user_id`). The documents use the field names of the member pages (api.members.schemas.Member: `last_name`,
+`tarif_name`, `season_name`, `emergency_contacts`…); `status` holds the normalized label (« Terminé »…)."""
 from __future__ import annotations
 
 import json
@@ -74,6 +75,7 @@ def rebuild_member_directory(season_filter: str = "") -> dict[str, Any]:
 
         # Slot groups (planning -> tariffs) for the creneau_groupe field
         planning_groups = _read_planning_groups(main_conn)
+        contacts_by_member = _read_emergency_contacts(main_conn)
 
         # `planning` collection (reference for the PWA)
         planning_writes = []
@@ -119,23 +121,21 @@ def rebuild_member_directory(season_filter: str = "") -> dict[str, Any]:
             "path": f"{documents.COLLECTION_ADHERENTS}/{adherent_id}",
             "data": {
                 "id": adherent_id,
-                "nom": str(d.get("last_name") or "").strip().upper(),
-                "prenom": str(d.get("first_name") or "").strip().title(),
+                "last_name": str(d.get("last_name") or "").strip().upper(),
+                "first_name": str(d.get("first_name") or "").strip().title(),
                 "licence_ffme": licence,
-                "num_licence": licence,
                 "birth_date": bdate,
                 "age": age_val,
                 "sex": d.get("sex"),
-                "email": str(d.get("email_primary") or "").strip(),
-                "email_secondaire": str(d.get("email_secondary") or "").strip(),
+                "email_primary": str(d.get("email_primary") or "").strip(),
+                "email_secondary": str(d.get("email_secondary") or "").strip(),
                 "phone": str(d.get("phone") or "").strip(),
                 "creneau_groupe": groupe,
                 "ffme_category": str(d.get("ffme_category") or ""),
-                "tarif": t_name,
-                "statut": member_view.normalize_status(d.get("status")),
-                "saison": str(d.get("season_name") or "").strip(),
-                "emergency_name": d.get("emergency1_name") or "",
-                "emergency_phone": d.get("emergency1_phone") or "",
+                "tarif_name": t_name,
+                "status": member_view.normalize_status(d.get("status")),
+                "season_name": str(d.get("season_name") or "").strip(),
+                "emergency_contacts": contacts_by_member.get(adherent_id, []),
                 "badge_rouge": d.get("badge_rouge") or "Non",
                 "autonomie_bloc": d.get("autonomie_bloc") or "Non",
                 "updated_at": now,
@@ -193,6 +193,14 @@ def _read_planning_groups(main_conn: sqlite3.Connection) -> dict[str, str]:
     return {k: slot["groupe"] for k, slot in member_view.tarif_slots(rows).items()}
 
 
+def _read_emergency_contacts(main_conn: sqlite3.Connection) -> dict[Any, list[dict[str, str]]]:
+    """{user id -> [{name, phone}] in order} (the first one is the main one)."""
+    contacts: dict[Any, list[dict[str, str]]] = {}  # Any: user ids as SQLite returns them
+    for row in main_conn.execute("SELECT user_id, name, phone FROM emergency_contacts ORDER BY user_id, position, id").fetchall():
+        contacts.setdefault(row["user_id"], []).append({"name": row["name"] or "", "phone": row["phone"] or ""})
+    return contacts
+
+
 def invalidate_cache() -> None:
     """Drops the cached directory: the next read goes to Firestore."""
     _state.cache.invalidate()
@@ -222,12 +230,12 @@ def _read_members() -> list[dict[str, Any]]:
 
 
 def _heal_outdated_directory(docs: list[dict[str, Any]]) -> None:
-    """A directory written before a field was added to it (`statut`, plans/competitor-status-filter.md) is marked
+    """A directory written before a field was added to it (`status`, plans/competitor-status-filter.md) is marked
     outdated: CloudDatabase.refresh_projection rewrites it after the next write replicated to Firestore (it is
     built from the SQLite cache, which a read-only route may not have refreshed). Without it, the status filters
     would find nobody. Once per process: the sync never deletes, so the document of a member no longer synced
     keeps lacking the field."""
-    if not _state.heal_requested and any("statut" not in doc for doc in docs):
+    if not _state.heal_requested and any("status" not in doc for doc in docs):
         _state.outdated = True
         _state.heal_requested = True
 
@@ -242,36 +250,9 @@ def members_by_id() -> dict[int, dict[str, Any]]:
     return {a["id"]: a for a in member_documents() if a.get("id") is not None}
 
 
-def _member_as_legacy_dict(doc: dict[str, Any]) -> dict[str, Any]:
-    licence = str(doc.get("licence_ffme") or doc.get("num_licence") or "")
-    return {
-        "id": doc.get("id"),
-        "nom": str(doc.get("nom") or ""),
-        "prenom": str(doc.get("prenom") or ""),
-        "num_licence": licence,
-        "email": str(doc.get("email") or ""),
-        "email_secondaire": str(doc.get("email_secondaire") or ""),
-        "phone": str(doc.get("phone") or ""),
-        "tarif": str(doc.get("tarif") or ""),
-        "statut": member_view.normalize_status(doc.get("statut")),
-        "saison": str(doc.get("saison") or ""),
-        "licence_ffme": licence,
-        "creneau_groupe": str(doc.get("creneau_groupe") or ""),
-        "ffme_category": str(doc.get("ffme_category") or ""),
-        "emergency_name": str(doc.get("emergency_name") or ""),
-        "emergency_phone": str(doc.get("emergency_phone") or ""),
-        "birth_date": str(doc.get("birth_date") or ""),
-        "age": doc.get("age"),
-        "sex": sex_code(doc),
-        "badge_rouge": str(doc.get("badge_rouge") or ""),
-        "autonomie_bloc": str(doc.get("autonomie_bloc") or ""),
-    }
-
-
 def sex_code(doc: dict[str, Any]) -> str | None:
-    """FFME code of a directory document; `gender`: documents written before the rename (plans/sex-enum.md),
-    until the directory is next rewritten."""
-    sex = parse_sex(doc.get("sex") if "sex" in doc else doc.get("gender"))
+    """FFME code of a directory document, None when not given or not understood."""
+    sex = parse_sex(doc.get("sex"))
     return sex.value if sex else None
 
 
@@ -282,14 +263,14 @@ def list_members(search: str = "", competition_only: bool = False,
     query = normalize_string(search) if search else ""
     result = []
     for doc in member_documents():
-        member = _member_as_legacy_dict(doc)
-        if competition_only and "competition" not in normalize_string(member.get("tarif") or ""):
+        member = documents.clean_doc(doc)
+        if competition_only and "competition" not in normalize_string(member.get("tarif_name") or ""):
             continue
-        if statuses is not None and member["statut"] not in statuses:
+        if statuses is not None and member.get("status") not in statuses:
             continue
         if query:
             haystack = normalize_string(
-                f"{member.get('nom')} {member.get('prenom')} {member.get('num_licence')} {member.get('tarif')}"
+                f"{member.get('last_name')} {member.get('first_name')} {member.get('licence_ffme')} {member.get('tarif_name')}"
             )
             if query not in haystack:
                 continue

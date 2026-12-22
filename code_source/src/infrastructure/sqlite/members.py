@@ -12,7 +12,7 @@ from domain.members.emergency_contacts import EmergencyContact, clean_contacts, 
 from domain.members.sex import parse_sex
 from domain.members.view import is_cancelled
 from domain.utils import normalize_name
-from infrastructure.sqlite import schema_v2
+from infrastructure.sqlite import member_schema
 from infrastructure.sqlite.connection import SqliteDatabase
 
 logger = logging.getLogger("alj")
@@ -50,7 +50,7 @@ def _text(fields: Mapping[str, Any], *keys: str, default: str = "") -> str:
 
 
 def _manual_member_record(fields: Mapping[str, Any], order_ref: str, order_date: str) -> Dict[str, Any]:
-    """The record of a manual addition, shaped like a HelloAsso export row (keys of schema_v2.write_members_to_v2)."""
+    """The record of a manual addition, shaped like a HelloAsso export row (keys of member_schema.write_members)."""
     payer_email = _text(fields, "email_primary")
     rec: Dict[str, Any] = {
         "order_ref": order_ref,
@@ -60,7 +60,7 @@ def _manual_member_record(fields: Mapping[str, Any], order_ref: str, order_date:
         "amount": float(fields.get("amount") or 0.0),
         "user_lastName": _text(fields, "last_name"),
         "user_firstName": _text(fields, "first_name"),
-        schema_v2.DOB_COLUMN: _text(fields, "birth_date"),
+        member_schema.DOB_COLUMN: _text(fields, "birth_date"),
         "champ_Sexe": _text(fields, "sex"),
         "champ_Téléphone ": _text(fields, "phone"),
         "champ_Adresse mail pour la réception des informations du club": payer_email,
@@ -173,7 +173,7 @@ class MemberRepository:
         """Insère ou met à jour un lot d'adhérents dans le schéma v2 (users / orders / purchases / purchase_options).
         Returns the number of purchases written; a database failure is rolled back and raised."""
         with SqliteDatabase.transaction() as conn:
-            stats = schema_v2.write_members_to_v2(conn.cursor(), members, season_name)
+            stats = member_schema.write_members(conn.cursor(), members, season_name)
         inserted_count = stats["purchases"]
         logger.info(f"[SQLITE] Synchro reussie : {inserted_count} adhesions enregistrees/mises a jour "
                     f"pour la saison {season_name}.")
@@ -196,7 +196,7 @@ class MemberRepository:
             rec = _manual_member_record(fields, order_ref, now.strftime("%Y-%m-%d"))
 
             cursor = conn.cursor()
-            stats = schema_v2.write_members_to_v2(cursor, [rec], season_name)
+            stats = member_schema.write_members(cursor, [rec], season_name)
             if not stats.get("purchases"):
                 raise InvalidRequest(HIGHER_PRIORITY_REGISTRATION)
         # Personal data (names) never goes to the logs: the order reference identifies the purchase
@@ -392,7 +392,7 @@ def _user_column_updates(fields: Dict[str, object]) -> Dict[str, Optional[str]]:
         updates["first_name_key"] = normalize_name(first_name).lower()
     if "birth_date" in fields:
         raw_birth_date = str(fields["birth_date"] or "").strip()
-        updates["birth_date"] = schema_v2.legacy_date_to_iso(raw_birth_date) if raw_birth_date else ""
+        updates["birth_date"] = member_schema.legacy_date_to_iso(raw_birth_date) if raw_birth_date else ""
         updates["birth_date_raw"] = raw_birth_date
     for column, default in _USER_YES_NO_DEFAULTS.items():
         if column in fields:

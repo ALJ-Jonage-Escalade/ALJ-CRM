@@ -116,7 +116,7 @@ class TestData:
             output.append(line)
 
     def members(self, competition_only: bool = False, statuses: list | None = None) -> list:
-        """Members of the `adherents` projection (id, nom, prenom, tarif, statut, email…); `statuses`: only those
+        """Members of the `adherents` projection (id, last_name, first_name, tarif_name, status, email_primary…); `statuses`: only those
         at one of these membership statuses."""
         return self._run("result = member_directory.list_members(competition_only=args['only'], statuses=args['statuses'])",
                          only=competition_only, statuses=statuses)

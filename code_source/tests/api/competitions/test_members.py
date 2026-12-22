@@ -15,7 +15,7 @@ class TestCompetitionMembers(ApiTestCase):
     def test_projection(self):
         self.seed_adherent(1)
         members = self.client.get("/api/competition-members").json()
-        self.assertEqual([(m["id"], m["nom"], m["licence_ffme"]) for m in members], [(1, "MARTIN", "654321")])
+        self.assertEqual([(m["id"], m["last_name"], m["licence_ffme"]) for m in members], [(1, "MARTIN", "654321")])
         # The body is built by hand (json_with_etag): the fields the contract declares are there, as declared
         declared = CompetitionMember.model_fields
         for m in members:
@@ -24,13 +24,13 @@ class TestCompetitionMembers(ApiTestCase):
 
     def test_status_filter(self):
         self.seed_adherent(1)
-        self.seed_adherent(2, nom="DURAND", statut="Validé")
-        self.seed_adherent(3, nom="PETIT", statut="Annulé")
+        self.seed_adherent(2, last_name="DURAND", status="Validé")
+        self.seed_adherent(3, last_name="PETIT", status="Annulé")
         ids = lambda params: [m["id"] for m in self.client.get("/api/competition-members", params=params).json()]  # noqa: E731
         self.assertEqual(sorted(ids({})), [1, 2, 3])
         self.assertEqual(ids({"status": "Terminé"}), [1])
         self.assertEqual(sorted(ids({"status": ["Terminé", "Validé"]})), [1, 2])
-        self.assertEqual(self.client.get("/api/competition-members", params={"status": "Terminé"}).json()[0]["statut"], "Terminé")
+        self.assertEqual(self.client.get("/api/competition-members", params={"status": "Terminé"}).json()[0]["status"], "Terminé")
         self.assertEqual(self.client.get("/api/competition-members", params={"status": "Fini"}).status_code, 422)
 
     def test_firestore_failure_is_an_error_not_an_empty_directory(self):

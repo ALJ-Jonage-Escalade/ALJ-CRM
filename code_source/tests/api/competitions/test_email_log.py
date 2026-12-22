@@ -11,7 +11,7 @@ from services.communications.email_log import logged_recipient, record_send
 class TestCompetitionEmailLog(ApiTestCase):
 
     def test_history_and_summary(self):
-        self.seed_adherent(3, email="ana@example.org")
+        self.seed_adherent(3, email_primary="ana@example.org")
         comp = self.create()["id"]
         participants.add_participant(comp, 3)
         record_send("competition_email", "coach@alj.example", [logged_recipient("ana@example.org", "Ana", 3)], "Rappel",

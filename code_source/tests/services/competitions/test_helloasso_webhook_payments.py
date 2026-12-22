@@ -102,7 +102,7 @@ class TestWebhookPayments(ApiTestCase):
         self.assertEqual(competitions.get_competition_doc(self.comp)["participants"], [])
 
     def test_payment_of_a_member_without_licence_is_kept_without_adding_them(self):
-        self.seed_adherent(101, statut="Validé")
+        self.seed_adherent(101, status="Validé")
         item = payment_item(7777, 9999, 1500)
         report = HelloAssoWebhookService.reconcile_payment_items({"eventType": "Payment"}, items=[item])
         self.assertEqual((report["matched_count"], report["anomalies_count"]), (0, 1), report)

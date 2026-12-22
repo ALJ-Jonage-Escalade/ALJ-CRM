@@ -1,5 +1,5 @@
 """Priority of a person's registrations in a season: the one that counts when a person has several (a refunded,
-cancelled or waiting-list registration never hides a paid one). Shared by the member writers (schema_v2), the FFME
+cancelled or waiting-list registration never hides a paid one). Shared by the member writers (member_schema), the FFME
 export, the competitions' member list and the HelloAsso membership import planner."""
 
 from __future__ import annotations

@@ -15,7 +15,7 @@ class TestParticipants(ApiTestCase):
     def setUp(self):
         super().setUp()
         self.seed_adherent(1)
-        self.seed_adherent(2, nom="DURAND", prenom="Léa", tarif="Loisir adulte")
+        self.seed_adherent(2, last_name="DURAND", first_name="Léa", tarif_name="Loisir adulte")
         self.comp = self.create()["id"]
 
     def url(self, suffix=""):
@@ -41,29 +41,16 @@ class TestParticipants(ApiTestCase):
 
     def test_sex_is_read_from_the_member(self):
         """The participant row holds no sex: the view reads the member's, so a correction shows at once."""
-        self.seed_adherent(3, nom="WEASLEY", prenom="Ginny", sex="F")
+        self.seed_adherent(3, last_name="WEASLEY", first_name="Ginny", sex="F")
         r = self.client.post(self.url(), json={"adherent_id": 3})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertNotIn("sex", documents.load_comp_doc(self.comp)["participants"][0])  # not copied
         self.assertEqual(next(p for p in r.json()["participants"] if p["adherent_id"] == 3)["sex"], "F")
         self.assertEqual(self.listed_participant(3)["sex"], "F")
 
-        self.seed_adherent(3, nom="WEASLEY", prenom="Ginny", sex=None)  # sex cleared on the member record
+        self.seed_adherent(3, last_name="WEASLEY", first_name="Ginny", sex=None)  # sex cleared on the member record
         competition_store.invalidate_cache()
         self.assertIsNone(self.listed_participant(3)["sex"])
-
-    def test_sex_of_older_rows_and_directory(self):
-        """Rows written before plans/sex-enum.md hold a copied `gender` (dropped); directory documents not
-        rewritten since hold `gender` (read as a code)."""
-        self.seed_adherent(3, gender="Femme")
-        participants.add_participant(self.comp, 3)
-        doc = documents.load_comp_doc(self.comp)
-        doc["participants"][0]["gender"] = "Homme"
-        self.fake.upsert_document("competitions", doc["_doc_id"], {k: v for k, v in doc.items() if k != "_doc_id"})
-        competition_store.invalidate_cache()
-        participant = self.listed_participant(3)
-        self.assertEqual(participant["sex"], "F")
-        self.assertNotIn("gender", participant)
 
     def reads_during(self, method, url, body=None):
         """(response, competition documents read, coaches collection reads) of one request."""
@@ -173,7 +160,7 @@ class TestParticipants(ApiTestCase):
         september = self.create(date_competition="2026-09-12")["id"]
         self.seed_adherent(3, seasons=["2025-2026"])  # not renewed yet
         self.assertIn("2026-2027", self.refused_reason(september, 3))
-        self.seed_adherent(4, statut="Validé")
+        self.seed_adherent(4, status="Validé")
         self.assertIn("non terminée", self.refused_reason(september, 4))
         self.seed_adherent(5, licence=" ")
         self.assertIn("Numéro de licence", self.refused_reason(september, 5))
@@ -204,7 +191,7 @@ class TestParticipants(ApiTestCase):
 
     def test_load_group_only_adds_licensed_members_whatever_the_statuses_sent(self):
         september = self.create(date_competition="2026-09-12")["id"]
-        self.seed_adherent(3, statut="Validé")
+        self.seed_adherent(3, status="Validé")
         self.seed_adherent(4, licence="")
         self.seed_adherent(5, seasons=["2025-2026"])
         r = self.client.post(f"/api/competitions/{september}/load-group", params={"status": ["Terminé", "Validé"]})

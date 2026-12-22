@@ -110,8 +110,8 @@ class TestMigrateCompetitionsAndDirectory(FirestoreRepoTestCase):
 
     def setUp(self):
         super().setUp()
-        self.seed_adherent(1, nom="GRANGER")
-        self.seed_adherent(2, nom="WEASLEY", ffme_category="U11")
+        self.seed_adherent(1, last_name="GRANGER")
+        self.seed_adherent(2, last_name="WEASLEY", ffme_category="U11")
         self.store = members_store()
         for number, (name, day) in enumerate((("Coupe de printemps", "2026-03-14"), ("Open d'automne", "2026-10-03"), ("Sans date", ""))):
             competition_id = competitions.save_competition(Competition(id=700 + number, nom=name, date_competition=day))
@@ -159,7 +159,7 @@ class TestMigrateCompetitionsAndDirectory(FirestoreRepoTestCase):
 
     def test_empty_category_copied_before_the_migration_is_computed(self):
         # After the deploy, before this run: the directory rebuilt with '' and a competitor added copies it
-        self.seed_adherent(1, nom="GRANGER", ffme_category="")
+        self.seed_adherent(1, last_name="GRANGER", ffme_category="")
         competition_id = competitions.save_competition(Competition(id=710, nom="Ajout après déploiement", date_competition="2026-10-10"))
         participants.add_participant(competition_id, 1)
         self.assertEqual(self.rows_by_name()["Ajout après déploiement"]["categorie"], "")

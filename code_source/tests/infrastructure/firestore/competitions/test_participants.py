@@ -14,8 +14,8 @@ class TestParticipants(FirestoreRepoTestCase):
     def setUp(self):
         super().setUp()
         self.seed_adherent(101)
-        self.seed_adherent(102, nom="DUPONT", prenom="Léa", licence="111222",
-                           tarif="Loisir")
+        self.seed_adherent(102, last_name="DUPONT", first_name="Léa", licence="111222",
+                           tarif_name="Loisir")
         self.comp_id = competitions.save_competition(Competition(nom="Épreuve A", prix=15.0))
 
     def test_add_selection_payment_remove(self):
@@ -51,7 +51,7 @@ class TestParticipants(FirestoreRepoTestCase):
         self.assertEqual(participants.list_participants(self.comp_id), [])
 
     def test_new_participant_copies_the_member_s_category(self):
-        self.seed_adherent(103, nom="PETIT", ffme_category="U15")
+        self.seed_adherent(103, last_name="PETIT", ffme_category="U15")
         participants.add_participant(self.comp_id, 103)
         participants.load_competition_group_doc(self.comp_id, {101})  # adds 101, without a category
         categories = {p.adherent_id: p.categorie for p in participants.list_participants(self.comp_id)}
@@ -89,7 +89,7 @@ class TestModificationsConcurrentes(FirestoreRepoTestCase):
     def setUp(self):
         super().setUp()
         self.seed_adherent(101)
-        self.seed_adherent(102, nom="DUPONT", prenom="Léa", licence="111222")
+        self.seed_adherent(102, last_name="DUPONT", first_name="Léa", licence="111222")
         self.comp_id = competitions.save_competition(Competition(nom="Épreuve C", prix=15.0))
         participants.add_participant(self.comp_id, 101)
         participants.add_participant(self.comp_id, 102)
@@ -133,7 +133,7 @@ class TestModificationsConcurrentes(FirestoreRepoTestCase):
         self.assertEqual(doc["total_collecte"], 15.0)
 
     def test_ajout_concurrent_preserve(self):
-        self.seed_adherent(103, nom="BERNARD", prenom="Tom", licence="333444")
+        self.seed_adherent(103, last_name="BERNARD", first_name="Tom", licence="333444")
         state = self._concurrent_once(lambda: participants.add_participant(self.comp_id, 103))
         participants.apply_helloasso_payment(self.comp_id, 101, 15.0, order_ref="ORD-1")
         self.assertTrue(state["done"])
@@ -158,7 +158,7 @@ class TestModificationsConcurrentes(FirestoreRepoTestCase):
         self.assertEqual(self._parts()[101].statut_paiement, PaymentStatus.PAYE)
 
     def test_add_participant_retourne_l_identifiant(self):
-        self.seed_adherent(104, nom="PETIT", prenom="Zoé", licence="555666")
+        self.seed_adherent(104, last_name="PETIT", first_name="Zoé", licence="555666")
         self.assertEqual(participants.add_participant(self.comp_id, 104), 104)
 
 

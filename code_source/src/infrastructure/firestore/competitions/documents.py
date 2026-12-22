@@ -8,9 +8,7 @@ Firestore model of the competitions domain (one module per domain in this packag
 - `adherents/{id}`            : snapshot of the members (mirror of database.db);
 - `helloasso_items/{id_item}` : mirror of the HelloAsso payments + their links.
 
-Identifier normalization: legacy documents created by the web page had a random Firestore
-id. When the competitions are listed, such a document is copied to the canonical id `str(id)`
-and the legacy one deleted; writes always target the canonical id.
+A competition document's id is its business identifier `str(id)`.
 """
 from __future__ import annotations
 
@@ -19,12 +17,11 @@ import logging
 import time
 from typing import Any, Callable, Optional, TypedDict, TypeVar, cast
 
-from domain.competitions.models import LEGACY_COACH_SLOTS, Competition, PaymentStatus, coach_ids_of, default_deadline
+from domain.competitions.models import Competition, PaymentStatus, coach_ids_of, default_deadline
 from infrastructure.firestore.client import (
     META_KEYS,
     FirestoreClient,
     FirestoreConflictError,
-    FirestoreError,
 )
 
 logger = logging.getLogger("alj")
@@ -152,44 +149,13 @@ def new_id() -> int:
 
 
 def list_comp_docs() -> list[dict[str, Any]]:
-    """Every `competitions` document, deduplicated by business identifier.
-
-    One business identifier can exist under two documents (legacy PWA creation with a random
-    Firestore id): the most recent document wins, it is copied to the canonical id `str(id)`
-    and the duplicates are deleted."""
-    docs = FirestoreClient.list_documents(COLLECTION_COMPETITIONS)
-    kept: dict[str, dict[str, Any]] = {}
-    for doc in docs:
-        if doc.get("id") is None:
-            kept.setdefault(str(doc.get("_doc_id") or ""), doc)
-            continue
-        key = str(doc.get("id"))
-        current = kept.get(key)
-        if current is None or str(doc.get("updated_at") or "") > str(current.get("updated_at") or ""):
-            kept[key] = doc
-    for key, doc in list(kept.items()):
-        if doc.get("id") is None:
-            continue
-        doc_id = doc.get("_doc_id") or key
-        if doc_id == key:
-            continue
-        try:
-            FirestoreClient.upsert_document(COLLECTION_COMPETITIONS, key, clean_doc(doc))
-            FirestoreClient.delete_document(COLLECTION_COMPETITIONS, doc_id)
-            doc["_doc_id"] = key
-        except FirestoreError as e:
-            logger.warning(f"[FIRESTORE] Normalisation de l'épreuve #{key} impossible : {e}")
-    return list(kept.values())
+    """Every `competitions` document."""
+    return FirestoreClient.list_documents(COLLECTION_COMPETITIONS)
 
 
 def load_comp_doc(competition_id: int | str) -> dict[str, Any] | None:
-    """The document of a competition (fast path: canonical identifier)."""
-    wanted = str(competition_id)
-    doc = FirestoreClient.get_document(COLLECTION_COMPETITIONS, wanted)
-    if doc is not None and str(doc.get("id")) == wanted:
-        return doc
-    matches = [d for d in list_comp_docs() if str(d.get("id")) == wanted]
-    return matches[0] if matches else None
+    """The document of a competition, None when there is none."""
+    return FirestoreClient.get_document(COLLECTION_COMPETITIONS, str(competition_id))
 
 
 def _coach_names(coach_ids: list[int], coaches: dict[int, str]) -> list[str]:
@@ -197,11 +163,11 @@ def _coach_names(coach_ids: list[int], coaches: dict[int, str]) -> list[str]:
 
 
 def api_doc(doc: dict[str, Any], coaches: dict[int, str]) -> CompetitionDoc:
-    """Document for the web pages: `coach_ids` normalized (legacy slots read too) and
+    """Document for the web pages: `coach_ids` normalized and
     `coaches` resolved from the coaches collection, never the stored copy. Only a deadline set by
     hand is stored: the default one (1 week before the start) follows the start date."""
     # The stored fields as they are (no conversion): a Firestore document, shaped as CompetitionDoc by the writers
-    out = cast(CompetitionDoc, {k: v for k, v in clean_doc(doc).items() if k not in LEGACY_COACH_SLOTS})
+    out = cast(CompetitionDoc, clean_doc(doc))
     out["deadline"] = str(doc.get("deadline") or "").strip() or default_deadline(str(doc.get("date_competition") or ""))
     out["prix_categories"] = dict(doc.get("prix_categories") or {})
     out["coach_ids"] = coach_ids_of(doc)
@@ -211,26 +177,7 @@ def api_doc(doc: dict[str, Any], coaches: dict[int, str]) -> CompetitionDoc:
 
 
 def comp_from_doc(doc: dict[str, Any]) -> Competition:
-    row = {
-        "id": doc.get("id"),
-        "id_ffme": doc.get("id_ffme"),
-        "nom": doc.get("nom"),
-        "date_competition": doc.get("date_competition"),
-        "date_fin": doc.get("date_fin"),
-        "deadline": doc.get("deadline"),
-        "prix": doc.get("prix"),
-        "prix_categories": doc.get("prix_categories"),
-        "statut": doc.get("statut"),
-        "url_resultats": doc.get("url_resultats"),
-        "resultats_synced_at": doc.get("resultats_synced_at"),
-        "created_at": doc.get("created_at"),
-        "updated_at": doc.get("updated_at"),
-        "whatsapp_link": doc.get("whatsapp_link"),
-        "_doc_id": doc.get("_doc_id"),
-        "coach_ids": doc.get("coach_ids"),
-        **{slot: doc.get(slot) for slot in LEGACY_COACH_SLOTS},
-    }
-    return Competition.from_row(row)
+    return Competition.from_row(doc)
 
 
 def build_comp_doc(doc: dict[str, Any] | None, comp: Competition) -> dict[str, Any]:

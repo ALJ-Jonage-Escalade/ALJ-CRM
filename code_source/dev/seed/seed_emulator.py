@@ -187,13 +187,13 @@ def build_people(fake, rng, planning):
 
 
 def member_record(fake, rng, person, season, order_no):
-    """Record in the HelloAsso import format (keys read by schema_v2).
+    """Record in the HelloAsso import format (keys read by member_schema).
 
     Keys, the "Validé" / "Terminé" statuses and "Oui"/"Non" answers are the HelloAsso form's own
     (French) values, matched by the app; every other value is English. Members with a licence number are
     "Terminé" (licence confirmed: only they can be added to a competition), the incomplete ones "Validé"."""
     from hp_names import PARENTS
-    from infrastructure.sqlite.schema_v2 import DOB_COLUMN
+    from infrastructure.sqlite.member_schema import DOB_COLUMN
     first, last, group = person["first"], person["last"], person["group"]
     email = f"{ascii_slug(first)}.{ascii_slug(last)}@{EMAIL_DOMAIN}"
     if person["minor"]:
@@ -492,17 +492,17 @@ def seed_helloasso_items(competitions):
     from infrastructure.firestore.competitions import helloasso_items, member_directory
 
     cup, lead_open, regional = competitions[0], competitions[1], competitions[2]
-    members = [a for a in member_directory.list_members(competition_only=True) if a.get("num_licence")]
+    members = [a for a in member_directory.list_members(competition_only=True) if a.get("licence_ffme")]
     if len(members) < 8:
         print(f"⚠️  HelloAsso items skipped: {len(members)} competitors with a licence (8 needed)")
         return 0
     today = datetime.date.today()
 
     def name(member):
-        return member["prenom"], member["nom"].title()
+        return member["first_name"], member["last_name"].title()
 
     def licence(member):
-        return ("Numéro de licence FFME", member["num_licence"])
+        return ("Numéro de licence FFME", member["licence_ffme"])
 
     def number(comp):
         return ("Numéro de la compétition", comp.id_ffme)

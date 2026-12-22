@@ -23,8 +23,8 @@ def displayed_count(page: Page) -> int:
 
 def find(page: Page, member: dict) -> Locator:
     """Searches the member (by last name) and returns their row."""
-    page.get_by_test_id("member-search").fill(member["nom"])
-    return page.get_by_test_id(ROWS).filter(has_text=member["prenom"]).filter(has_text=member["nom"].upper())
+    page.get_by_test_id("member-search").fill(member["last_name"])
+    return page.get_by_test_id(ROWS).filter(has_text=member["first_name"]).filter(has_text=member["last_name"].upper())
 
 
 def open_record(page: Page, member: dict, role: str = "admin") -> Locator:
@@ -32,7 +32,7 @@ def open_record(page: Page, member: dict, role: str = "admin") -> Locator:
     open_members(page, role)
     find(page, member).get_by_test_id("member-record").click()
     panel = page.get_by_test_id("record-panel")
-    expect(panel.get_by_test_id("record-name")).to_have_text(f"{member['prenom']} {member['nom'].upper()}")
+    expect(panel.get_by_test_id("record-name")).to_have_text(f"{member['first_name']} {member['last_name'].upper()}")
     return panel
 
 
