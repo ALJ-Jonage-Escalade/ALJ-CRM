@@ -136,11 +136,14 @@ class HelloAssoItem(BaseModel):
     ignore_motif: str = ""
     ignored_by: Optional[str] = None
     ignored_at: Optional[str] = None
+    licence_problem: Optional[str] = Field(
+        None, description="Why the linked member could not be added to the competition: the item still waits for a coach")
 
 
 class ItemLinked(BaseModel):
     status: Literal["success"]
     linked: bool = Field(description="The item now pays for a participant")
+    licence_problem: Optional[str] = Field(None, description="Why the chosen member could not be added to the competition")
 
 
 class ResultsFetched(BaseModel):

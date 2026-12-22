@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from support.api_case import ApiTestCase
 
-from infrastructure.firestore.competitions import competitions, documents, member_directory, participants
+from infrastructure.firestore.competitions import competitions, documents, helloasso_items, member_directory, participants
 from infrastructure.firestore.client import FirestoreClient, FirestoreError
 from services.competitions.helloasso_webhook import HelloAssoWebhookService
 
@@ -100,3 +100,18 @@ class TestWebhookPayments(ApiTestCase):
         self.assertEqual(r.json()["status"], "error")
         self.assertEqual(self.fake.list_documents("helloasso_items"), [])
         self.assertEqual(competitions.get_competition_doc(self.comp)["participants"], [])
+
+    def test_payment_of_a_member_without_licence_is_kept_without_adding_them(self):
+        self.seed_adherent(101, status="Validé")
+        item = payment_item(7777, 9999, 1500)
+        report = HelloAssoWebhookService.reconcile_payment_items({"eventType": "Payment"}, items=[item])
+        self.assertEqual((report["matched_count"], report["anomalies_count"]), (0, 1), report)
+        self.assertIn("non terminée", report["anomalies"][0]["reason"])
+        self.assertEqual(competitions.get_competition_doc(self.comp)["participants"], [])
+        [waiting] = helloasso_items.list_unlinked_items()
+        self.assertEqual((waiting["id_item"], waiting["montant"], waiting["adherent_id"]), (7777, 15.0, 101))
+
+        self.seed_adherent(101)  # licence confirmed, then HelloAsso delivers the notification again
+        self.receive(item)
+        self.assertEqual(self.payment(), (True, "paye", 15.0, ["9999"]))
+        self.assertEqual(helloasso_items.list_unlinked_items(), [])

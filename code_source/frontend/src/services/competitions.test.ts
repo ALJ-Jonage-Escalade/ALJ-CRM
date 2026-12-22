@@ -38,17 +38,17 @@ describe("competitions service", () => {
     ]);
   });
 
-  it("adds a member as a selected competitor, loads the group at the statuses given, pays by hand", async () => {
+  it("adds a member as a selected competitor, loads the group, pays by hand", async () => {
     const { client, sent } = recordingClient();
     const competitionsApi = createCompetitionsApi(client);
     await competitionsApi.addParticipant(4, 17);
-    await competitionsApi.loadGroup(4, ["Validé", "En cours"]);
+    await competitionsApi.loadGroup(4);
     await competitionsApi.payManually(4, 17, 12.5);
     await competitionsApi.withdraw(4, 17, { mode: "withdraw", note: "blessure" });
     await competitionsApi.removeParticipant(4, 17);
     expect(sent).toEqual([
       { method: "POST", path: "/api/competitions/4/participants", body: { adherent_id: 17, selectionne: true } },
-      { method: "POST", path: "/api/competitions/4/load-group?status=Validé&status=En cours", body: undefined },
+      { method: "POST", path: "/api/competitions/4/load-group", body: undefined },
       { method: "POST", path: "/api/competitions/4/participants/17/manual-payment", body: { montant: 12.5 } },
       { method: "POST", path: "/api/competitions/4/participants/17/cancel", body: { mode: "withdraw", note: "blessure" } },
       { method: "DELETE", path: "/api/competitions/4/participants/17", body: undefined },

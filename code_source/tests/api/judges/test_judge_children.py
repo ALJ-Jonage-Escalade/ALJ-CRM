@@ -10,6 +10,7 @@ from support.api_case import ApiTestCase
 from support.member_db import MemberDbTestCase
 
 from domain.members.age_rules import season_of
+from infrastructure.firestore.competitions import participants
 from infrastructure.sqlite.connection import SqliteDatabase
 from infrastructure.sqlite.members import MemberRepository
 
@@ -60,8 +61,7 @@ class JudgeChildrenTestCase(MemberDbTestCase, ApiTestCase):
         """A competition with these members selected and these judges; its id."""
         competition_id: int = self.create(nom=name, date_competition=date)["id"]
         for user_id in selected:
-            r = self.client.post(f"/api/competitions/{competition_id}/participants", json={"adherent_id": user_id, "selectionne": True})
-            self.assertEqual(r.status_code, 200, r.text)
+            participants.add_participant(competition_id, user_id)
         if judges:
             r = self.client.put(f"/api/competitions/{competition_id}/judges", json={"judge_ids": list(judges)})
             self.assertEqual(r.status_code, 200, r.text)
@@ -102,7 +102,7 @@ class TestChildrenCompetitions(JudgeChildrenTestCase):
         marie = self.parent_judge(lea)
         self.competition("Autre enfant", TODAY, hugo)
         listed = self.competition("Inscrite, non retenue", TODAY)
-        self.client.post(f"/api/competitions/{listed}/participants", json={"adherent_id": lea, "selectionne": False})
+        participants.add_participant(listed, lea, selectionne=False)
         cancelled = self.competition("Annulée", TODAY, lea)
         r = self.client.post(f"/api/competitions/{cancelled}/participants/{lea}/cancel", json={"mode": "perdu", "note": "Blessée"})
         self.assertEqual(r.status_code, 200, r.text)

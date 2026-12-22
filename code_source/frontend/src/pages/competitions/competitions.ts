@@ -27,7 +27,8 @@ export type MemberSlot = Pick<
 >;
 
 /** Membership statuses of the members offered as competitors (« Terminé »: FFME licence confirmed), sent as
-    ?status= to GET /api/competition-members and POST …/load-group. The member list fetched with it also gives the
+    ?status= to GET /api/competition-members. The server checks the licence again when one is added, for the
+    competition's own season (domain/competitions/eligibility.py). The member list fetched with it also gives the
     participants their tariff and group: a licensed competitor never goes back to another status. */
 export const COMPETITOR_STATUSES: readonly MemberStatus[] = ["Terminé"];
 /** « Terminé » (or « Terminé » ou « Validé »…), for the coach-facing texts. */

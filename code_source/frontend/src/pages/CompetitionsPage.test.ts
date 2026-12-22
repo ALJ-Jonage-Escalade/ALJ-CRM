@@ -479,9 +479,8 @@ describe("CompetitionsPage", () => {
     await openMore(byId);
     inBody("load-group")!.click();
     await settle();
-    expect(server.queries.filter((q) => q.path === "/api/competitions/10/load-group").map((q) => q.status)).toEqual([["Terminé"]]);
     expect(document.querySelector("#toast")!.textContent).toContain(
-      "Tous les membres « Terminé » du groupe « Compétition » sont déjà présents dans la liste.",
+      "Tous les membres du groupe « Compétition » licenciés pour la saison de la compétition sont déjà présents dans la liste.",
     );
   });
 

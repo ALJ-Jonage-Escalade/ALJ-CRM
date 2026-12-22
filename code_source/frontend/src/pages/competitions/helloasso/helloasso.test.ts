@@ -41,6 +41,14 @@ const MEMBERS: MemberSlot[] = [
 ];
 
 describe("helloasso", () => {
+  it("keeps a payment waiting while its member has no licence for the competition", () => {
+    const refused = item({ competition_id: 10, adherent_id: 1, source: "webhook", licence_problem: "Pas de licence FFME" });
+    expect(isLinked(refused)).toBe(false);
+    expect(itemCounts([refused])).toEqual({ all: 1, linked: 0, unlinked: 1, ignored: 0 });
+    expect(pendingIds([refused])).toEqual([1]);
+    expect(isLinked({ ...refused, licence_problem: null })).toBe(true);
+  });
+
   it("reads the raw item, custom fields from answer or value", () => {
     const info = itemInfo(item({ raw_json: JSON.stringify(RAW), date_item: "" }));
     expect(info).toMatchObject({

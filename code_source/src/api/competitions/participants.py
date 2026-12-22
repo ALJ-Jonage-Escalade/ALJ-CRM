@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
-
-from fastapi import APIRouter, Query
+from fastapi import APIRouter
 
 from api.competitions.schemas.participants import (
     CANCEL_MODES,
@@ -14,7 +12,6 @@ from api.competitions.schemas.participants import (
     ParticipantUpdate,
 )
 from api.competitions.schemas.views import Competition, GroupLoaded
-from api.members.schemas import MemberStatus
 from api.responses import STORAGE_ERRORS, document_responses
 from infrastructure.firestore.competitions.documents import CompetitionDoc
 from services.json_types import Doc
@@ -25,6 +22,7 @@ router = APIRouter(prefix="/api/competitions/{competition_id}")
 
 @router.post("/participants", response_model=None, responses=document_responses(Competition, 404, *STORAGE_ERRORS))
 def add_participant(competition_id: int, body: ParticipantAdd) -> CompetitionDoc:
+    """409 `not_licensed`, with the reason, when the member has no confirmed FFME licence for the competition's season."""
     return Service.add_participant(competition_id, body.adherent_id, body.selectionne)
 
 
@@ -53,9 +51,7 @@ def remove_participant(competition_id: int, adherent_id: int) -> CompetitionDoc:
 
 
 @router.post("/load-group", response_model=None, responses=document_responses(GroupLoaded, 404, *STORAGE_ERRORS))
-def load_competition_group(
-    competition_id: int,
-    status: Optional[List[MemberStatus]] = Query(None, description="Only the members at one of these statuses (repeatable)"),
-) -> Doc:
-    added, competition = Service.load_competition_group(competition_id, status)
+def load_competition_group(competition_id: int) -> Doc:
+    """Only the members with a confirmed FFME licence for the competition's season."""
+    added, competition = Service.load_competition_group(competition_id)
     return {"added": added, "competition": competition}

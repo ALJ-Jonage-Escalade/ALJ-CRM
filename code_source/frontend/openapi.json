@@ -490,6 +490,7 @@
     "/api/competitions/{competition_id}/participants": {
       "post": {
         "summary": "Add Participant",
+        "description": "409 `not_licensed`, with the reason, when the member has no confirmed FFME licence for the competition's season.",
         "operationId": "add_participant_api_competitions__competition_id__participants_post",
         "parameters": [
           {
@@ -910,6 +911,7 @@
     "/api/competitions/{competition_id}/load-group": {
       "post": {
         "summary": "Load Competition Group",
+        "description": "Only the members with a confirmed FFME licence for the competition's season.",
         "operationId": "load_competition_group_api_competitions__competition_id__load_group_post",
         "parameters": [
           {
@@ -920,34 +922,6 @@
               "type": "integer",
               "title": "Competition Id"
             }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "array",
-                  "items": {
-                    "enum": [
-                      "Validé",
-                      "Traité",
-                      "En cours",
-                      "Terminé",
-                      "Annulé"
-                    ],
-                    "type": "string"
-                  }
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Only the members at one of these statuses (repeatable)",
-              "title": "Status"
-            },
-            "description": "Only the members at one of these statuses (repeatable)"
           }
         ],
         "responses": {
@@ -9753,6 +9727,18 @@
               }
             ],
             "title": "Ignored At"
+          },
+          "licence_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Problem",
+            "description": "Why the linked member could not be added to the competition: the item still waits for a coach"
           }
         },
         "additionalProperties": true,
@@ -9956,6 +9942,18 @@
             "type": "boolean",
             "title": "Linked",
             "description": "The item now pays for a participant"
+          },
+          "licence_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Problem",
+            "description": "Why the chosen member could not be added to the competition"
           }
         },
         "type": "object",

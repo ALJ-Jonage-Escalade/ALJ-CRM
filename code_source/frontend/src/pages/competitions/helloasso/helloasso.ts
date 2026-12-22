@@ -8,7 +8,8 @@ import { sortCompetitions, type Competition, type MemberSlot } from "../competit
 
 export type HelloAssoItem = Schemas["HelloAssoItem"];
 
-export const isLinked = (item: HelloAssoItem): boolean => item.competition_id != null && item.adherent_id != null;
+/** Pays for a participant. Linked to a member who could not be added (`licence_problem`), it still waits for a coach. */
+export const isLinked = (item: HelloAssoItem): boolean => item.competition_id != null && item.adherent_id != null && !item.licence_problem;
 /** Set aside by a coach (test, purchase unrelated to a competition…). */
 export const isIgnored = (item: HelloAssoItem): boolean => item.ignore === true && !isLinked(item);
 

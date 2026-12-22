@@ -14,7 +14,6 @@ import { createCompetitionsApi } from "../../../services/competitions";
 import {
   countLine,
   counts,
-  COMPETITOR_STATUSES,
   competitorStatusesLabel,
   deadlineOf,
   shownDiscipline,
@@ -115,12 +114,12 @@ async function add(m: MemberSlot): Promise<void> {
 }
 
 async function loadGroup(): Promise<void> {
-  await writer.run(() => competitionsApi.loadGroup(c.value.id, COMPETITOR_STATUSES), {
+  await writer.run(() => competitionsApi.loadGroup(c.value.id), {
     competition: (answer) => answer.competition,
     done: (r) =>
       r.added
         ? `🧗 ${r.added} compétiteur(s) du groupe « Compétition » ajouté(s) à la liste.`
-        : `ℹ️ Tous les membres ${competitorStatusesLabel} du groupe « Compétition » sont déjà présents dans la liste.`,
+        : "ℹ️ Tous les membres du groupe « Compétition » licenciés pour la saison de la compétition sont déjà présents dans la liste.",
   });
 }
 

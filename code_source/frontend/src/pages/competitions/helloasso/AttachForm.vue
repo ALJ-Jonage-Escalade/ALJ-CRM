@@ -83,6 +83,15 @@ const th = "py-1 pr-3 align-top text-left font-semibold whitespace-nowrap text-s
         <i>{{ item.ignore_motif }}</i>
       </template>
     </p>
+    <p
+      v-if="item.licence_problem"
+      class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs"
+      data-testid="attach-licence-problem"
+    >
+      ⚠️
+      <b>Compétiteur non ajouté.</b>
+      {{ item.licence_problem }} Corrigez sa fiche (import des licences), puis enregistrez de nouveau le rattachement.
+    </p>
     <table class="w-full text-xs">
       <tbody>
         <tr v-if="info.itemName">

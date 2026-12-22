@@ -117,7 +117,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add Participant */
+        /**
+         * Add Participant
+         * @description 409 `not_licensed`, with the reason, when the member has no confirmed FFME licence for the competition's season.
+         */
         post: operations["add_participant_api_competitions__competition_id__participants_post"];
         delete?: never;
         options?: never;
@@ -191,7 +194,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Load Competition Group */
+        /**
+         * Load Competition Group
+         * @description Only the members with a confirmed FFME licence for the competition's season.
+         */
         post: operations["load_competition_group_api_competitions__competition_id__load_group_post"];
         delete?: never;
         options?: never;
@@ -3736,6 +3742,11 @@ export interface components {
             ignored_by?: string | null;
             /** Ignored At */
             ignored_at?: string | null;
+            /**
+             * Licence Problem
+             * @description Why the linked member could not be added to the competition: the item still waits for a coach
+             */
+            licence_problem?: string | null;
         } & {
             [key: string]: unknown;
         };
@@ -3834,6 +3845,11 @@ export interface components {
              * @description The item now pays for a participant
              */
             linked: boolean;
+            /**
+             * Licence Problem
+             * @description Why the chosen member could not be added to the competition
+             */
+            licence_problem?: string | null;
         };
         /**
          * Judge
@@ -6358,10 +6374,7 @@ export interface operations {
     };
     load_competition_group_api_competitions__competition_id__load_group_post: {
         parameters: {
-            query?: {
-                /** @description Only the members at one of these statuses (repeatable) */
-                status?: ("Validé" | "Traité" | "En cours" | "Terminé" | "Annulé")[] | null;
-            };
+            query?: never;
             header?: never;
             path: {
                 competition_id: number;
