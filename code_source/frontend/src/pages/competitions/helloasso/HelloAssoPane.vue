@@ -169,13 +169,19 @@ function decided(outcome: keyof PassTally): void {
 
 async function link(competitionId: number | null, adherentId: number | null, comment: string): Promise<void> {
   const it = open.value!;
-  const both = competitionId != null && adherentId != null;
   const answer = await writer.run(
     () => competitionsApi.linkPayment(it.id_item, { competition_id: competitionId, adherent_id: adherentId, commentaire: comment }),
-    { done: both ? "✅ Paiement HelloAsso rattaché avec succès !" : "💾 Enregistré (paiement non rattaché)." },
+    {
+      done: (saved) =>
+        saved.licence_problem
+          ? `⚠️ Paiement enregistré, mais compétiteur non ajouté. ${saved.licence_problem}`
+          : saved.linked
+            ? "✅ Paiement HelloAsso rattaché avec succès !"
+            : "💾 Enregistré (paiement non rattaché).",
+    },
   );
   if (answer) {
-    decided(both ? "linked" : "saved");
+    decided(answer.linked ? "linked" : "saved");
   }
 }
 
@@ -341,6 +347,9 @@ const chip = (active: boolean) => [
                   <template v-else-if="isIgnored(it)">🚫 Ignoré{{ it.ignore_motif ? ` (${it.ignore_motif})` : "" }}</template>
                   <template v-else>⚠️ En attente</template>
                 </div>
+                <div v-if="it.licence_problem" class="mt-0.5 text-[11px] text-amber-700" data-testid="ha-licence-problem">
+                  {{ it.licence_problem }}
+                </div>
                 <div v-if="it.commentaire" class="mt-0.5 text-[11px] text-slate-500 italic">💬 {{ it.commentaire }}</div>
               </td>
               <td class="px-2.5 py-2">
@@ -353,7 +362,7 @@ const chip = (active: boolean) => [
               </td>
               <td class="px-2.5 py-2">
                 <UiBadge :color="isLinked(it) ? 'green' : isIgnored(it) ? 'slate' : 'amber'">
-                  {{ isIgnored(it) ? "ignoré" : it.source || (isLinked(it) ? "manuel" : "attente") }}
+                  {{ isIgnored(it) ? "ignoré" : (!it.licence_problem && it.source) || (isLinked(it) ? "manuel" : "attente") }}
                 </UiBadge>
               </td>
               <td class="px-2.5 py-2 text-center whitespace-nowrap">

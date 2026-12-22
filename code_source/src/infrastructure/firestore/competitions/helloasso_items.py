@@ -34,6 +34,12 @@ def _link_fields(competition_id: int | None, adherent_id: int | None, source: st
             "source": source, "link_updated_at": now}
 
 
+def _pays_for(item: ItemDoc) -> tuple[int, int] | None:
+    """(competition id, member id) the item is linked to, None unless both are set."""
+    competition_id, adherent_id = item.get("competition_id"), item.get("adherent_id")
+    return None if competition_id is None or adherent_id is None else (competition_id, adherent_id)
+
+
 def _is_paid_item(item: ItemDoc) -> bool:
     return str(item.get("etat") or "").lower() in {str(s).lower() for s in competition_matching.STATUTS_PAYES}
 
@@ -115,19 +121,24 @@ def list_helloasso_links() -> dict[int, dict[str, Any]]:
     return result
 
 
-def set_item_link(id_item: int, competition_id: int | None, adherent_id: int | None, source: str = "manuel") -> None:
+def set_item_link(id_item: int, competition_id: int | None, adherent_id: int | None, source: str = "manuel",
+                  licence_problem: str | None = None) -> None:
+    """`licence_problem`: why the member could not be added to the competition; the item then stays on the coach's
+    to-do list (list_unlinked_items) although it is linked."""
     FirestoreClient.update_fields(documents.COLLECTION_ITEMS, str(id_item),
-                                  _link_fields(competition_id, adherent_id, source, documents.now_iso()))
+                                  {**_link_fields(competition_id, adherent_id, source, documents.now_iso()),
+                                   "licence_problem": licence_problem})
 
 
-def save_manual_link(id_item: int, competition_id: int | None, adherent_id: int | None, commentaire: str = "") -> None:
+def save_manual_link(id_item: int, competition_id: int | None, adherent_id: int | None, commentaire: str = "",
+                     licence_problem: str | None = None) -> None:
     """Link chosen by a coach (one write). A partial choice (competition or member only)
     is stored without a source; choosing both marks the link `manuel`, which the
-    automatic matching never overwrites. Also lifts an `ignore` flag."""
+    automatic matching never overwrites. Also lifts an `ignore` flag. `licence_problem`: see set_item_link."""
     linked = competition_id is not None and adherent_id is not None
     now = documents.now_iso()
     patch = _link_fields(competition_id, adherent_id, "manuel" if linked else None, now)
-    patch.update({"commentaire": str(commentaire or ""), "ignore": False, "updated_at": now})
+    patch.update({"commentaire": str(commentaire or ""), "ignore": False, "licence_problem": licence_problem, "updated_at": now})
     FirestoreClient.update_fields(documents.COLLECTION_ITEMS, str(id_item), patch)
 
 
@@ -143,10 +154,10 @@ def set_item_ignored(id_item: int, ignore: bool, motif: str = "", commentaire: s
             return False
         now = documents.now_iso()
         if ignore:
-            if doc.get("competition_id") is not None and doc.get("adherent_id") is not None:
+            if _pays_for(doc) and not doc.get("licence_problem"):
                 raise ItemAlreadyLinked(id_item)
             patch = _link_fields(None, None, None, now)
-            patch.update({"ignore": True, "ignore_motif": str(motif or ""),
+            patch.update({"ignore": True, "licence_problem": None, "ignore_motif": str(motif or ""),
                           "commentaire": str(commentaire or motif or ""),
                           "ignored_at": now, "ignored_by": str(by or ""), "updated_at": now})
         else:
@@ -186,19 +197,33 @@ def replace_auto_links(links: dict[int, dict[str, Any]]) -> int:
     return len(writes)
 
 
+def paid_links() -> dict[int, tuple[int, int]]:
+    """{id_item -> (competition id, member id)} of the paid items linked to both."""
+    return {item_id: entry for item_id, item in _items_map().items() if _is_paid_item(item) and (entry := _pays_for(item))}
+
+
+def replace_licence_problems(problems: dict[int, str]) -> None:
+    """Sets the `licence_problem` of these items ({id_item -> reason}, see set_item_link) and clears the others'."""
+    writes = [{"path": f"{documents.COLLECTION_ITEMS}/{item_id}", "data": {"licence_problem": problems.get(item_id)},
+               "update_fields": ["licence_problem"]}
+              for item_id, item in _items_map().items() if (item.get("licence_problem") or None) != problems.get(item_id)]
+    if writes:
+        FirestoreClient.batch_upsert(writes)
+
+
 def get_item(id_item: int) -> ItemDoc | None:
     return FirestoreClient.get_document(documents.COLLECTION_ITEMS, str(id_item))
 
 
 def list_unlinked_items() -> list[dict[str, Any]]:
-    """Paid items not linked to both a competition and a member, nor ignored, by payer: the coach's
-    to-do list. The member is preselected from the licence number typed on the form."""
+    """Paid items not linked to both a competition and a member, or whose member could not be added for want of a
+    licence, nor ignored, by payer: the coach's to-do list. The member is preselected from the licence number typed on the form."""
     members = {member["id"]: member for member in member_directory.list_members()}
     result = []
     for item in _items_map().values():
         if not _is_paid_item(item):
             continue
-        if item.get("competition_id") is not None and item.get("adherent_id") is not None:
+        if _pays_for(item) and not item.get("licence_problem"):
             continue
         if item.get("ignore") is True:
             continue
@@ -237,17 +262,15 @@ def list_unlinked_items() -> list[dict[str, Any]]:
 
 def apply_links_to_participants() -> int:
     """Carries the valid links over to the participants (grouped by competition: one Firestore
-    read + one write per competition concerned). Returns the participants written."""
+    read + one write per competition concerned), but those whose member cannot be added (`licence_problem`,
+    kept up to date by replace_licence_problems). Returns the participants written."""
     # (competition id, adherent id) -> paid amount and orders of the items linked to them
     payments: dict[tuple[int, int], dict[str, Any]] = {}
     for item in _items_map().values():
-        if not _is_paid_item(item):
+        entry = _pays_for(item)
+        if entry is None or not _is_paid_item(item) or item.get("licence_problem"):
             continue
-        competition_id = item.get("competition_id")
-        adherent_id = item.get("adherent_id")
-        if competition_id is None or adherent_id is None:
-            continue
-        payment = payments.setdefault((competition_id, adherent_id), {"montant": 0.0, "orders": []})
+        payment = payments.setdefault(entry, {"montant": 0.0, "orders": []})
         payment["montant"] += float(item.get("montant") or 0.0)
         order = str(item.get("order_id") or "")
         if order:
@@ -290,7 +313,8 @@ def apply_links_to_participants() -> int:
 
 def refresh_helloasso_payment(competition_id: int, adherent_id: int) -> bool:
     """Recomputes a participant's HelloAsso payment from the paid items linked to them
-    (rule of apply_links_to_participants): sum of their amounts, their orders. With none
+    (rule of apply_links_to_participants, but items still flagged `licence_problem` count too:
+    the member is listed by now): sum of their amounts, their orders. With none
     left (item linked elsewhere or not paid), a payment that came from HelloAsso is undone:
     back to waiting for payment (or not invited when unselected). Cancellations and manual
     payments are kept. Returns whether the participant row was written."""

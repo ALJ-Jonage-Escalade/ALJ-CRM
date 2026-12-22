@@ -1,8 +1,10 @@
 """In-memory stand-in for FirestoreClient, shared by the repository and API tests."""
 
+import datetime
 import unittest
 from unittest.mock import patch
 
+from domain.members.age_rules import season_of
 from infrastructure.firestore.client import FirestoreClient
 from infrastructure.firestore import client as fc
 from infrastructure.firestore.competitions import documents, member_directory
@@ -120,7 +122,12 @@ class FirestoreRepoTestCase(unittest.TestCase):
         self.addCleanup(member_directory.invalidate_cache)
 
     def seed_adherent(self, aid, nom="MARTIN", prenom="Lucas", licence="654321",
-                      tarif="Compétition U18", email="lucas.martin@test.fr", statut="Terminé", **extra):
+                      tarif="Compétition U18", email="lucas.martin@test.fr", statut="Terminé", seasons=None, **extra):
+        """A member of the directory. `seasons`: those of their memberships (crm_* collections); by default the ones
+        of the competitions of the tests (dated in 2026, or undated: the season of today)."""
+        if seasons is None:
+            seasons = {"2025-2026", "2026-2027", season_of(datetime.date.today())}
+        self.seed_memberships(aid, seasons, statut, tarif, licence)
         documents.COLLECTION_ADHERENTS and self.fake.upsert_document(
             documents.COLLECTION_ADHERENTS, str(aid),
             {
@@ -131,3 +138,16 @@ class FirestoreRepoTestCase(unittest.TestCase):
             },
         )
         member_directory.invalidate_cache()
+
+    def seed_memberships(self, aid, seasons, statut="Terminé", tarif="Compétition U18", licence="654321"):
+        """Memberships of these seasons in the crm_* collections, replacing the member's."""
+        self.fake.upsert_document("crm_users", str(aid), {"id": aid, "licence_ffme": licence})
+        for purchase in self.fake.list_equal("crm_purchases", "user_id", aid):
+            self.fake.delete_document("crm_purchases", purchase["_doc_id"])
+        for season in seasons:
+            season_id = int(season[:4])
+            row_id = aid * 10_000 + season_id
+            self.fake.upsert_document("crm_seasons", str(season_id), {"id": season_id, "name": season})
+            self.fake.upsert_document("crm_orders", str(row_id), {"id": row_id, "season_id": season_id})
+            self.fake.upsert_document("crm_purchases", str(row_id), {
+                "id": row_id, "order_id": row_id, "user_id": aid, "status": statut, "tarif_name": tarif})

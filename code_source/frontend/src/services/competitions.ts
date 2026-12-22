@@ -1,7 +1,6 @@
 /* API of the competitions theme (server: api/competitions/): competitions, their participants, coaches, HelloAsso
    payments and MyCompet results. Conventions of every service: frontend/AGENTS.md § API services. */
 import { unwrap, type ApiClient, type Schemas } from "../lib/client";
-import type { MemberStatus } from "./members";
 
 /** Statut of an archived competition (« close »), and of one being prepared, the state it goes back to. */
 export const ARCHIVED = "close";
@@ -77,13 +76,8 @@ export function createCompetitionsApi(client: ApiClient) {
           body: { adherent_id: adherentId, selectionne: true },
         }),
       ),
-    /** Adds the members of the « Compétition » group not on the list yet, only those at one of `statuses`. */
-    loadGroup: (competitionId: number, statuses: readonly MemberStatus[]) =>
-      unwrap(
-        client.POST("/api/competitions/{competition_id}/load-group", {
-          params: { path: { competition_id: competitionId }, query: { status: [...statuses] } },
-        }),
-      ),
+    /** Adds the members of the « Compétition » group not on the list yet, only those licensed for the competition's season (server rule). */
+    loadGroup: (competitionId: number) => unwrap(client.POST("/api/competitions/{competition_id}/load-group", competition(competitionId))),
     updateParticipant: (competitionId: number, adherentId: number, body: Schemas["ParticipantUpdate"]) =>
       unwrap(
         client.PATCH("/api/competitions/{competition_id}/participants/{adherent_id}", { ...participant(competitionId, adherentId), body }),

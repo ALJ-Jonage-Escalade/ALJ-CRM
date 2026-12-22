@@ -38,6 +38,7 @@ from infrastructure.helloasso import api as helloasso_api
 from infrastructure.security.api_auth import auth_enforced, constant_time_equals
 from infrastructure.security.secret_store import SecretStore
 from services.competitions.all_paid_notification import check_and_notify_all_paid
+from services.competitions.eligibility import adding_problem
 from services.competitions.store import drops_cache
 
 logger = logging.getLogger("alj")
@@ -341,8 +342,21 @@ class HelloAssoWebhookService:
                 "reason": "Compétition reconnue mais aucun adhérent trouvé par licence ou nom"
             }
 
+        licence_problem = adding_problem(competition_id, adherent_id)
         helloasso_items.set_item_link(id_item=item_id, competition_id=competition_id, adherent_id=adherent_id,
-                                            source="webhook")
+                                      source="webhook", licence_problem=licence_problem)
+        if licence_problem:  # the payment cannot be refused: kept on the item, for an admin to fix the member
+            logger.warning("[WEBHOOK_HELLOASSO] Article #%s : adhérent #%s non ajouté à la compétition #%s (%s)",
+                           item_id, adherent_id, competition_id, licence_problem)
+            return "anomaly", {
+                "id_item": item_id,
+                "payer": payer_name,
+                "montant": amount,
+                "competition_id": competition_id,
+                "adherent_id": adherent_id,
+                "licence_saisie": licence,
+                "reason": licence_problem,
+            }
 
         payment = _ItemPayment(competition_id, adherent_id, mirrored, amount, order_ref,
                                item_summary.get("date_item") or now_str)

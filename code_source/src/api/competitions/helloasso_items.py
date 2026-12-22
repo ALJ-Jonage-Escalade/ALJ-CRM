@@ -24,8 +24,8 @@ def list_helloasso_items(request: Request) -> Response:
 
 @router.put("/{id_item}/link", response_model=ItemLinked, responses=error_responses(404, *STORAGE_ERRORS))
 def link_helloasso_item(id_item: int, body: ItemLink) -> Doc:
-    linked = Service.link_item(id_item, body.competition_id, body.adherent_id, body.commentaire)
-    return {**SUCCESS, "linked": linked}
+    result = Service.link_item(id_item, body.competition_id, body.adherent_id, body.commentaire)
+    return {**SUCCESS, "linked": result.linked, "licence_problem": result.licence_problem}
 
 
 @router.put("/{id_item}/ignore", response_model=Done, responses=error_responses(404, *STORAGE_ERRORS))
