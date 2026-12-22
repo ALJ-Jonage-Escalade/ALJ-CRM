@@ -14,14 +14,14 @@ RESULTS_TIMEOUT = 30_000  # the batch goes through every ended competition of th
 
 
 def test_admin_runs_the_results_batch(page, login_as, test_data, fake_mycompet, mailpit):
-    first, second = [m for m in test_data.members(competition_only=True) if m.get("num_licence")][:2]
+    first, second = [m for m in test_data.members(competition_only=True) if m.get("licence_ffme")][:2]
     nom = unique_name("E2E Résultats")
     ended = datetime.date.today() - datetime.timedelta(days=3)
     competition_id = test_data.create_competition(nom, date=ended.isoformat(), participants=[first["id"], second["id"]],
                                                   selected=[first["id"], second["id"]])
     fake_mycompet.set([{
         "number": 99500, "title": nom, "venue": "Valbrume", "date": ended.isoformat(),
-        "club_athletes": [{"nom": first["nom"], "prenom": first["prenom"], "licence": first["num_licence"],
+        "club_athletes": [{"nom": first["last_name"], "prenom": first["first_name"], "licence": first["licence_ffme"],
                            "categorie": "U13 Femme", "classement": 2}],
     }])
 
@@ -40,4 +40,4 @@ def test_admin_runs_the_results_batch(page, login_as, test_data, fake_mycompet, 
     assert eventually(ranked)["url_resultats"] == "https://mycompet.ffme.fr/resultat/resultat_99500"
 
     [mail] = mailpit.wait_for(f'subject:"{nom}"')
-    assert first["nom"].upper() in mail["HTML"]
+    assert first["last_name"].upper() in mail["HTML"]

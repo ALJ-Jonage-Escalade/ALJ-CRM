@@ -119,15 +119,16 @@ class FirestoreRepoTestCase(unittest.TestCase):
         member_directory.invalidate_cache()
         self.addCleanup(member_directory.invalidate_cache)
 
-    def seed_adherent(self, aid, nom="MARTIN", prenom="Lucas", licence="654321",
-                      tarif="Compétition U18", email="lucas.martin@test.fr", statut="Terminé", **extra):
+    def seed_adherent(self, aid, last_name="MARTIN", first_name="Lucas", licence="654321",
+                      tarif_name="Compétition U18", email_primary="lucas.martin@test.fr", status="Terminé", **extra):
         documents.COLLECTION_ADHERENTS and self.fake.upsert_document(
             documents.COLLECTION_ADHERENTS, str(aid),
             {
-                "id": aid, "nom": nom, "prenom": prenom, "licence_ffme": licence,
-                "num_licence": licence, "email": email, "phone": "0600000000",
-                "tarif": tarif, "statut": statut, "creneau_groupe": tarif, "emergency_name": "Mère",
-                "emergency_phone": "0611111111", **extra,
+                "id": aid, "last_name": last_name, "first_name": first_name, "licence_ffme": licence,
+                "email_primary": email_primary, "email_secondary": "", "phone": "0600000000",
+                "tarif_name": tarif_name, "status": status, "season_name": "2026-2027", "creneau_groupe": tarif_name,
+                "ffme_category": "", "sex": None,
+                "emergency_contacts": [{"name": "Mère", "phone": "0611111111"}], **extra,
             },
         )
         member_directory.invalidate_cache()

@@ -2204,51 +2204,46 @@ export interface components {
             /** Id */
             id?: number | null;
             /**
-             * Nom
+             * Last Name
              * @default
              */
-            nom?: string;
+            last_name?: string;
             /**
-             * Prenom
+             * First Name
              * @default
              */
-            prenom?: string;
-            /**
-             * Num Licence
-             * @default
-             */
-            num_licence?: string;
+            first_name?: string;
             /**
              * Licence Ffme
              * @default
              */
             licence_ffme?: string;
             /**
-             * Email
+             * Email Primary
              * @default
              */
-            email?: string;
+            email_primary?: string;
             /**
-             * Email Secondaire
+             * Email Secondary
              * @default
              */
-            email_secondaire?: string;
+            email_secondary?: string;
             /**
-             * Tarif
+             * Tarif Name
              * @default
              */
-            tarif?: string;
+            tarif_name?: string;
             /**
-             * Statut
-             * @description Membership status of the member's season purchase (« Terminé »…)
+             * Status
+             * @description Membership status of the member's season purchase, normalized (« Terminé »…)
              * @default
              */
-            statut?: string;
+            status?: string;
             /**
-             * Saison
+             * Season Name
              * @default
              */
-            saison?: string;
+            season_name?: string;
             /**
              * Creneau Groupe
              * @default

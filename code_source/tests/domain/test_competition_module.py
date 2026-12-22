@@ -268,8 +268,8 @@ class TestAutoLinkItems(unittest.TestCase):
         self.c1, self.c2 = 1, 2
         self.comps = [{"id": 1, "id_ffme": "EVT-2026-001", "nom": "Coupe du Rhône"},
                       {"id": 2, "id_ffme": "EVT-2026-002", "nom": "Championnat"}]
-        self.adherents = [{"id": 1, "nom": "DUPONT", "prenom": "Jean", "num_licence": "123456"},
-                          {"id": 2, "nom": "MARTIN", "prenom": "Léa", "num_licence": "789012"}]
+        self.adherents = [{"id": 1, "last_name": "DUPONT", "first_name": "Jean", "licence_ffme": "123456"},
+                          {"id": 2, "last_name": "MARTIN", "first_name": "Léa", "licence_ffme": "789012"}]
 
     @staticmethod
     def _item(id_item, etat="Validated", licence="", competition="", payeur="DUPONT Jean"):
@@ -309,9 +309,9 @@ class TestMatchAdherentByName(unittest.TestCase):
     """Pré-sélection du compétiteur par nom + prénom (ordre inversé accepté)."""
 
     ADHERENTS = [
-        {"id": 1, "nom": "FANJAT", "prenom": "Gabin"},
-        {"id": 2, "nom": "LOMBARD", "prenom": "Théo"},
-        {"id": 3, "nom": "POLSNIELLI ROUSSET", "prenom": "Julie"},
+        {"id": 1, "last_name": "FANJAT", "first_name": "Gabin"},
+        {"id": 2, "last_name": "LOMBARD", "first_name": "Théo"},
+        {"id": 3, "last_name": "POLSNIELLI ROUSSET", "first_name": "Julie"},
     ]
 
     def test_exact_and_case_insensitive(self):

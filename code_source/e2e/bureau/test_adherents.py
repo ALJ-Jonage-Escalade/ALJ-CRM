@@ -17,7 +17,7 @@ from helpers.offline import resource_names
 @pytest.fixture(scope="module")
 def people(test_data):
     """Seeded members of the active season, one per test that sends or changes something."""
-    found = sorted(test_data.members(), key=lambda m: (m["nom"], m["prenom"]))
+    found = sorted(test_data.members(), key=lambda m: (m["last_name"], m["first_name"]))
     assert len(found) >= 6
     return found
 
@@ -32,7 +32,7 @@ def test_list_search(page, people):
     row = find(page, member)
     expect(row).to_have_count(1)
     # The e-mail column is hidden while the record panel is open: the panel shows it (the only row is selected)
-    expect(page.get_by_test_id("record-fields")).to_contain_text(member["email"])
+    expect(page.get_by_test_id("record-fields")).to_contain_text(member["email_primary"])
     if member.get("licence_ffme"):
         expect(row).to_contain_text(member["licence_ffme"])
     assert displayed_count(page) < total
@@ -128,14 +128,14 @@ def test_list_refreshes_while_open(page, people):
     page.get_by_test_id("member-search").fill(note)
     expect(page.get_by_test_id("data-empty")).to_be_visible()
     listed = next(m for m in page.request.get("/api/members").json()["members"]
-                  if m["last_name"] == member["nom"].upper() and m["first_name"] == member["prenom"])
+                  if m["last_name"] == member["last_name"].upper() and m["first_name"] == member["first_name"])
     answer = page.request.post("/api/members/update", data={"purchase_id": listed["purchase_id"],
                                                             "fields": {"commentaires_correctif": note}})
     assert answer.ok, answer.text()
     with page.expect_response(lambda r: r.url.endswith("/api/members") and r.status == 200):
         page.evaluate("window.dispatchEvent(new Event('online'))")
     expect(page.get_by_test_id(ROWS)).to_have_count(1)
-    expect(page.get_by_test_id(ROWS)).to_contain_text(member["nom"].upper())
+    expect(page.get_by_test_id(ROWS)).to_contain_text(member["last_name"].upper())
 
 
 def test_nothing_stored_on_the_device(page, people):
@@ -148,24 +148,24 @@ def test_nothing_stored_on_the_device(page, people):
     })""")
     # Only the filters are kept (never the search); the Firebase session has its own database. The offline store
     # of the directory and the competitions page only knows its owner here (to be wiped for another account)
-    assert people[0]["nom"].lower() not in (stored["local"] + stored["session"]).lower()
+    assert people[0]["last_name"].lower() not in (stored["local"] + stored["session"]).lower()
     assert resource_names(page) == []
 
 
 def test_record_opens_from_the_list(page, people):
     member = people[0]
     panel = open_record(page, member)
-    expect(panel.get_by_test_id("record-fields")).to_contain_text(member["email"])
+    expect(panel.get_by_test_id("record-fields")).to_contain_text(member["email_primary"])
     assert re.search(r"/bureau/adherents\?id=\d+&saison=[\d-]+&achat=\d+$", page.url), page.url
     # The record is in the URL: a reload (or a shared link) opens it again
     page.reload()
-    expect(page.get_by_test_id("record-name")).to_have_text(f"{member['prenom']} {member['nom'].upper()}", timeout=20_000)
+    expect(page.get_by_test_id("record-name")).to_have_text(f"{member['first_name']} {member['last_name'].upper()}", timeout=20_000)
     # The panel collapses (the table shows its columns again) and opens again
     page.get_by_test_id("side-panel-collapse").click()
     expect(page.get_by_test_id("record-panel")).to_be_hidden()
     expect(page.get_by_test_id("sort-phone")).to_be_visible()
     page.get_by_test_id("panel-open").click()
-    expect(page.get_by_test_id("record-name")).to_have_text(f"{member['prenom']} {member['nom'].upper()}")
+    expect(page.get_by_test_id("record-name")).to_have_text(f"{member['first_name']} {member['last_name'].upper()}")
 
 
 def test_first_member_shown_without_selection(page):
@@ -184,7 +184,7 @@ def test_former_record_link_opens_the_record(page, people):
     query = page.url.split("?", 1)[1]
     page.goto(f"/bureau/adherents-fiche?{query}")
     page.wait_for_url(re.compile(r"/bureau/adherents\?id="))
-    expect(page.get_by_test_id("record-name")).to_have_text(f"{member['prenom']} {member['nom'].upper()}", timeout=20_000)
+    expect(page.get_by_test_id("record-name")).to_have_text(f"{member['first_name']} {member['last_name'].upper()}", timeout=20_000)
 
 
 def test_coach_has_no_admin_action(page):
@@ -208,8 +208,8 @@ def test_coach_record_emails_but_does_not_edit(page, mailpit, people):
     dialog.get_by_test_id("email-body").fill("Hello {first_name}.")
     dialog.get_by_test_id("email-send").click()
     expect(page.get_by_test_id("toast")).to_contain_text("E-mail envoyé avec succès")
-    [sent] = mailpit.wait_for(f'to:{member["email"]} subject:"{topic}"')
-    assert f"Hello {member['prenom']}." in sent["Text"]
+    [sent] = mailpit.wait_for(f'to:{member["email_primary"]} subject:"{topic}"')
+    assert f"Hello {member['first_name']}." in sent["Text"]
 
 
 def test_edit_member(page, people):
@@ -275,17 +275,17 @@ def test_send_email(page, mailpit, people):
     panel.get_by_test_id("record-more").click()
     page.get_by_test_id("record-email").click()
     dialog = record_dialog(page)
-    expect(dialog.get_by_test_id("email-to")).to_contain_text(member["email"])
+    expect(dialog.get_by_test_id("email-to")).to_contain_text(member["email_primary"])
     topic = unique_name("Practice moved")
     dialog.get_by_test_id("email-subject").fill(topic + ", {first_name}")
     dialog.get_by_test_id("email-body").fill("Hello {first_name}, practice moves to Thursday.")
-    expect(dialog.get_by_test_id("email-preview")).to_contain_text(f"{topic}, {member['prenom']}")
+    expect(dialog.get_by_test_id("email-preview")).to_contain_text(f"{topic}, {member['first_name']}")
     dialog.get_by_test_id("email-send").click()
     expect(page.get_by_test_id("toast")).to_contain_text("E-mail envoyé avec succès")
 
-    [sent] = mailpit.wait_for(f'to:{member["email"]} subject:"{topic}"')
-    assert sent["Subject"] == f"{topic}, {member['prenom']}"
-    assert f"Hello {member['prenom']}, practice moves to Thursday." in sent["Text"]
+    [sent] = mailpit.wait_for(f'to:{member["email_primary"]} subject:"{topic}"')
+    assert sent["Subject"] == f"{topic}, {member['first_name']}"
+    assert f"Hello {member['first_name']}, practice moves to Thursday." in sent["Text"]
 
 
 def test_email_needs_subject_and_body(page, people):

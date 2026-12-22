@@ -46,7 +46,7 @@ def go_to(page: Page, sub_page: str) -> None:
 
 def participant_card(page: Page, member: dict) -> Locator:
     return page.get_by_test_id("participant-card").filter(
-        has=page.get_by_test_id("participant-name").get_by_text(f"{member['nom']} {member['prenom']}", exact=True))
+        has=page.get_by_test_id("participant-name").get_by_text(f"{member['last_name']} {member['first_name']}", exact=True))
 
 
 def toast(page: Page) -> Locator:

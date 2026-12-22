@@ -6,7 +6,7 @@ import { computed, ref } from "vue";
 import UiButton from "../../../components/ui/UiButton.vue";
 import UiDialogActions from "../../../components/ui/UiDialogActions.vue";
 import { formatDateTime, formatEuros, parseDate } from "../../../lib/format";
-import { byName, isArchived, sortCompetitions, type Competition, type MemberSlot } from "../competitions";
+import { memberByName, isArchived, sortCompetitions, type Competition, type MemberSlot } from "../competitions";
 import {
   displayName,
   isIgnored,
@@ -43,7 +43,7 @@ const missingReason = ref(false);
 
 const current = computed(() => sortCompetitions(props.competitions).filter((c) => !isArchived(c)));
 const archived = computed(() => sortCompetitions(props.competitions).filter(isArchived));
-const members = computed(() => props.members.slice().sort(byName));
+const members = computed(() => props.members.slice().sort(memberByName));
 function when(text: string): string {
   const date = parseDate(text);
   return date ? formatDateTime(date) : text;
@@ -188,8 +188,8 @@ const th = "py-1 pr-3 align-top text-left font-semibold whitespace-nowrap text-s
         <label for="attach-member" :class="label">Athlète</label>
         <select id="attach-member" v-model="adherentId" data-testid="attach-member" :class="field">
           <option :value="null">— Aucun athlète —</option>
-          <option v-for="m in members" :key="m.id ?? `${m.nom}${m.prenom}`" :value="m.id">
-            {{ m.nom }} {{ m.prenom }} ({{ m.licence_ffme || "sans licence" }})
+          <option v-for="m in members" :key="m.id ?? `${m.last_name}${m.first_name}`" :value="m.id">
+            {{ m.last_name }} {{ m.first_name }} ({{ m.licence_ffme || "sans licence" }})
           </option>
         </select>
       </div>

@@ -68,11 +68,11 @@ def list_participants(competition_id: int, selected_only: bool = False) -> list[
     for stored in rows:
         row = dict(stored)
         adherent = adherents.get(stored.get("adherent_id")) or {}
-        row.setdefault("tarif", adherent.get("tarif") or "")
-        row.setdefault("email", adherent.get("email") or "")
-        row.setdefault("nom", adherent.get("nom") or "")
-        row.setdefault("prenom", adherent.get("prenom") or "")
-        row.setdefault("num_licence", adherent.get("num_licence") or "")
+        row.setdefault("tarif", adherent.get("tarif_name") or "")
+        row.setdefault("email", adherent.get("email_primary") or "")
+        row.setdefault("nom", adherent.get("last_name") or "")
+        row.setdefault("prenom", adherent.get("first_name") or "")
+        row.setdefault("num_licence", adherent.get("licence_ffme") or "")
         row.setdefault("date_synchro_helloasso", row.get("updated_at") or "")
         row["competition_id"] = competition_id
         result.append(Participant.from_row(row))
@@ -82,23 +82,24 @@ def list_participants(competition_id: int, selected_only: bool = False) -> list[
 
 def _new_participant_row(adherent_doc: dict[str, Any], selectionne: bool, statut: str | None = None) -> ParticipantRow:
     status = statut or (DEFAULT_STATUT_NOUVEAU_PARTICIPANT if selectionne else PaymentStatus.NON_INVITE)
+    main_contact = (adherent_doc.get("emergency_contacts") or [{}])[0]
     return {
         "participant_id": adherent_doc.get("id"),
         "adherent_id": adherent_doc.get("id"),
-        "nom": str(adherent_doc.get("nom") or "").upper(),
-        "prenom": str(adherent_doc.get("prenom") or ""),
-        "num_licence": str(adherent_doc.get("licence_ffme") or adherent_doc.get("num_licence") or ""),
-        "email": str(adherent_doc.get("email") or ""),
+        "nom": str(adherent_doc.get("last_name") or "").upper(),
+        "prenom": str(adherent_doc.get("first_name") or ""),
+        "num_licence": str(adherent_doc.get("licence_ffme") or ""),
+        "email": str(adherent_doc.get("email_primary") or ""),
         "phone": str(adherent_doc.get("phone") or ""),
-        "tarif": str(adherent_doc.get("tarif") or ""),
+        "tarif": str(adherent_doc.get("tarif_name") or ""),
         "categorie": str(adherent_doc.get("ffme_category") or ""),
         "selectionne": bool(selectionne),
         "statut_paiement": status,
         "montant_paye": 0.0,
         "commande_helloasso": "",
         "note_paiement": "",
-        "urgence_nom": str(adherent_doc.get("emergency_name") or ""),
-        "urgence_tel": str(adherent_doc.get("emergency_phone") or ""),
+        "urgence_nom": str(main_contact.get("name") or ""),
+        "urgence_tel": str(main_contact.get("phone") or ""),
         "updated_at": documents.row_stamp(),
     }
 

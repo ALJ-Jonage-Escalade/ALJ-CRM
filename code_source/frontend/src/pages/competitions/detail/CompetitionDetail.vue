@@ -104,7 +104,7 @@ function openAddMember(): void {
 async function add(m: MemberSlot): Promise<void> {
   const ok = await writer.run(() => competitionsApi.addParticipant(c.value.id, m.id!), {
     competition: competitionItself,
-    done: `➕ ${m.prenom} ${m.nom} ajouté(e) à la compétition.`,
+    done: `➕ ${m.first_name} ${m.last_name} ajouté(e) à la compétition.`,
   });
   if (ok) {
     memberSearch.value = "";
@@ -612,8 +612,8 @@ const field = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[1
         <ul class="max-h-60 overflow-y-auto flex flex-col divide-y divide-slate-100">
           <li v-for="m in matches" :key="m.id!" data-testid="member-result" class="flex items-center justify-between gap-2 py-2">
             <span class="min-w-0 flex-1">
-              <b class="text-[13px] text-slate-800">{{ m.nom }} {{ m.prenom }}</b>
-              <span class="block text-xs text-slate-500">🪪 {{ m.licence_ffme || "sans licence" }} · {{ m.tarif || "—" }}</span>
+              <b class="text-[13px] text-slate-800">{{ m.last_name }} {{ m.first_name }}</b>
+              <span class="block text-xs text-slate-500">🪪 {{ m.licence_ffme || "sans licence" }} · {{ m.tarif_name || "—" }}</span>
             </span>
             <!-- Same size on every row, however long the tariff next to it -->
             <UiButton small class="shrink-0 whitespace-nowrap" data-testid="member-add" :disabled="writer.busy.value" @click="add(m)">

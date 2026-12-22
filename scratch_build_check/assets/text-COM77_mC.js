@@ -1,0 +1,1 @@
+function e(e){return(e??``).trim().toLowerCase().normalize(`NFD`).replace(/[\u0300-\u036f]/g,``)}function t(e){return`tel:${e.replace(/[^\d+]/g,``)}`}function n(e,t=`s`,n=``){return e>1?t:n}function r(e,t){return e.replace(/\{([^{}]+)\}/g,(e,n)=>t[n.toLowerCase()]??e)}export{t as i,e as n,n as r,r as t};

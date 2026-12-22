@@ -97,8 +97,8 @@ def test_balance_of_an_athlete(page, test_data):
     page = open_screen(page)
     go_to(page, "bilan")
     expect(page.get_by_test_id("balance-season")).to_have_value(season)
-    page.get_by_test_id("balance-search").fill(f"{member['nom']} {member['prenom']}")
-    card = page.get_by_test_id("balance-card").filter(has_text=member["prenom"])
+    page.get_by_test_id("balance-search").fill(f"{member['last_name']} {member['first_name']}")
+    card = page.get_by_test_id("balance-card").filter(has_text=member["first_name"])
     expect(card).to_have_count(1)
     # Other competitions of the seed can add to the totals: check only what this test adds up to
     expect(card.get_by_test_id("balance-state")).to_contain_text("Reste dû")
@@ -115,7 +115,7 @@ def test_season_balance_export(page, test_data, tmp_path):
     open_screen(page, "admin", "/bureau/competitions")
     go_to(page, "bilan")
     expect(page.get_by_test_id("balance-athletes")).not_to_have_text("0")
-    card = page.get_by_test_id("balance-card").filter(has_text=member["prenom"]).first
+    card = page.get_by_test_id("balance-card").filter(has_text=member["first_name"]).first
     card.get_by_test_id("balance-toggle").click()
     # Desktop: the competitor's detail next to the list
     expect(card.get_by_test_id("balance-toggle")).to_have_attribute("aria-current", "true")

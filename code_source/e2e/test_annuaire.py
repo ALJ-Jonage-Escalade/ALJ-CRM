@@ -28,7 +28,7 @@ def shown(page: Page) -> int:
 
 
 def card(page: Page, member: dict):
-    return page.get_by_test_id(CARD).filter(has_text=f"{member['prenom']} {member['nom']}")
+    return page.get_by_test_id(CARD).filter(has_text=f"{member['first_name']} {member['last_name']}")
 
 
 def assert_wiped(page: Page) -> None:
@@ -50,20 +50,20 @@ def api_back(page: Page) -> None:
 @pytest.fixture(scope="module")
 def member(test_data):
     """A seeded member with a phone number (some seeded records are deliberately incomplete)."""
-    return next(m for m in sorted(test_data.members(), key=lambda m: m["nom"]) if m.get("phone"))
+    return next(m for m in sorted(test_data.members(), key=lambda m: m["last_name"]) if m.get("phone"))
 
 
 def test_search_and_member_card(mobile_page, member):
     page = open_directory(mobile_page)
     total = shown(page)
     assert total > 20
-    page.get_by_test_id("directory-search").fill(member["nom"].lower())
+    page.get_by_test_id("directory-search").fill(member["last_name"].lower())
     expect(card(page, member)).to_have_count(1)
     assert shown(page) < total
 
     expect(card(page, member).get_by_test_id("card-details")).to_have_count(0)
     card(page, member).get_by_test_id("card-toggle").click()
-    expect(card(page, member).get_by_test_id("card-details")).to_contain_text(member["email"])
+    expect(card(page, member).get_by_test_id("card-details")).to_contain_text(member["email_primary"])
     expect(card(page, member).get_by_role("link", name="Appeler")).to_have_attribute("href", re.compile(r"^tel:\+?\d+$"))
     assert page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth"), "no horizontal scroll"
 
@@ -72,8 +72,8 @@ def test_emergency_contacts(mobile_page, member):
     page = open_directory(mobile_page)
     page.get_by_test_id("tab-urgency").click()
     expect(page.get_by_test_id("urgency-count")).to_contain_text("au moins 2 lettres")
-    page.get_by_test_id("urgency-search").fill(member["nom"])
-    found = page.get_by_test_id("urgency-card").filter(has_text=f"{member['prenom']} {member['nom']}")
+    page.get_by_test_id("urgency-search").fill(member["last_name"])
+    found = page.get_by_test_id("urgency-card").filter(has_text=f"{member['first_name']} {member['last_name']}")
     expect(found).to_have_count(1)
     expect(found).to_contain_text("Urgence 1")
     expect(found.get_by_role("link", name="Appeler").first).to_have_attribute("href", re.compile(r"^tel:"))
@@ -116,7 +116,7 @@ def test_reserved_to_coaches(mobile_page, role):
 def test_shown_offline_with_its_date(mobile_page, member):
     page = open_directory(mobile_page)
     members = wait_stored(page, "directory", lambda d: len(d["members"]) > 20)["members"]
-    kept = next(m for m in members if m["last_name"].lower() == member["nom"].lower())
+    kept = next(m for m in members if m["last_name"].lower() == member["last_name"].lower())
     assert kept["phone"] and "health_commitment" not in kept and "amount" not in kept  # contacts only
     api_down(page)
     try:
@@ -124,7 +124,7 @@ def test_shown_offline_with_its_date(mobile_page, member):
         expect(card(page, member)).to_have_count(1)
         expect(page.locator("#sync-info")).to_contain_text(re.compile(r"Hors ligne — données du \d{2}/\d{2}/\d{4}"))
         page.get_by_test_id("tab-urgency").click()
-        page.get_by_test_id("urgency-search").fill(member["nom"])
+        page.get_by_test_id("urgency-search").fill(member["last_name"])
         expect(page.get_by_test_id("urgency-card")).to_contain_text("Urgence 1")
     finally:
         api_back(page)

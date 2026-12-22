@@ -79,7 +79,7 @@ class TestHelloAssoWebhookService(unittest.TestCase):
         mock_list_comps.return_value = [mock_comp]
 
         mock_list_adhs.return_value = [
-            {"id": 101, "num_licence": "654321", "nom": "MARTIN", "prenom": "Lucas"}
+            {"id": 101, "licence_ffme": "654321", "last_name": "MARTIN", "first_name": "Lucas"}
         ]
         mock_refresh_payment.return_value = True
 

@@ -1,0 +1,1 @@
+function e(e){return(e.emergency_contacts??[{name:e.emergency1_name??``,phone:e.emergency1_phone??``},{name:e.emergency2_name??``,phone:e.emergency2_phone??``}]).map(e=>({name:e.name??``,phone:e.phone??``})).filter(e=>e.name||e.phone)}export{e as t};

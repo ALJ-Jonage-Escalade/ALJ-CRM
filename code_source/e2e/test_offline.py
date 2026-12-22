@@ -153,7 +153,7 @@ def test_change_queued_by_the_former_page_is_sent(mobile_page, test_data, compet
     put_queued(page, {
         "key": f"{competition['id']}:{member['id']}:selectionne", "uid": owner(page), "flag": "selectionne", "value": False,
         "url": f"/api/competitions/{competition['id']}/participants/{member['id']}", "unchanged_since": seen,
-        "label": f"{member['nom']} {member['prenom']} ({competition['nom']})", "queuedAt": 1,
+        "label": f"{member['last_name']} {member['first_name']} ({competition['nom']})", "queuedAt": 1,
     })
     page.reload()
     expect(toast(page)).to_contain_text("Modifications faites hors ligne envoyées", timeout=30_000)

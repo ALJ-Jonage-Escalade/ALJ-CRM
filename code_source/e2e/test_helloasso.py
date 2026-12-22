@@ -27,7 +27,7 @@ def setup(test_data, fake_helloasso):
     cid = test_data.create_competition(nom, date="2027-11-05", prix=15, id_ffme=number,
                                        participants=[m["id"] for m in members], selected=[members[0]["id"]])
     tag = uuid.uuid4().hex[:6]
-    auto = item(members[0]["prenom"], members[0]["nom"], 15, licence=members[0]["licence_ffme"],
+    auto = item(members[0]["first_name"], members[0]["last_name"], 15, licence=members[0]["licence_ffme"],
                 competition_number=number)
     unknown_payer = item("Mundungus", f"Fletcher{tag}", 15, competition_number=number)
     no_competition = item("Gilderoy", f"Lockhart{tag}", 7.5)

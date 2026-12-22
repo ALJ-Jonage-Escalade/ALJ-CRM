@@ -206,7 +206,7 @@ def list_unlinked_items() -> list[dict[str, Any]]:
         preselected = item.get("adherent_id")
         if preselected is None and licence:
             preselected = next((member_id for member_id, member in members.items()
-                                if re.sub(r"\D", "", str(member.get("num_licence") or "")) == licence), None)
+                                if re.sub(r"\D", "", str(member.get("licence_ffme") or "")) == licence), None)
         competition_name, competition_number = "", ""
         raw_json = item.get("raw_json")
         if raw_json:

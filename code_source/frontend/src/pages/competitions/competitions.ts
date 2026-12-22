@@ -21,7 +21,7 @@ export type Coach = Schemas["Coach"];
     slot group (contact dialog), the names, licence and e-mail to add one or write to them. */
 export type MemberSlot = Pick<
   Schemas["CompetitionMember"],
-  "id" | "nom" | "prenom" | "licence_ffme" | "email" | "email_secondaire" | "tarif" | "creneau_groupe"
+  "id" | "last_name" | "first_name" | "licence_ffme" | "email_primary" | "email_secondary" | "tarif_name" | "creneau_groupe"
 >;
 
 /** Membership statuses of the members offered as competitors (« Terminé »: FFME licence confirmed), sent as
@@ -40,12 +40,12 @@ export function competitionMembersRead(): ApiRead<"/api/competition-members"> {
 export function toMemberSlots(answer: readonly Schemas["CompetitionMember"][]): MemberSlot[] {
   return answer.map((m) => ({
     id: m.id,
-    nom: m.nom ?? "",
-    prenom: m.prenom ?? "",
-    licence_ffme: m.licence_ffme || m.num_licence || "",
-    email: m.email ?? "",
-    email_secondaire: m.email_secondaire ?? "",
-    tarif: m.tarif ?? "",
+    last_name: m.last_name ?? "",
+    first_name: m.first_name ?? "",
+    licence_ffme: m.licence_ffme ?? "",
+    email_primary: m.email_primary ?? "",
+    email_secondary: m.email_secondary ?? "",
+    tarif_name: m.tarif_name ?? "",
     creneau_groupe: m.creneau_groupe ?? "",
   }));
 }
@@ -228,9 +228,9 @@ export function athleteContactCards(participant: Participant, member?: MemberSlo
     {
       role: "athlete",
       title: "🧗 Athlète",
-      name: `${participant.prenom} ${participant.nom}`.trim() || `${member?.prenom ?? ""} ${member?.nom ?? ""}`.trim(),
+      name: `${participant.prenom} ${participant.nom}`.trim() || `${member?.first_name ?? ""} ${member?.last_name ?? ""}`.trim(),
       phone: contact?.phone || participant.phone || "",
-      email: member?.email || participant.email || "",
+      email: member?.email_primary || participant.email || "",
     },
     ...(emergency.length
       ? emergency.map((person, index): ContactCard => ({
@@ -295,7 +295,7 @@ export function participantRows(
   return (competition.participants ?? []).map((p) => {
     const member = p.adherent_id != null ? memberOf.get(p.adherent_id) : undefined;
     const contact = p.adherent_id != null ? contactOf.get(p.adherent_id) : undefined;
-    const tarif = member?.tarif || p.tarif || "";
+    const tarif = member?.tarif_name || p.tarif || "";
     const selectionne = pending(p.adherent_id, "selectionne");
     const present = pending(p.adherent_id, "present");
     return {
@@ -305,7 +305,7 @@ export function participantRows(
       queued: { selectionne: selectionne !== undefined, present: present !== undefined },
       tarif,
       phone: contact?.phone || p.phone || "",
-      email: member?.email || member?.email_secondaire || p.email || "",
+      email: member?.email_primary || member?.email_secondary || p.email || "",
       group: member?.creneau_groupe || contact?.creneau_groupe || tarif,
       section: sectionOf(p),
       emergency: emergencyOf(p, contact).filter((e) => e.phone),
@@ -325,6 +325,13 @@ export function filterRows(rows: readonly Row[], search: string, section = ""): 
 /** By last name then first name, French order. */
 export function byName(left: Pick<Participant, "nom" | "prenom">, right: Pick<Participant, "nom" | "prenom">): number {
   return (left.nom ?? "").localeCompare(right.nom ?? "", "fr") || (left.prenom ?? "").localeCompare(right.prenom ?? "", "fr");
+}
+
+/** Members by last name, then first name. */
+export function memberByName(left: MemberSlot, right: MemberSlot): number {
+  return (
+    (left.last_name ?? "").localeCompare(right.last_name ?? "", "fr") || (left.first_name ?? "").localeCompare(right.first_name ?? "", "fr")
+  );
 }
 
 /** By section (category and sex, youngest first: sectionRank), each sorted by name. */
@@ -359,9 +366,11 @@ export function memberMatches(members: readonly MemberSlot[], competition: Compe
     .filter(
       (m) =>
         !listed.has(m.id) &&
-        (normKey(`${m.nom} ${m.prenom}`).includes(q) || normKey(`${m.prenom} ${m.nom}`).includes(q) || normKey(m.licence_ffme).includes(q)),
+        (normKey(`${m.last_name} ${m.first_name}`).includes(q) ||
+          normKey(`${m.first_name} ${m.last_name}`).includes(q) ||
+          normKey(m.licence_ffme).includes(q)),
     )
-    .sort(byName)
+    .sort(memberByName)
     .slice(0, 15);
 }
 

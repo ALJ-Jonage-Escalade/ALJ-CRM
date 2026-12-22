@@ -167,9 +167,9 @@ def _ffme_file(folder, rows):
 
 def test_ffme_import_preview_and_apply(page, test_data, tmp_path):
     """The last seeded member (test_adherents.py changes the first ones) is matched by name; the unknown row is left out."""
-    member = sorted(test_data.members(), key=lambda m: (m["nom"], m["prenom"]))[-1]
+    member = sorted(test_data.members(), key=lambda m: (m["last_name"], m["first_name"]))[-1]
     path = _ffme_file(tmp_path, [
-        {"Nom": member["nom"], "Prénom": member["prenom"], "N° de licence": "4242420", "Passeports": "Passeport Blanc"},
+        {"Nom": member["last_name"], "Prénom": member["first_name"], "N° de licence": "4242420", "Passeports": "Passeport Blanc"},
         {"Nom": "INCONNU", "Prénom": "Zoé", "N° de licence": "9999999", "Date de naissance": "01/02/2010"},
     ])
     _open(page, "admin", "ffme-import")

@@ -2,8 +2,7 @@
 
 The reads build their body by hand (json_with_etag): these models are the contract the frontend's types are
 generated from, checked against real bodies by the tests. Competition documents are returned as stored: fields
-older documents may miss have a default, and the stored fields not listed here (legacy coach slots, counters) are
-allowed."""
+older documents may miss have a default, and the stored fields not listed here (counters) are allowed."""
 
 from __future__ import annotations
 
@@ -70,15 +69,14 @@ class CompetitionMember(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     id: Optional[int] = None
-    nom: str = ""
-    prenom: str = ""
-    num_licence: str = ""
+    last_name: str = ""
+    first_name: str = ""
     licence_ffme: str = ""
-    email: str = ""
-    email_secondaire: str = ""
-    tarif: str = ""
-    statut: str = Field("", description="Membership status of the member's season purchase (« Terminé »…)")
-    saison: str = ""
+    email_primary: str = ""
+    email_secondary: str = ""
+    tarif_name: str = ""
+    status: str = Field("", description="Membership status of the member's season purchase, normalized (« Terminé »…)")
+    season_name: str = ""
     creneau_groupe: str = ""
     ffme_category: Union[Category, Literal[""]] = ""
     sex: Optional[Sex] = None

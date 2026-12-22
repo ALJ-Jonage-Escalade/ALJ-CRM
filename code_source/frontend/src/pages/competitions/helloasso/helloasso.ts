@@ -134,7 +134,7 @@ export function filterItems(
 ): HelloAssoItem[] {
   const wanted = normKey(search);
   const compName = new Map(competitions.map((c) => [c.id, c.nom ?? ""]));
-  const member = new Map(members.map((m) => [m.id, `${m.nom} ${m.prenom}`]));
+  const member = new Map(members.map((m) => [m.id, `${m.last_name} ${m.first_name}`]));
   const shown = items.filter((item) => {
     if (filter === "unlinked" && (isLinked(item) || isIgnored(item))) {
       return false;
@@ -249,7 +249,7 @@ export function suggestedMember(item: HelloAssoItem, members: readonly MemberSlo
   }
   const name = normKey(`${info.beneficiary} ${item.payer_nom ?? ""} ${item.payer_prenom ?? ""}`);
   const byName = members.find(
-    (m) => normKey(m.nom) && name.includes(normKey(m.nom)) && (!normKey(m.prenom) || name.includes(normKey(m.prenom))),
+    (m) => normKey(m.last_name) && name.includes(normKey(m.last_name)) && (!normKey(m.first_name) || name.includes(normKey(m.first_name))),
   );
   return byName?.id ?? null;
 }

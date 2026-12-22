@@ -31,19 +31,10 @@ class PaymentStatus(StrEnum):
 # A StrEnum member compares and serialises as its text: stored documents keep plain strings
 STATUTS_COMPETITION = tuple(CompetitionStatus)
 
-# Coach slots of documents written before plan cleanup C2 (no `coach_ids` field): still read, never written.
-LEGACY_COACH_SLOTS = ("coach1_id", "coach2_id", "coach3_id")
-
-
 def coach_ids_of(row: Mapping[str, Any]) -> List[int]:
-    """Ordered, distinct coach ids of a stored competition: `coach_ids`, or the legacy slots `coach1_id..coach3_id`
-    of a document written before it existed (an empty `coach_ids` means no coach: stale slots are ignored)."""
-    if row.get("coach_ids") is not None:
-        raw = row["coach_ids"]
-    else:
-        raw = [row.get(slot) for slot in LEGACY_COACH_SLOTS]
+    """Ordered, distinct coach ids of a stored competition (`coach_ids`; ids that are not numbers are skipped)."""
     ids: List[int] = []
-    for cid in raw:
+    for cid in row.get("coach_ids") or []:
         try:
             cid = int(cid)
         except (TypeError, ValueError):
@@ -142,9 +133,6 @@ class Competition:
     url_resultats: str = ""
     resultats_synced_at: str = ""
     whatsapp_link: str = ""          # Lien d'invitation au groupe WhatsApp de la compétition
-    # Identifiant Firestore réel du document (peut différer de str(id) sur une
-    # base héritée ; normalisé au premier chargement par le référentiel).
-    doc_id: Optional[str] = None
 
     def to_dict(self) -> dict:
         return {
@@ -181,7 +169,6 @@ class Competition:
             url_resultats=str(row.get("url_resultats") or ""),
             resultats_synced_at=str(row.get("resultats_synced_at") or ""),
             whatsapp_link=str(row.get("whatsapp_link") or ""),
-            doc_id=row.get("doc_id") or row.get("_doc_id"),
         )
 
 

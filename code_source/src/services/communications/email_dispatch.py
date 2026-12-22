@@ -108,10 +108,10 @@ def _recipients_by_id(recipient_ids: List[int]) -> List[ResolvedRecipient]:
             entry = directory_by_id[member_id]
             resolved.append(ResolvedRecipient(
                 id=member_id,
-                first_name=entry.get("prenom") or "",
-                last_name=entry.get("nom") or "",
-                email=entry.get("email") or "",
-                licence_ffme=entry.get("num_licence") or "",
+                first_name=entry.get("first_name") or "",
+                last_name=entry.get("last_name") or "",
+                email=entry.get("email_primary") or "",
+                licence_ffme=entry.get("licence_ffme") or "",
             ))
     return resolved
 
@@ -191,7 +191,7 @@ class EmailDispatchService:
         """Every member and payer address known to the club database (lower-cased)."""
         emails = MemberRepository.list_contact_emails()
         try:
-            emails.update(str(a.get("email") or "").strip().lower() for a in member_directory.list_members())
+            emails.update(str(a.get("email_primary") or "").strip().lower() for a in member_directory.list_members())
         except Exception as e:
             logger.warning(f"[EMAIL_DISPATCH] Competition members unavailable for the recipient check: {e}")
         emails.discard("")

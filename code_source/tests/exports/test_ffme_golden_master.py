@@ -89,11 +89,11 @@ class TestFFMEGoldenMaster(unittest.TestCase):
         """A snapshot taken before plans/emergency-contacts.md holds the contacts in the users columns only:
         they are copied to the emergency_contacts table, on the copy of the base."""
         from domain.members.emergency_contacts import missing_contacts
-        from infrastructure.sqlite import schema_v2
+        from infrastructure.sqlite import member_schema
 
         conn = sqlite3.connect(path)
         try:
-            schema_v2.ensure_v2_schema(conn.cursor())
+            member_schema.ensure_member_schema(conn.cursor())
             columns = {row[1] for row in conn.execute("PRAGMA table_info(users)")}
             if "emergency1_name" not in columns or conn.execute("SELECT 1 FROM emergency_contacts LIMIT 1").fetchone():
                 return

@@ -187,13 +187,13 @@ def build_people(fake, rng, planning):
 
 
 def member_record(fake, rng, person, season, order_no):
-    """Record in the HelloAsso import format (keys read by schema_v2).
+    """Record in the HelloAsso import format (keys read by member_schema).
 
     Keys, the "Validé" / "Terminé" statuses and "Oui"/"Non" answers are the HelloAsso form's own
     (French) values, matched by the app; every other value is English. Members with a licence number are
     "Terminé" (licence confirmed: only they can be added to a competition), the incomplete ones "Validé"."""
     from hp_names import PARENTS
-    from infrastructure.sqlite.schema_v2 import DOB_COLUMN
+    from infrastructure.sqlite.member_schema import DOB_COLUMN
     first, last, group = person["first"], person["last"], person["group"]
     email = f"{ascii_slug(first)}.{ascii_slug(last)}@{EMAIL_DOMAIN}"
     if person["minor"]:

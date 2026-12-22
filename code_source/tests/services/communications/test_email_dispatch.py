@@ -164,7 +164,7 @@ class TestEmailDispatchInputs(unittest.TestCase):
                        "email_secondary": " alice@example.com ", "licence_ffme": None},
                    3: {"first_name": "Carl", "last_name": "SANS", "email_primary": None, "email_secondary": None,
                        "licence_ffme": ""}}
-        directory = [{"id": 2, "prenom": "Bob", "nom": "LEFEVRE", "email": "bob@example.com", "num_licence": "222"}]
+        directory = [{"id": 2, "first_name": "Bob", "last_name": "LEFEVRE", "email_primary": "bob@example.com", "licence_ffme": "222"}]
         with patch(f"{DISPATCH}.MemberRepository.get_users_by_ids", return_value=members), \
                 patch(f"{DISPATCH}.member_directory.list_members", return_value=directory):
             res = EmailDispatchService.dispatch_emails(OutgoingEmail(subject="Info", body="Licence {num_licence}", add_signature=False),
@@ -223,7 +223,7 @@ class TestKnownMemberEmails(unittest.TestCase):
 
     def test_members_and_directory_are_merged(self):
         with patch(f"{DISPATCH}.MemberRepository.list_contact_emails", return_value={"alice@example.com"}), \
-                patch(f"{DISPATCH}.member_directory.list_members", return_value=[{"email": " Bob@Example.com "}, {}]):
+                patch(f"{DISPATCH}.member_directory.list_members", return_value=[{"email_primary": " Bob@Example.com "}, {}]):
             self.assertEqual(EmailDispatchService.known_member_emails(), {"alice@example.com", "bob@example.com"})
 
     def test_directory_down_keeps_the_members_database(self):

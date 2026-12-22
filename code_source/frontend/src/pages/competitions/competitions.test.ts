@@ -82,16 +82,27 @@ describe("competitions", () => {
 
   it("keeps what the screen needs of the member directory, not the phones", () => {
     expect(
-      toMemberSlots([{ id: 1, nom: "X", prenom: "Y", num_licence: "123", email: "x@y.fr", tarif: "T", creneau_groupe: "G", phone: "06" }]),
+      toMemberSlots([
+        {
+          id: 1,
+          last_name: "X",
+          first_name: "Y",
+          licence_ffme: "123",
+          email_primary: "x@y.fr",
+          tarif_name: "T",
+          creneau_groupe: "G",
+          phone: "06",
+        },
+      ]),
     ).toEqual([
       {
         id: 1,
-        nom: "X",
-        prenom: "Y",
+        last_name: "X",
+        first_name: "Y",
         licence_ffme: "123",
-        email: "x@y.fr",
-        email_secondaire: "",
-        tarif: "T",
+        email_primary: "x@y.fr",
+        email_secondary: "",
+        tarif_name: "T",
         creneau_groupe: "G",
       },
     ]);
@@ -171,7 +182,7 @@ describe("participants", () => {
       { adherent_id: 3, nom: "ABEL", prenom: "Max", selectionne: false, statut_paiement: "non_invite", present: true },
     ],
   });
-  const members: MemberSlot[] = [{ id: 1, tarif: "Compétition U18", creneau_groupe: "Compét. U18", email: "leo@x.fr" }];
+  const members: MemberSlot[] = [{ id: 1, tarif_name: "Compétition U18", creneau_groupe: "Compét. U18", email_primary: "leo@x.fr" }];
   const contacts = [
     {
       adherent_id: 2,
@@ -282,8 +293,8 @@ describe("participants", () => {
 
   it("finds members to add, not listed yet", () => {
     const all: MemberSlot[] = [
-      { id: 1, nom: "MARTIN", prenom: "Léo" },
-      { id: 4, nom: "MARTINEZ", prenom: "Éva", licence_ffme: "123456" },
+      { id: 1, last_name: "MARTIN", first_name: "Léo" },
+      { id: 4, last_name: "MARTINEZ", first_name: "Éva", licence_ffme: "123456" },
     ];
     expect(memberMatches(all, c, "m")).toEqual([]);
     expect(memberMatches(all, c, "mart").map((m) => m.id)).toEqual([4]);
@@ -314,7 +325,13 @@ describe("participants", () => {
 
   it("builds one card per contact, e-mail on the athlete's card only", () => {
     const p = { nom: "DUPONT", prenom: "Lucas", email: "lucas@test.fr" };
-    const member: MemberSlot = { id: 10, nom: "DUPONT", prenom: "Lucas", email: "lucas@test.fr", email_secondaire: "maman@test.fr" };
+    const member: MemberSlot = {
+      id: 10,
+      last_name: "DUPONT",
+      first_name: "Lucas",
+      email_primary: "lucas@test.fr",
+      email_secondary: "maman@test.fr",
+    };
     const contact: CompetitorContact = {
       adherent_id: 10,
       last_name: "DUPONT",

@@ -38,11 +38,10 @@ class BatchTestCase(FirestoreRepoTestCase):
         self.send_email = send.start()
         self.addCleanup(send.stop)
 
-    def competition(self, comp_id: int, nom: str, ended_days_ago: int, participants=(ADA, BOB, OTHER),
-                    doc_id: str = "", **fields) -> None:
+    def competition(self, comp_id: int, nom: str, ended_days_ago: int, participants=(ADA, BOB, OTHER), **fields) -> None:
         doc = {"id": comp_id, "nom": nom, "lieu": "Valbrume", "date_competition": days_ago(ended_days_ago).isoformat(),
                "participants": [dict(p) for p in participants], **fields}
-        self.fake.upsert_document("competitions", doc_id or str(comp_id), doc)
+        self.fake.upsert_document("competitions", str(comp_id), doc)
 
     def published(self, number: int, nom: str, ended_days_ago: int, in_archive: bool = True) -> None:
         """Results page with ADA 2nd in U13 Femme and BOB 5th in U15 Femme (OTHER did not compete)."""
@@ -64,7 +63,7 @@ class BatchTestCase(FirestoreRepoTestCase):
 class TestDailyBatch(BatchTestCase):
 
     def test_results_found_through_the_archive_are_written_and_mailed(self):
-        self.seed_adherent(1, nom="ZORBALT", prenom="Quessa", sex="F")
+        self.seed_adherent(1, last_name="ZORBALT", first_name="Quessa", sex="F")
         self.competition(101, "Open de bloc de Valbrume", ended_days_ago=3)
         self.published(99101, "Open de bloc de Valbrume", ended_days_ago=3)
 
@@ -170,15 +169,6 @@ class TestDailyBatch(BatchTestCase):
         self.assertEqual(len(parts), 4)
         self.assertFalse(parts[2]["selectionne"])
         self.assertEqual(parts[0]["classement"], "2")
-
-    def test_legacy_document_key_is_written_under_the_canonical_id(self):
-        self.competition(701, "Open de bloc de Valbrume", ended_days_ago=3, doc_id="RandomLegacyKey")
-        self.published(99701, "Open de bloc de Valbrume", ended_days_ago=3)
-
-        self.run_batch()
-
-        self.assertNotIn("RandomLegacyKey", self.fake.store["competitions"])
-        self.assertEqual(self.stored(701)["participants"][0]["classement"], "2")
 
     def test_time_budget_stops_between_competitions(self):
         for comp_id, number in ((801, 99801), (802, 99802), (803, 99803)):

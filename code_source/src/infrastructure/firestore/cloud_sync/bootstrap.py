@@ -27,7 +27,6 @@ from infrastructure.firestore.cloud_sync.common import (
     collection_for,
     doc_id_for,
     ts_key,
-    upgrade_legacy_fields,
 )
 from infrastructure.sqlite.connection import SqliteDatabase
 
@@ -73,7 +72,7 @@ def build_cache(path: str, store, schema_factory: Callable[[str], None] = create
                         watermark = doc["modified_at"]
                     if doc["deleted"]:
                         continue
-                    fields = upgrade_legacy_fields(table, doc["fields"])
+                    fields = doc["fields"]
                     remote = {c: fields[c] for c in cols if c in fields}
                     _upsert_row(conn, table, cols, pk, remote)
                     _set_base(conn, table, _pk_string(conn, [remote[c] for c in pk]), remote, doc["update_time"])
