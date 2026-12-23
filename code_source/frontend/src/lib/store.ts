@@ -1,9 +1,7 @@
-/* Offline copy of the data received from the API, in IndexedDB (TypeScript port of the former pages' alj-store.js;
-   plan decision D2: same behaviour, no rewrite). Same database as those pages ("alj-offline": resources, meta,
-   outbox), so what they stored is read and wiped here.
+/* Offline copy of the data received from the API, in IndexedDB (database "alj-offline": resources, meta, outbox).
 
-   - start(uid): call once signed in. Wipes the store when another user owned it, moves the old localStorage
-     snapshots (alj_snapshot:*) in, and asks the browser not to evict it. Calls for the same user share one start.
+   - start(uid): call once signed in. Wipes the store when another user owned it, and asks the browser not to
+     evict it. Calls for the same user share one start.
    - load(name, uid) -> { data, etag, savedAt, url } or null (none, other user, or older than MAX_AGE_DAYS: the whole
      store is then wiped).
    - save(name, uid, data, etag, url); touch(name, uid) when the server confirmed the data (304): only a small
@@ -17,16 +15,12 @@
    Every failure (IndexedDB missing or blocked, private window, quota) only means "no offline copy": the page then
    behaves as online only. Calls never reject. */
 import type { InjectionKey } from "vue";
-import { localStorageOrNone } from "./localStorage";
 import { plural } from "./text";
 
 const DB_NAME = "alj-offline";
 const DB_VERSION = 2; // 2: outbox
 export const MAX_AGE_DAYS = 30; // limits what a lost phone exposes
 const MAX_AGE_MS = MAX_AGE_DAYS * 24 * 3600 * 1000;
-/* Snapshots of the first phone pages, in localStorage. Remove LEGACY_PREFIX, legacyKeys and migrateLegacy after
-   2026-11-24: the former pages were removed on 2026-10-25 and every copy expires after MAX_AGE_DAYS (30), so none is left to move. */
-const LEGACY_PREFIX = "alj_snapshot:";
 const OPEN_TIMEOUT_MS = 3000; // some WebKit versions never answer indexedDB.open
 
 export interface Stored<T = unknown> {
@@ -54,8 +48,6 @@ export interface OfflineStore {
 
 export interface StoreDeps {
   indexedDB?: IDBFactory;
-  /** The old snapshots' storage (localStorage); undefined when blocked. */
-  storage?: Storage;
   now?: () => number;
   persist?: () => void;
 }
@@ -136,49 +128,6 @@ export function createOfflineStore(deps: StoreDeps = {}): OfflineStore {
      IndexedDB runs readwrite transactions in creation order. */
   const put = (e: number, storeName: StoreName, value: object) => run(storeName, "readwrite", (s) => (e === epoch ? s.put(value) : null));
 
-  function legacyKeys(): string[] {
-    const ls = deps.storage;
-    const keys: string[] = [];
-    try {
-      for (let i = 0; ls && i < ls.length; i++) {
-        const k = ls.key(i);
-        if (k?.startsWith(LEGACY_PREFIX)) {
-          keys.push(k);
-        }
-      }
-    } catch {
-      // blocked storage: nothing to move
-    }
-    return keys;
-  }
-
-  /* Old snapshots of this user go into the store, every old key is removed. */
-  async function migrateLegacy(uid: string, e: number): Promise<void> {
-    const ls = deps.storage;
-    if (!ls) {
-      return;
-    }
-    for (const k of legacyKeys()) {
-      try {
-        const v = JSON.parse(ls.getItem(k) || "null") as { uid?: unknown; savedAt?: unknown; data?: unknown } | null;
-        const name = k.slice(LEGACY_PREFIX.length);
-        if (v && v.uid === uid && !(await get("resources", name))) {
-          await put(e, "resources", { name, uid, savedAt: v.savedAt, etag: null, data: v.data });
-        }
-      } catch {
-        // unreadable: dropped
-      }
-      if (e !== epoch) {
-        return;
-      } // cleared meanwhile: clearAll removes the old keys itself
-      try {
-        ls.removeItem(k);
-      } catch {
-        // blocked storage
-      }
-    }
-  }
-
   async function doStart(uid: string): Promise<void> {
     let e = epoch;
     const owner = await get<{ uid: string }>("meta", "owner");
@@ -190,7 +139,6 @@ export function createOfflineStore(deps: StoreDeps = {}): OfflineStore {
       e = epoch;
     }
     await put(e, "meta", { key: "owner", uid });
-    await migrateLegacy(uid, e);
     try {
       deps.persist?.();
     } catch {
@@ -266,13 +214,6 @@ export function createOfflineStore(deps: StoreDeps = {}): OfflineStore {
     await run("resources", "readwrite", (s) => s.clear());
     await run("meta", "readwrite", (s) => s.clear());
     await run("outbox", "readwrite", (s) => s.clear());
-    try {
-      for (const k of legacyKeys()) {
-        deps.storage?.removeItem(k);
-      }
-    } catch {
-      // nothing stored
-    }
   }
 
   return { start, load, save, touch, queue, queued, unqueue, clearAll };
@@ -287,7 +228,6 @@ let shared: OfflineStore | null = null;
 export function offlineStore(): OfflineStore {
   shared ??= createOfflineStore({
     indexedDB: globalThis.indexedDB,
-    storage: localStorageOrNone(),
     persist: () => void navigator.storage?.persist?.().catch(() => {}),
   });
   return shared;
