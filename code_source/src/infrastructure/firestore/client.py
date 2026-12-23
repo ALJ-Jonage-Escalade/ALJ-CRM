@@ -20,7 +20,7 @@ import requests
 
 from infrastructure import runtime_env
 from infrastructure.security.secret_store import SecretStore
-from infrastructure.google.drive import GoogleDriveClient
+from infrastructure.google.drive import GoogleAuthError, GoogleDriveClient
 
 DEFAULT_PROJECT_ID = "smart-amplifier-510811-n6"
 DATABASE_PATH = "projects/{pid}/databases/(default)/documents"
@@ -150,7 +150,8 @@ class FirestoreClient:
 
     @classmethod
     def get_access_token(cls) -> str:
-        """Access token: emulator in dev, metadata server on GCP/Cloud Run, the club's OAuth2 otherwise."""
+        """Access token: emulator in dev, metadata server on GCP/Cloud Run, the club's OAuth2 otherwise.
+        Raises FirestoreError when Google gives none."""
         emulator_tok = runtime_env.emulator_token()
         if emulator_tok:
             return emulator_tok
@@ -164,7 +165,10 @@ class FirestoreClient:
                     return resp.json().get("access_token", "")
             except requests.RequestException:
                 pass
-        return GoogleDriveClient.get_access_token()
+        try:
+            return GoogleDriveClient.get_access_token()
+        except GoogleAuthError as e:
+            raise FirestoreError(f"Firestore inaccessible sans jeton Google : {e}") from e
 
     @classmethod
     def database_url(cls, project_id: Optional[str] = None) -> str:
