@@ -116,6 +116,20 @@ class TestMemberWriteRoutes(unittest.TestCase):
             SqliteDatabase.set_db_path(orig_db_path)
             shutil.rmtree(temp_dir, ignore_errors=True)
 
+    def test_member_added_by_hand_keeps_their_photo_consent(self):
+        """The image rights chosen on the form are the ones the member list shows."""
+        self._temp_database("photo_consent.db")
+        client = TestClient(app)
+        for first_name, choice in (("Claire", "Non"), ("Marc", "Oui")):
+            created = client.post("/api/members/create", json={"season": "2026-2027", "fields": {
+                "last_name": "VALENTIN", "first_name": first_name, "birth_date": "2010-05-14",
+                "tarif_name": "Cours Ados 1 (Lundi)", "photo_auth": choice}})
+            self.assertEqual(created.status_code, 200, created.text)
+
+        members = client.get("/api/members", params={"season": "2026-2027"}).json()["members"]
+
+        self.assertEqual({member["first_name"]: member["photo_auth"] for member in members}, {"Claire": "Non", "Marc": "Oui"})
+
     def test_member_add_validation(self):
         """MemberService.add_member rejette les requêtes avec champs obligatoires manquants (400 côté API)."""
         from domain.errors import InvalidRequest

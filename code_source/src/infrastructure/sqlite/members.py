@@ -39,7 +39,7 @@ MANUAL_OPTIONAL_TEXT_FIELDS = {
     "licence_ffme": ("champ_Numéro de Licence FFME (6 chiffres)", ""),
     "badge_rouge": ("badge_rouge", "Non"),
     "autonomie_bloc": ("autonomie_bloc", "Non"),
-    "photo_auth": ("champ_Autorisation d'utilisation de l'image (photos, vidéos)", "Oui"),
+    "photo_auth": ("photo_auth", "Oui"),
 }
 
 

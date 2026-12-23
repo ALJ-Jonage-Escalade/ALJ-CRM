@@ -132,6 +132,7 @@ USER_FIELD_MAP = {
     "champ_Numéro de Licence FFME (6 chiffres)": "licence_ffme",
     "badge_rouge": "badge_rouge",
     "autonomie_bloc": "autonomie_bloc",
+    "photo_auth": "photo_auth",  # manual addition; a HelloAsso form's own question is in DYNAMIC_USER_FIELDS
     "raw_passports": "raw_passports",
     "raw_diplomas": "raw_diplomas",
     "parental_auth_autonomous": "parental_auth_autonomous",
