@@ -8,10 +8,13 @@ SQLite cache. Dates are ISO 8601 strings in UTC: they sort as text.
 
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Dict, List, NotRequired, Optional, TypedDict
 
-from infrastructure.firestore.client import FirestoreClient
+from infrastructure.firestore.client import FirestoreClient, FirestoreError
+
+logger = logging.getLogger("alj")
 
 COLLECTION = "helloasso_membership_imports"
 
@@ -61,9 +64,14 @@ class MembershipImportHistory:
     @staticmethod
     def record(entry: ImportHistoryEntry | DetachHistoryEntry) -> str:
         """Writes the entry (an import or a detach); returns its id (the date first, readable in the console, then a
-        random part)."""
+        random part). The members are already written by then: a failure is logged, not raised, and returns ""."""
         entry_id = f"{entry['at']}-{uuid.uuid4().hex[:8]}"
-        FirestoreClient.upsert_document(COLLECTION, entry_id, dict(entry))
+        try:
+            FirestoreClient.upsert_document(COLLECTION, entry_id, dict(entry))
+        except FirestoreError:
+            # Never the author or a member: no personal data in the logs
+            logger.exception("Historique des imports HelloAsso non enregistré (%s, saison %s)", entry_id, entry["season"])
+            return ""
         return entry_id
 
     @staticmethod

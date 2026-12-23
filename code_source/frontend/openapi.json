@@ -12110,7 +12110,7 @@
           "attached"
         ],
         "title": "MembershipImportResult",
-        "description": "history_id: the import's entry in the history."
+        "description": "history_id: the import's entry in the history, \"\" when it could not be saved (the import itself is done)."
       },
       "MembershipIssue": {
         "properties": {

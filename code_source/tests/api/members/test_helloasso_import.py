@@ -11,6 +11,7 @@ from support.api_case import ApiTestCase
 from support.helloasso_items import ha_item, ha_refunded_payment
 from support.member_db import MemberDbTestCase
 
+from infrastructure.firestore.client import FirestoreClient, FirestoreError
 from infrastructure.helloasso.api import HelloAssoApiError
 from infrastructure.sqlite.connection import SqliteDatabase
 from services.communications import email_log
@@ -305,6 +306,19 @@ class TestMembershipImportHistory(HelloAssoImportTestCase):
         last = self.client.get("/api/helloasso/memberships/last-sync").json()["last_sync"]
         self.assertEqual((last["at"], last["author"]), (entry["at"], "serveur local"))
 
+    def test_an_import_whose_history_cannot_be_saved_is_still_a_success(self) -> None:
+        """The members are already written: an error would make the admin believe nothing was imported."""
+        self.items = [ha_item(1, "WEASLEY", "Ginny")]
+
+        with patch.object(FirestoreClient, "upsert_document", side_effect=FirestoreError("HTTP 503")), \
+                self.assertLogs("alj", "ERROR") as logs:
+            response = self.client.post(IMPORT, json={"season": "2026-2027", "decisions": {"1": {"bucket": "new", "choice": "import"}}})
+
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual((response.json()["counts"]["created"], response.json()["history_id"]), (1, ""))
+        self.assertEqual(self.count("purchases"), 1)
+        self.assertNotIn("WEASLEY", "".join(logs.output))
+
 
 class TestMembershipAttachedByHand(HelloAssoImportTestCase):
     """A parent registered their child under their own name: the admin creates the child by hand, then attaches the
@@ -548,6 +562,13 @@ class TestMembershipDetachedFromHelloAsso(HelloAssoImportTestCase):
             "kind": "detach", "author": "serveur local", "season": "2026-2027", "item_id": 1, "order_ref": "501",
             "user_id": self.ginny, "member": "WEASLEY Ginny", "purchase_id": self.purchase_id, "tarif": "Loisir collège",
             "amount": 150.0, "reason": "Ginny n'est pas la bonne adhérente"})
+
+    def test_a_detach_whose_history_cannot_be_saved_is_still_a_success(self) -> None:
+        with patch.object(FirestoreClient, "upsert_document", side_effect=FirestoreError("HTTP 503")):
+            response = self.detach(self.purchase_id)
+
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.count("purchases"), 0)
 
     def test_a_detach_without_reason_is_refused(self) -> None:
         response = self.detach(self.purchase_id, reason=" ")

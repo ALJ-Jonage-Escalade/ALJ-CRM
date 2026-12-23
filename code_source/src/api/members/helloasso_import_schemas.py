@@ -158,7 +158,7 @@ class ImportCounts(BaseModel):
 
 
 class MembershipImportResult(BaseModel):
-    """history_id: the import's entry in the history."""
+    """history_id: the import's entry in the history, "" when it could not be saved (the import itself is done)."""
     status: Literal["success"]
     season: str
     history_id: str
