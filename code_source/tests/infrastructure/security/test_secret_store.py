@@ -4,10 +4,13 @@ a failed read is retried later, and a failed write is reported without changing 
 from __future__ import annotations
 
 import os
+import threading
 from collections.abc import Iterator
-from unittest.mock import patch
+from typing import Any
+from unittest.mock import Mock, patch
 
 import pytest
+import requests
 
 from infrastructure.firestore.client import FirestoreClient, FirestoreError
 from infrastructure.firestore.server_credentials import FirestoreCredentialsDocument
@@ -53,6 +56,24 @@ def test_failed_firestore_read_falls_back_to_env_then_retries(cloud_run: None) -
         get_document.return_value = dict(DOC)
         assert SecretStore.get_secret("GMAIL_REFRESH_TOKEN") == "fs-refresh"  # recovered without a restart
         assert get_document.call_count == 2
+
+
+def test_credentials_load_without_the_metadata_server(cloud_run: None) -> None:
+    """The Firestore read then needs a token made from these same credentials: the environment's are used for it."""
+    def get(url: str, **_kwargs: Any) -> Mock:  # Any: the options of requests.get
+        if "metadata.google.internal" in url:
+            raise requests.ConnectionError("metadata server down")
+        return Mock(status_code=200, **{"json.return_value": {
+            "name": "server_credentials/google_oauth", "fields": {"refresh_token": {"stringValue": "fs-refresh"}}}})
+
+    token = Mock(status_code=200, **{"json.return_value": {"access_token": "from-oauth"}})
+    found: list[str] = []
+    with patch.object(requests, "get", side_effect=get), patch.object(requests, "post", return_value=token) as post:
+        lookup = threading.Thread(target=lambda: found.append(SecretStore.get_secret("GMAIL_REFRESH_TOKEN")), daemon=True)
+        lookup.start()
+        lookup.join(timeout=5)  # a thread: a lookup waiting for itself must fail the test, not hang it
+    assert found == ["fs-refresh"]
+    assert post.call_args.kwargs["data"]["refresh_token"] == "env-GMAIL_REFRESH_TOKEN"
 
 
 def test_set_secrets_writes_firestore_in_one_update(cloud_run: None) -> None:

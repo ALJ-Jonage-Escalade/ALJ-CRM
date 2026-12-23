@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from domain.constants import is_valid_season
 from domain.errors import UpstreamUnavailable
+from infrastructure.google.drive import GoogleAuthError, GoogleDriveClient
 from infrastructure.sqlite.connection import SqliteDatabase
 from infrastructure.sqlite.members import MemberRepository
 
@@ -125,4 +126,12 @@ def test_mycompet_scraping_error_is_generic(client: TestClient) -> None:
                   return_value={"id": 1, "nom": "Open"}):
         resp = client.post("/api/competitions/1/fetch-results", json={"url": "https://mycompet.ffme.fr/resultat/resultat_1"})
     assert resp.status_code == 502
+    assert SECRET_DETAIL not in resp.text
+
+
+def test_refused_google_credentials_answer_firestore_unavailable(client: TestClient) -> None:
+    """Firestore needs a Google token: without one it is unavailable (503, try again), not a bug of the server (500)."""
+    with patch.object(GoogleDriveClient, "get_access_token", side_effect=GoogleAuthError(SECRET_DETAIL)):
+        resp = client.get("/api/helloasso/items")
+    assert (resp.status_code, resp.json().get("code")) == (503, "unavailable")
     assert SECRET_DETAIL not in resp.text

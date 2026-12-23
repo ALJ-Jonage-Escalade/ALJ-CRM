@@ -66,7 +66,7 @@ Ce document consigne la feuille de route architecturale pour doter l'Amicale La�
 
 ### B. Modélisation Firestore & Synchronisation (Lot 2)
 - **Fichier de règles de sécurité :** `../code_source/firestore.rules` (accès sécurisé par rôle Coach / Admin).
-- **Service Python NoSQL :** ~~`code_source/src/infrastructure/firestore_sync.py`~~ (supprimé), aujourd'hui :
+- **Service Python NoSQL :** ancien module unique supprimé (voir le lot 2 au §1), aujourd'hui :
   - `code_source/src/infrastructure/firestore/client.py` : client REST v1 et convertisseur de types bidirectionnel (sans dépendance C/gRPC lourde).
   - `code_source/src/infrastructure/firestore/competitions/` : compétitions, participants, annuaire des adhérents.
   - ~~Pull des sélections et modifications mobiles vers la BDD SQLite locale~~ (supprimé avec le client bureau).

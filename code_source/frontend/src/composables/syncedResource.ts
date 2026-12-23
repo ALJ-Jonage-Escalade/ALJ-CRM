@@ -103,9 +103,7 @@ export function useSyncedResource<T>(name: string, read: Read<ReadPath>, options
       if (mine !== generation || stopped) {
         return;
       }
-      // No url: written by the former competitions page (alj-store.js), for the same fixed url. Remove after 2026-11-24
-      // (with lib/store.ts LEGACY_PREFIX): those copies have expired by then
-      if (copy && (copy.url === target || copy.url === null)) {
+      if (copy?.url === target) {
         data.value = copy.data;
         dataAt.value = new Date(copy.savedAt);
         etag = copy.etag;

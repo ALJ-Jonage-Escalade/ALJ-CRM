@@ -43,9 +43,11 @@ class CredentialsDocument(Protocol):
 
 
 
-_lock = threading.Lock()
+# Reentrant: without the metadata server, reading the document takes an access token made from these same credentials
+_lock = threading.RLock()
 _firestore_values: Dict[str, str] = {}  # fields of the Firestore document, once read
 _firestore_loaded = False
+_loading = False  # the thread holding the lock is reading the document
 _last_failed_load = -RELOAD_AFTER_FAILURE  # time.monotonic() of the last failed read
 _credentials_document: Optional[CredentialsDocument] = None
 
@@ -60,11 +62,13 @@ def use_credentials_document(document: Optional[CredentialsDocument]) -> None:
 
 
 def _load_firestore_values() -> None:
-    """Reads the Firestore document once; after a failure, again on a call RELOAD_AFTER_FAILURE seconds later."""
-    global _firestore_values, _firestore_loaded, _last_failed_load
+    """Reads the Firestore document once; after a failure, again on a call RELOAD_AFTER_FAILURE seconds later.
+    Called again by the read itself (see _lock): does nothing, the environment answers."""
+    global _firestore_values, _firestore_loaded, _last_failed_load, _loading
     with _lock:
-        if _firestore_loaded or time.monotonic() - _last_failed_load < RELOAD_AFTER_FAILURE:
+        if _loading or _firestore_loaded or time.monotonic() - _last_failed_load < RELOAD_AFTER_FAILURE:
             return
+        _loading = True
         try:
             if _credentials_document is None:
                 raise RuntimeError("no credentials document (secret_store.use_credentials_document not called)")
@@ -75,6 +79,8 @@ def _load_firestore_values() -> None:
             logger.warning("Chargement des secrets Firestore impossible, nouvel essai dans %d s",  # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
                            RELOAD_AFTER_FAILURE, exc_info=True)
             return
+        finally:
+            _loading = False
         fields = set(FIRESTORE_FIELDS.values())
         _firestore_values = {k: str(v).strip() for k, v in (doc or {}).items() if k in fields and v}
         _firestore_loaded = True

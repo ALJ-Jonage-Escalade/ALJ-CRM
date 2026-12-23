@@ -29,7 +29,7 @@ def list_competitors(request: Request) -> Response:
     return json_with_etag(request, Service.list_competitors())
 
 
-@router.post("/update", response_model=MemberUpdated, responses=error_responses(400))
+@router.post("/update", response_model=MemberUpdated, responses=error_responses(400, 404))
 def update_member_api(data: MemberUpdate) -> MemberUpdated:
     """Changes a member record: badges, licence, contacts and address (member), tariff, status and comment (purchase)."""
     Service.update_member(data.fields.model_dump(exclude_unset=True),  # only the fields sent are written

@@ -275,16 +275,6 @@ describe("useSyncedResource (offline)", () => {
     expect(copies.get("directory")!.etag).toBeTruthy();
   });
 
-  it("shows the copy the former page wrote (no url)", async () => {
-    const server = fakeServer();
-    const { store, copies } = memoryStore();
-    copies.set("directory", { uid: "u1", data: { n: 7 }, etag: null, savedAt: SAVED_AT, url: null });
-    server.holdAnswers();
-    const { resource } = startOffline(server, store);
-    await flushPromises();
-    expect(resource.data.value).toEqual({ n: 7 });
-  });
-
   it("does not show the copy of another url, nor another user's", async () => {
     const server = fakeServer();
     server.set("/api/members", { n: 3 });

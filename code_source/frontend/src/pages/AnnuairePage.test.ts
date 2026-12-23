@@ -69,7 +69,7 @@ function render(state: AuthState, api: ApiFetch, store: OfflineStore) {
 let store: OfflineStore;
 beforeEach(() => {
   localStorage.clear();
-  store = createOfflineStore({ indexedDB: new IDBFactory(), storage: localStorage });
+  store = createOfflineStore({ indexedDB: new IDBFactory() });
 });
 afterEach(() => vi.restoreAllMocks());
 

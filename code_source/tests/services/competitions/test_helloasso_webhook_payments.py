@@ -84,6 +84,13 @@ class TestWebhookPayments(ApiTestCase):
             self.receive(payment_item(7777, 9999, 1500))
         self.assertEqual(self.payment(), (True, "paye", 15.0, ["9999"]))
 
+    def test_payment_is_recorded_when_firestore_refuses_the_mirror_write(self):
+        """A refused commit does not raise in the client, it is counted in its report: the payment is still recorded."""
+        refused = {"written": 0, "errors_count": 1, "errors": ["commit HTTP 503"]}
+        with patch.object(FirestoreClient, "batch_upsert", return_value=refused):
+            self.receive(payment_item(7777, 9999, 1500))
+        self.assertEqual(self.payment(), (True, "paye", 15.0, ["9999"]))
+
     def test_member_list_unreadable_answers_an_error(self):
         """Without the member list the payment cannot be matched: the webhook answers an error
         status (not 200), so the failure shows on HelloAsso's side, and records nothing."""

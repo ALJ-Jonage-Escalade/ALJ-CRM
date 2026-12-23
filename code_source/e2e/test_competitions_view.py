@@ -5,7 +5,6 @@ Google sign-in that ends on /competitions, and the installed app.
 Service workers are blocked in the e2e contexts (except where allowed), so "offline" is simulated by making every API
 call fail while the page itself still loads."""
 import re
-import time
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -13,7 +12,7 @@ from playwright.sync_api import Page, expect
 from helpers.auth import ACCOUNTS, login_as, open_menu
 from helpers.data import unique_name
 from helpers.competitions import SEEDED_COMPETITION, sub_menu_entry
-from helpers.offline import owner, put_record, record, wait_stored
+from helpers.offline import wait_stored
 from helpers.stack import AUTH_HOST
 
 
@@ -127,19 +126,6 @@ def test_shown_offline_with_its_date(mobile_page, competition):
         expect(page.get_by_test_id("detail-name")).to_have_text(competition["nom"])
         expect(participant(page, competition["member"]).get_by_test_id("emergency-link")).to_have_count(1)
         expect(page.locator("#sync-info")).to_contain_text(re.compile(r"Hors ligne — données du \d{2}/\d{2}/\d{4}"))
-    finally:
-        api_back(page)
-
-
-def test_copy_of_the_former_page_is_shown_offline(mobile_page, competition, test_data):
-    """Existing users' offline data carries over: a copy as the former page's alj-store.js kept it (no url)."""
-    page = open_view(mobile_page)
-    put_record(page, {"name": "competitions", "uid": owner(page), "savedAt": int(time.time() * 1000), "etag": None,
-                      "data": [test_data.competition(competition["id"])]})
-    assert record(page, "competitions").get("url") is None
-    api_down(page)
-    try:
-        expect(card(page, competition["nom"])).to_be_visible()
     finally:
         api_back(page)
 

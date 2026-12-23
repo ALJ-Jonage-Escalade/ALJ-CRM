@@ -1,5 +1,5 @@
-"""The offline copy of the app (IndexedDB "alj-offline", frontend/src/lib/store.ts, same database as the former pages'
-alj-store.js), read and changed from the page under test."""
+"""The offline copy of the app (IndexedDB "alj-offline", frontend/src/lib/store.ts), read and changed
+from the page under test."""
 from playwright.sync_api import Page
 
 from helpers.data import eventually
@@ -116,11 +116,6 @@ def owner(page: Page) -> str:
         assert uid, "store not claimed yet"
         return uid
     return eventually(claimed)
-
-
-def put_record(page: Page, record: dict) -> None:
-    """A copy as the former pages' alj-store.js wrote it ({name, uid, savedAt, etag, data}, no url)."""
-    page.evaluate(_PUT, ["resources", record])
 
 
 def put_queued(page: Page, entry: dict) -> None:

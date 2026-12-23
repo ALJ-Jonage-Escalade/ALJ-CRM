@@ -4727,7 +4727,7 @@ export interface components {
         };
         /**
          * MembershipImportResult
-         * @description history_id: the import's entry in the history.
+         * @description history_id: the import's entry in the history, "" when it could not be saved (the import itself is done).
          */
         MembershipImportResult: {
             /**
@@ -7223,6 +7223,15 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -191,7 +191,7 @@ const offline: AuthState = { status: "error", user: USER, message: "x", offline:
 
 let store: OfflineStore;
 beforeEach(() => {
-  store = createOfflineStore({ indexedDB: new IDBFactory(), storage: localStorage });
+  store = createOfflineStore({ indexedDB: new IDBFactory() });
   stubScreen("phone");
 });
 /** The screen the layout adapts to, instead of jsdom's own (1024 × 768, a computer); undone after each test. "wide": a
@@ -252,9 +252,9 @@ describe("CompetitionsPage", () => {
 
   it("shows every price in the header and the headings once a category has its own", async () => {
     const pricesOf = async (competition: Competition) => {
-      const offlineStore = createOfflineStore({ indexedDB: new IDBFactory(), storage: localStorage });
+      const offlineStore = createOfflineStore({ indexedDB: new IDBFactory() });
       await offlineStore.start(USER.uid);
-      await offlineStore.save("competitions", USER.uid, [competition], null);
+      await offlineStore.save("competitions", USER.uid, [competition], null, "/api/competitions");
       const { byId, all } = await render(offline, fakeApi({ down: true }).api, offlineStore, "/competitions?id=10");
       await settle();
       const prices = byId("detail-prices");
@@ -383,10 +383,10 @@ describe("CompetitionsPage", () => {
     expect(calls.filter((c) => c.path !== "/api/auth/google/status")).toEqual([]);
   });
 
-  it("shows offline the copy the former page kept", async () => {
+  it("shows offline the copy kept on the device", async () => {
     await store.start(USER.uid);
-    await store.save("competitions", USER.uid, COMPETITIONS, null); // no url: as web/shared/alj-store.js saves it
-    await store.save("competitors", USER.uid, CONTACTS, null);
+    await store.save("competitions", USER.uid, COMPETITIONS, null, "/api/competitions");
+    await store.save("competitors", USER.uid, CONTACTS, null, "/api/members/competitors");
     const { byId, wrapper } = await render(offline, fakeApi({ down: true }).api, store, "/competitions?id=10");
     await settle();
     expect(byId("detail-name").text()).toBe("Coupe du Rhône");
