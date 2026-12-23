@@ -7,7 +7,7 @@ import logging
 import sqlite3
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Set
 
-from domain.errors import InvalidRequest
+from domain.errors import InvalidRequest, NotFound
 from domain.members.emergency_contacts import EmergencyContact, clean_contacts, keep_stored_values
 from domain.members.sex import parse_sex
 from domain.members.view import is_cancelled
@@ -20,6 +20,7 @@ logger = logging.getLogger("alj")
 HIGHER_PRIORITY_REGISTRATION = ("Une inscription plus prioritaire existe déjà pour cet adhérent "
                                 "cette saison (statut/montant supérieurs).")
 DUPLICATE_MEMBER = "Un autre adhérent avec les mêmes nom, prénom et date de naissance existe déjà."
+UNKNOWN_MEMBER = "Adhérent ou adhésion introuvable : la liste a peut-être changé, rechargez la page."
 
 EXTRA_COLUMNS = {
     "is_modified": "TEXT DEFAULT 'Non'",
@@ -310,8 +311,9 @@ class MemberRepository:
         Met à jour de manière ciblée les informations d'un adhérent :
         - Table users : badge_rouge, autonomie_bloc, email_primary, email_secondary, phone, sex…
         - Table purchases : tarif_name.
-        InvalidRequest when nothing is given or when the change would duplicate another member; any other
-        database error is rolled back and raised.
+        InvalidRequest when nothing is given or when the change would duplicate another member; NotFound when the
+        member or the membership to change does not exist (nothing is written); any other database error is rolled
+        back and raised.
         """
         if not fields:
             raise InvalidRequest("Aucun champ à mettre à jour.")
@@ -322,20 +324,22 @@ class MemberRepository:
                 now_iso = datetime.datetime.now().isoformat(timespec="seconds")
 
                 resolved_uid = _resolve_user_id(cursor, user_id, purchase_id, order_ref)
+                if resolved_uid is None or not cursor.execute("SELECT 1 FROM users WHERE id = ?", (int(resolved_uid),)).fetchone():
+                    raise NotFound(UNKNOWN_MEMBER)
 
                 user_updates = _user_column_updates(fields)
-                if user_updates and resolved_uid is not None:
+                if user_updates:
                     sets = [f'"{col}" = ?' for col in user_updates.keys()]
                     sets.append('updated_at = ?')
                     params = list(user_updates.values()) + [now_iso, int(resolved_uid)]
                     cursor.execute(f'UPDATE users SET {", ".join(sets)} WHERE id = ?', params)  # noqa: S608 - columns from _user_column_updates' fixed lists
 
-                if fields.get("emergency_contacts") is not None and resolved_uid is not None:
+                if fields.get("emergency_contacts") is not None:
                     replace_emergency_contacts(cursor, int(resolved_uid), fields["emergency_contacts"], now_iso)
 
                 purchase_updates = _purchase_column_updates(fields)
-                if purchase_updates:
-                    _update_purchases(cursor, purchase_updates, purchase_id, order_ref, resolved_uid, now_iso)
+                if purchase_updates and not _update_purchases(cursor, purchase_updates, purchase_id, order_ref, int(resolved_uid), now_iso):
+                    raise NotFound(UNKNOWN_MEMBER)
                 if "status" in purchase_updates:  # the order carries the status too
                     status_params = (purchase_updates["status"], purchase_updates["status_normalized"], now_iso)
                     if order_ref:
@@ -434,15 +438,16 @@ def _purchase_column_updates(fields: Dict[str, object]) -> Dict[str, object]:
 
 
 def _update_purchases(cursor: sqlite3.Cursor, updates: Dict[str, object], purchase_id: Optional[int],
-                      order_ref: Optional[str], user_id: Optional[int], now_iso: str) -> None:
+                      order_ref: Optional[str], user_id: int, now_iso: str) -> int:
     """Writes `updates` on the edited purchase: by id, else the member's purchase of the order, else all the member's
-    purchases. Marks it as edited by hand (is_modified)."""
+    purchases. Marks it as edited by hand (is_modified). Returns the number of purchases written."""
     sets = ", ".join(f'"{column}" = ?' for column in updates) + ", updated_at = ?, is_modified = 'Oui'"
     values = [*updates.values(), now_iso]
     if purchase_id:
         cursor.execute(f"UPDATE purchases SET {sets} WHERE id = ?", (*values, int(purchase_id)))  # noqa: S608 - columns from _purchase_column_updates
-    elif order_ref and user_id:
+    elif order_ref:
         cursor.execute(f"UPDATE purchases SET {sets} WHERE user_id = ? AND order_id IN "  # noqa: S608 - as above
                        "(SELECT id FROM orders WHERE order_ref = ?)", (*values, int(user_id), str(order_ref).strip()))
-    elif user_id:
+    else:
         cursor.execute(f"UPDATE purchases SET {sets} WHERE user_id = ?", (*values, int(user_id)))  # noqa: S608 - as above
+    return cursor.rowcount

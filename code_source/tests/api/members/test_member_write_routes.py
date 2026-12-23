@@ -247,6 +247,25 @@ class TestMemberWriteRoutes(unittest.TestCase):
             SqliteDatabase.set_db_path(orig_db_path)
             shutil.rmtree(temp_dir, ignore_errors=True)
 
+    def test_update_of_an_unknown_member_or_membership_is_refused(self):
+        """Nothing matches (record deleted or merged meanwhile): the page must not announce a saved change."""
+        self._temp_database("unknown_member.db")
+        client = TestClient(app)
+        client.post("/api/members/create", json={"season": "2026-2027", "fields": {
+            "last_name": "BERNARD", "first_name": "Luc", "birth_date": "2010-05-14", "tarif_name": "Cours Ados 1 (Lundi)"}})
+
+        def listed():
+            [member] = client.get("/api/members", params={"season": "2026-2027"}).json()["members"]
+            return member
+        before = listed()
+        changes = {"phone": "0699887766", "status": "Annulé"}
+        for target in ({"user_id": 999}, {"purchase_id": 999}, {"order_ref": "CMD-INCONNUE"},
+                       {"user_id": before["user_id"], "purchase_id": 999}):
+            with self.subTest(target=target):
+                response = client.post("/api/members/update", json={**target, "fields": changes})
+                self.assertEqual((response.status_code, response.json().get("code")), (404, "not_found"))
+        self.assertEqual(listed(), before)
+
     def test_season_tarifs_endpoint(self):
         """GET /api/season-tarifs retourne les tarifs disponibles de la saison active."""
         res = TestClient(app).get("/api/season-tarifs", params={"season": "2026-2027"}).json()
