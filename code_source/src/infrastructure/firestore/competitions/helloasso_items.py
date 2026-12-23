@@ -9,7 +9,7 @@ from typing import Any
 
 from domain.competitions import matching as competition_matching
 from domain.competitions.models import PAIEMENT_STATUTS_ANNULES, PaymentStatus
-from infrastructure.firestore.client import FirestoreClient
+from infrastructure.firestore.client import FirestoreClient, FirestoreError
 from infrastructure.firestore.competitions import documents, member_directory, participants
 
 logger = logging.getLogger("alj")
@@ -56,6 +56,16 @@ def _items_map() -> dict[int, ItemDoc]:
     return items
 
 
+def _write_items(writes: list[dict[str, Any]]) -> None:
+    """Writes the mirror documents. batch_upsert only reports the commits Firestore refused: raised here
+    (FirestoreError), so that no caller takes a failed write for a saved one."""
+    if not writes:
+        return
+    report = FirestoreClient.batch_upsert(writes)
+    if report["errors_count"]:
+        raise FirestoreError(f"{report['errors_count']} article(s) HelloAsso non enregistré(s) : " + " ; ".join(report["errors"][:3]))
+
+
 def known_helloasso_item_ids() -> set[int]:
     """Identifiers of the HelloAsso items already in the mirror."""
     return set(_items_map())
@@ -98,8 +108,7 @@ def update_helloasso_mirror(summarized: list[dict[str, Any]], raw_items: list[di
             write["data"] = {k: doc[k] for k in _HELLOASSO_FIELDS}
             write["update_fields"] = _HELLOASSO_FIELDS
         writes.append(write)
-    if writes:
-        FirestoreClient.batch_upsert(writes)
+    _write_items(writes)
     return len(writes)
 
 
@@ -192,8 +201,7 @@ def replace_auto_links(links: dict[int, dict[str, Any]]) -> int:
         if any(doc.get(k) != v for k, v in fields.items()):
             writes.append({"path": f"{documents.COLLECTION_ITEMS}/{item_id}",
                            "data": fields, "update_fields": list(fields)})
-    if writes:
-        FirestoreClient.batch_upsert(writes)
+    _write_items(writes)
     return len(writes)
 
 
@@ -207,8 +215,7 @@ def replace_licence_problems(problems: dict[int, str]) -> None:
     writes = [{"path": f"{documents.COLLECTION_ITEMS}/{item_id}", "data": {"licence_problem": problems.get(item_id)},
                "update_fields": ["licence_problem"]}
               for item_id, item in _items_map().items() if (item.get("licence_problem") or None) != problems.get(item_id)]
-    if writes:
-        FirestoreClient.batch_upsert(writes)
+    _write_items(writes)
 
 
 def get_item(id_item: int) -> ItemDoc | None:
